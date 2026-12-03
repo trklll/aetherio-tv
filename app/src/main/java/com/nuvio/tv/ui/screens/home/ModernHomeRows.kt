@@ -539,7 +539,13 @@ internal fun ModernRowSection(
     ) {
         val titleMediumStyle = MaterialTheme.typography.titleMedium
         val rowTitleStyle = remember(titleMediumStyle) {
-            titleMediumStyle.copy(fontWeight = FontWeight.SemiBold)
+            // Aetherio Big Picture: 20/24 bold label, tight tracking.
+            titleMediumStyle.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                lineHeight = 26.sp,
+                letterSpacing = 0.sp
+            )
         }
         val rowTitle = row.title
         // Aetherio: the row title stays quiet until the row owns focus.
