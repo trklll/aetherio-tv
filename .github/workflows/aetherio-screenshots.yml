@@ -32,7 +32,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Decode signing keystore
+        env:
+          AETHERIO_RELEASE_KEYSTORE_BASE64: ${{ secrets.AETHERIO_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          keystore="${RUNNER_TEMP}/aetherio-tv-release.p12"
+          printf '%s' "${AETHERIO_RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore}"
+          echo "AETHERIO_RELEASE_STORE_FILE=${keystore}" >> "${GITHUB_ENV}"
+
       - name: Build debug APK
+        env:
+          AETHERIO_RELEASE_KEY_ALIAS: ${{ secrets.AETHERIO_RELEASE_KEY_ALIAS }}
+          AETHERIO_RELEASE_KEY_PASSWORD: ${{ secrets.AETHERIO_RELEASE_KEY_PASSWORD }}
+          AETHERIO_RELEASE_STORE_PASSWORD: ${{ secrets.AETHERIO_RELEASE_STORE_PASSWORD }}
         run: ./gradlew :app:assembleFullDebug --stacktrace
 
       - name: Enable KVM
