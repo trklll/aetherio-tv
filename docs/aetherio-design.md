@@ -31,10 +31,10 @@ Referencia: **Aetherio Big Picture**. Este documento fija cómo se traduce esa i
 
 ## Escala
 
-- Hero: logo hasta 220×100 dp, título 40 sp/800 si no hay logo, sinopsis 14 sp a 3 líneas, ancho máximo 640 dp.
+- Hero: logo hasta 340×108 dp, título 40 sp/800 si no hay logo, sinopsis 14 sp a 3 líneas, ancho máximo 640 dp.
 - Acción primaria: píldora blanca, texto negro 14 sp/800, 10×26 dp, icono de reproducción.
 - Acción secundaria del hero: círculo de 44 dp, fondo blanco al 8 %, borde blanco al 18 %.
-- Título de fila: 20 sp/700, blanco al 40 %; al enfocar la fila pasa a blanco.
+- Título de fila: 18 sp/700 con tracking 0, blanco al 40 %; al enfocar la fila pasa a blanco. (Big Picture usa 20 px en escritorio; en TV 18 sp mantiene la proporción con pósteres de 126 dp.)
 - Tarjeta: 126×189 dp como base; el foco escala 1,04 y dibuja anillo blanco de 2 dp.
 - Separación de fila: 8 dp entre tarjetas, 24 dp entre filas.
 - Rail: píldora flotante de cristal, 48 dp de alto, etiqueta 22 sp/800; se expande a panel de 300 dp.
