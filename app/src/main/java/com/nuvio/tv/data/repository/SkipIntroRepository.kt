@@ -28,12 +28,17 @@ data class SkipInterval(
 )
 
 internal fun IntroDbSegmentsResponse.toSkipIntervals(movie: Boolean): List<SkipInterval> {
+    val proxySegments = (introDbSegmentList(segments) + introDbSegmentList(segment))
+        .distinctBy { "${it.type}:${it.segmentType}:${it.startTime}:${it.endTime}:${it.startSec}:${it.endSec}" }
+    fun proxyInterval(kind: String): SkipInterval? = proxySegments
+        .firstNotNullOfOrNull { it.toProxySkipInterval(kind, movie) }
+
     if (!movie) return listOfNotNull(
-        intro.toSkipIntervalOrNull("intro"),
-        recap.toSkipIntervalOrNull("recap"),
-        outro.toSkipIntervalOrNull("outro")
+        intro.toSkipIntervalOrNull("intro") ?: proxyInterval("intro"),
+        recap.toSkipIntervalOrNull("recap") ?: proxyInterval("recap"),
+        outro.toSkipIntervalOrNull("outro") ?: proxyInterval("outro")
     )
-    val credits = outro.toSkipIntervalOrNull("movie-credits")
+    val credits = outro.toSkipIntervalOrNull("movie-credits") ?: proxyInterval("outro")
     val scene = postCredits.toSkipIntervalOrNull("post-credits")
     // Skipping credits must not also skip the post-credits scene.
     val safeCredits = if (credits != null && scene != null &&
@@ -46,9 +51,54 @@ internal fun IntroDbSegmentsResponse.toSkipIntervals(movie: Boolean): List<SkipI
 
 private fun IntroDbSegment?.toSkipIntervalOrNull(type: String): SkipInterval? {
     if (this == null) return null
-    val start = startSec ?: startMs?.let { it / 1000.0 } ?: return null
-    val end = endSec ?: endMs?.let { it / 1000.0 } ?: return null
+    val start = startSec ?: startTime ?: startMs?.let { it / 1000.0 } ?: return null
+    val end = endSec ?: endTime ?: endMs?.let { it / 1000.0 } ?: return null
     if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) return null
+    return SkipInterval(startTime = start, endTime = end, type = type, provider = "introdb")
+}
+
+private fun introDbSegmentList(value: Any?): List<IntroDbSegment> = when (value) {
+    is List<*> -> value.mapNotNull(::introDbSegmentFromJson)
+    is Map<*, *> -> listOfNotNull(introDbSegmentFromJson(value))
+    else -> emptyList()
+}
+
+private fun introDbSegmentFromJson(value: Any?): IntroDbSegment? {
+    val map = value as? Map<*, *> ?: return null
+    fun number(vararg keys: String): Double? = keys.firstNotNullOfOrNull { key ->
+        when (val raw = map[key]) {
+            is Number -> raw.toDouble()
+            is String -> raw.toDoubleOrNull()
+            else -> null
+        }
+    }
+    fun text(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+        map[key]?.toString()?.takeIf { it.isNotBlank() }
+    }
+    return IntroDbSegment(
+        startSec = number("start_sec", "start_time", "startTime"),
+        endSec = number("end_sec", "end_time", "endTime"),
+        startMs = number("start_ms")?.toLong(),
+        endMs = number("end_ms")?.toLong(),
+        type = text("type"),
+        segmentType = text("segment_type"),
+        kind = text("kind")
+    )
+}
+
+private fun IntroDbSegment.toProxySkipInterval(expectedKind: String, movie: Boolean): SkipInterval? {
+    val segmentKind = (type ?: segmentType ?: kind).orEmpty().lowercase()
+    val normalizedKind = when {
+        segmentKind.contains("recap") -> "recap"
+        segmentKind.contains("intro") || segmentKind == "op" || segmentKind.contains("opening") || segmentKind.contains("mixed-op") -> "intro"
+        segmentKind.contains("outro") || segmentKind.contains("credit") || segmentKind.contains("end") || segmentKind == "ed" || segmentKind.contains("mixed-ed") -> "outro"
+        else -> return null
+    }
+    if (normalizedKind != expectedKind) return null
+    val start = startSec ?: startTime ?: startMs?.let { it / 1000.0 } ?: return null
+    val end = endSec ?: endTime ?: endMs?.let { it / 1000.0 } ?: return null
+    if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) return null
+    val type = if (movie && normalizedKind == "outro") "movie-credits" else normalizedKind
     return SkipInterval(startTime = start, endTime = end, type = type, provider = "introdb")
 }
 
@@ -237,7 +287,7 @@ class SkipIntroRepository @Inject constructor(
         isMovie: Boolean = false
     ): List<SkipInterval> {
         return try {
-            val response = introDbApi.getSegments(imdbId, season, episode, true.takeIf { isMovie })
+            val response = introDbApi.getSegments(imdbId, season, episode)
             if (response.isSuccessful && response.body() != null) {
                 response.body()!!.toSkipIntervals(isMovie)
             } else emptyList()
@@ -271,8 +321,7 @@ class SkipIntroRepository @Inject constructor(
 
     // season: null when anilistId is season-specific; pass season number when using fallback ID
     private suspend fun fetchFromAnimeSkip(anilistId: String, episode: Int, season: Int?): List<SkipInterval> {
-        val clientId = animeSkipSettingsDataStore.clientId.firstOrNull()?.trim()
-        if (clientId.isNullOrBlank()) return emptyList()
+        val clientId = animeSkipSettingsDataStore.clientId.firstOrNull()?.trim()?.takeIf { it.isNotBlank() }
         val enabled = animeSkipSettingsDataStore.enabled.firstOrNull() ?: false
         if (!enabled) return emptyList()
         return try {
@@ -283,7 +332,9 @@ class SkipIntroRepository @Inject constructor(
                 val episodesResponse = animeSkipApi.query(
                     clientId = clientId,
                     body = AnimeSkipRequest(
-                        query = "{ findEpisodesByShowId(showId: \"$showId\") { season number baseDuration timestamps { at type { name } } } }"
+                        query = "query EpisodesByShow(${'$'}showId: ID!) { findEpisodesByShowId(showId: ${'$'}showId) { season number baseDuration timestamps { at type { name } } } }",
+                        operationName = "EpisodesByShow",
+                        variables = mapOf("showId" to showId)
                     )
                 )
                 if (!episodesResponse.isSuccessful) continue
@@ -304,7 +355,7 @@ class SkipIntroRepository @Inject constructor(
         }
     }
 
-    private suspend fun resolveAnimeSkipShowIds(anilistId: String, clientId: String): List<String> {
+    private suspend fun resolveAnimeSkipShowIds(anilistId: String, clientId: String?): List<String> {
         animeSkipShowIdCache[anilistId]?.let { cached ->
             return if (cached == NO_ID) emptyList() else listOf(cached)
         }
@@ -312,7 +363,9 @@ class SkipIntroRepository @Inject constructor(
             animeSkipApi.query(
                 clientId = clientId,
                 body = AnimeSkipRequest(
-                    query = "{ findShowsByExternalId(service: ANILIST, serviceId: \"$anilistId\") { id } }"
+                    query = "query ShowsByAniList(${'$'}serviceId: String!) { findShowsByExternalId(service: ANILIST, serviceId: ${'$'}serviceId) { id } }",
+                    operationName = "ShowsByAniList",
+                    variables = mapOf("serviceId" to anilistId)
                 )
             ).body()?.data?.findShowsByExternalId?.map { it.id } ?: emptyList()
         } catch (e: Exception) { emptyList() }

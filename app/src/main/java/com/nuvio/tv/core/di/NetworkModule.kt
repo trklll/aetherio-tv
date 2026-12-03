@@ -317,7 +317,7 @@ object NetworkModule {
     @Named("tmdb")
     fun provideTmdbRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit =
         Retrofit.Builder()
-            .baseUrl("https://api.themoviedb.org/3/")
+            .baseUrl(normalizedBaseUrl(BuildConfig.TMDB_API_URL, "https://trkll.aetherio.workers.dev/api/tmdb/"))
             .client(okHttpClient)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
@@ -426,7 +426,7 @@ object NetworkModule {
     @Named("introDb")
     fun provideIntroDbRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit =
         Retrofit.Builder()
-            .baseUrl(BuildConfig.INTRODB_API_URL.ifEmpty { "https://localhost/" })
+            .baseUrl(normalizedBaseUrl(BuildConfig.INTRODB_API_URL, "https://trkll.aetherio.workers.dev/api/introdb/"))
             .client(okHttpClient)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
@@ -456,7 +456,7 @@ object NetworkModule {
     @Named("animeSkipGql")
     fun provideAnimeSkipGqlRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit =
         Retrofit.Builder()
-            .baseUrl("https://api.anime-skip.com/")
+            .baseUrl(normalizedBaseUrl(BuildConfig.ANIMESKIP_API_URL, "https://trkll.aetherio.workers.dev/api/animeskip/"))
             .client(okHttpClient)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()

@@ -13,12 +13,11 @@ import retrofit2.http.Query
 // --- IntroDB API ---
 
 interface IntroDbApi {
-    @GET("segments")
+    @GET("media")
     suspend fun getSegments(
         @Query("imdb_id") imdbId: String,
         @Query("season") season: Int? = null,
-        @Query("episode") episode: Int? = null,
-        @Query("is_movie") isMovie: Boolean? = null
+        @Query("episode") episode: Int? = null
     ): Response<IntroDbSegmentsResponse>
 }
 
@@ -32,7 +31,9 @@ data class IntroDbSegmentsResponse(
     @Json(name = "intro") val intro: IntroDbSegment? = null,
     @Json(name = "recap") val recap: IntroDbSegment? = null,
     @Json(name = "outro") val outro: IntroDbSegment? = null,
-    @Json(name = "post_credits") val postCredits: IntroDbSegment? = null
+    @Json(name = "post_credits") val postCredits: IntroDbSegment? = null,
+    @Json(name = "segments") val segments: Any? = null,
+    @Json(name = "segment") val segment: Any? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -41,6 +42,11 @@ data class IntroDbSegment(
     @Json(name = "end_sec") val endSec: Double? = null,
     @Json(name = "start_ms") val startMs: Long? = null,
     @Json(name = "end_ms") val endMs: Long? = null,
+    @Json(name = "start_time") val startTime: Double? = null,
+    @Json(name = "end_time") val endTime: Double? = null,
+    @Json(name = "type") val type: String? = null,
+    @Json(name = "segment_type") val segmentType: String? = null,
+    @Json(name = "kind") val kind: String? = null,
     @Json(name = "confidence") val confidence: Double? = null,
     @Json(name = "submission_count") val submissionCount: Int? = null,
     @Json(name = "updated_at") val updatedAt: String? = null
@@ -82,7 +88,7 @@ data class AniSkipInterval(
 interface AnimeSkipApi {
     @POST("graphql")
     suspend fun query(
-        @Header("X-Client-ID") clientId: String,
+        @Header("X-Client-ID") clientId: String?,
         @Body body: AnimeSkipRequest
     ): Response<AnimeSkipResponse>
 }
@@ -90,6 +96,7 @@ interface AnimeSkipApi {
 @JsonClass(generateAdapter = true)
 data class AnimeSkipRequest(
     @Json(name = "query") val query: String,
+    @Json(name = "operationName") val operationName: String? = null,
     @Json(name = "variables") val variables: Map<String, String> = emptyMap()
 )
 

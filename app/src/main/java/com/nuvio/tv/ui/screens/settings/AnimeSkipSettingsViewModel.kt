@@ -61,7 +61,9 @@ class AnimeSkipSettingsViewModel @Inject constructor(
                 val response = animeSkipApi.query(
                     clientId = trimmed,
                     body = AnimeSkipRequest(
-                        query = "{ findShowsByExternalId(service: ANILIST, serviceId: \"1\") { id } }"
+                        query = "query ShowsByAniList(${'$'}serviceId: String!) { findShowsByExternalId(service: ANILIST, serviceId: ${'$'}serviceId) { id } }",
+                        operationName = "ShowsByAniList",
+                        variables = mapOf("serviceId" to "1")
                     )
                 )
                 response.isSuccessful && response.body()?.data != null

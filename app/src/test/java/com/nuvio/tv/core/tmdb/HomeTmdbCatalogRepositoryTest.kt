@@ -1,0 +1,61 @@
+package com.nuvio.tv.core.tmdb
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeTmdbCatalogRepositoryTest {
+    @Test
+    fun `starter rows include popular trending and all streaming providers`() {
+        val rows = HomeTmdbCatalogRepository.STARTER_RAILS
+
+        assertEquals(14, rows.size)
+        assertEquals(
+            listOf("tmdb.top_series", "tmdb.trending_movie", "tmdb.top_movie", "tmdb.trending_series"),
+            rows.take(4).map { it.id }
+        )
+        assertEquals(10, rows.drop(4).count { it.id.contains("streaming_") })
+        assertTrue(rows.all { it.excludeChinese })
+    }
+
+    @Test
+    fun `curated rows preserve PC home order and decade coverage`() {
+        val rows = HomeTmdbCatalogRepository.CURATED_RAILS
+
+        assertEquals(18, rows.size)
+        assertEquals(
+            listOf(
+                "tmdb.best_movie_90s",
+                "tmdb.best_series_90s",
+                "tmdb.best_movie_2000s",
+                "tmdb.home.movie.horror",
+                "tmdb.home.movie.family",
+                "tmdb.best_series_2000s",
+                "tmdb.home.series.comedy",
+                "tmdb.home.series.drama",
+                "tmdb.best_movie_2010s",
+                "tmdb.home.movie.science_fiction_fantasy",
+                "tmdb.home.movie.romance",
+                "tmdb.best_series_2010s",
+                "tmdb.home.series.documentary",
+                "tmdb.home.series.action_adventure",
+                "tmdb.best_movie_2020s",
+                "tmdb.home.movie.classics_pre_1990",
+                "tmdb.home.series.classics_pre_1990",
+                "tmdb.best_series_2020s"
+            ),
+            rows.map { it.id }
+        )
+    }
+
+    @Test
+    fun `anime rows use TMDB discover fallbacks and anime media type`() {
+        val rows = HomeTmdbCatalogRepository.ANIME_RAILS
+
+        assertEquals(12, rows.size)
+        assertTrue(rows.all { it.type == "anime" })
+        assertTrue(rows.all { it.params.withGenres == "16" && it.params.withOriginalLanguage == "ja" })
+        assertEquals("mal.airing_anime", rows.first().id)
+        assertEquals("jikan.best_anime_2010s", rows.last().id)
+    }
+}

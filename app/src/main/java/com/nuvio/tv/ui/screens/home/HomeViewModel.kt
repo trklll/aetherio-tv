@@ -10,6 +10,7 @@ import com.nuvio.tv.LocaleCache
 import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.recommendations.TvRecommendationManager
 import com.nuvio.tv.core.tmdb.MetaPreviewEnricher
+import com.nuvio.tv.core.tmdb.HomeTmdbCatalogRepository
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.AuthSessionNoticeDataStore
@@ -81,6 +82,7 @@ class HomeViewModel @Inject constructor(
     internal val authSessionNoticeDataStore: AuthSessionNoticeDataStore,
     internal val tmdbService: TmdbService,
     internal val tmdbMetadataService: TmdbMetadataService,
+    internal val homeTmdbCatalogRepository: HomeTmdbCatalogRepository,
     internal val mdbListRepository: MDBListRepository,
     internal val imdbEpisodeRatingsRepository: com.nuvio.tv.data.repository.ImdbEpisodeRatingsRepository,
     internal val trailerService: TrailerService,
@@ -227,6 +229,13 @@ class HomeViewModel @Inject constructor(
 
     internal val catalogStateLock = Any()
     internal val catalogsMap = linkedMapOf<String, CatalogRow>()
+    internal val _builtInHomeCatalogRows = MutableStateFlow<List<CatalogRow>>(emptyList())
+    internal var builtInCuratedRows: List<CatalogRow> = emptyList()
+    internal var builtInStarterRows: List<CatalogRow> = emptyList()
+    internal var builtInCuratedRowsJob: Job? = null
+    internal var builtInStarterRowsJob: Job? = null
+    internal var builtInCuratedRowsLoaded: Boolean = false
+    internal var builtInStarterRowsLoaded: Boolean = false
     internal val catalogItemKeyIndex = mutableMapOf<String, MutableSet<String>>()
     internal val catalogOrder = mutableListOf<String>()
     internal var addonsCache: List<Addon> = emptyList()

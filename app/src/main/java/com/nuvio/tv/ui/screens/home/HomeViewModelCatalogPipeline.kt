@@ -135,8 +135,49 @@ internal fun HomeViewModel.observeInstalledAddonsPipeline() {
             .distinctUntilChanged()
             .collectLatest { addons ->
                 addonsCache = addons
+                val hasHomeCatalogs = addons.any { addon ->
+                    addon.catalogs.any { catalog ->
+                        catalog.shouldShowOnHome() && !isCatalogDisabled(
+                            addonBaseUrl = addon.baseUrl,
+                            addonId = addon.id,
+                            type = catalog.apiType,
+                            catalogId = catalog.id,
+                            catalogName = catalog.name
+                        )
+                    }
+                }
+                loadBuiltInHomeRowsPipeline(includeStarterRows = !hasHomeCatalogs)
                 loadAllCatalogsPipeline(addons)
             }
+    }
+}
+
+internal fun HomeViewModel.loadBuiltInHomeRowsPipeline(includeStarterRows: Boolean) {
+    if (builtInCuratedRowsJob == null && !builtInCuratedRowsLoaded) {
+        builtInCuratedRowsJob = viewModelScope.launch {
+            builtInCuratedRows = homeTmdbCatalogRepository.loadCuratedRows()
+            builtInCuratedRowsLoaded = true
+            _builtInHomeCatalogRows.value = builtInStarterRows + builtInCuratedRows
+            scheduleUpdateCatalogRows()
+        }
+    }
+
+    if (includeStarterRows) {
+        if (builtInStarterRowsJob == null && !builtInStarterRowsLoaded) {
+            builtInStarterRowsJob = viewModelScope.launch {
+                builtInStarterRows = homeTmdbCatalogRepository.loadStarterRows()
+                builtInStarterRowsLoaded = true
+                _builtInHomeCatalogRows.value = builtInStarterRows + builtInCuratedRows
+                scheduleUpdateCatalogRows()
+            }
+        }
+    } else if (builtInStarterRowsJob != null || builtInStarterRows.isNotEmpty()) {
+        builtInStarterRowsJob?.cancel()
+        builtInStarterRowsJob = null
+        builtInStarterRowsLoaded = false
+        builtInStarterRows = emptyList()
+        _builtInHomeCatalogRows.value = builtInCuratedRows
+        scheduleUpdateCatalogRows()
     }
 }
 
@@ -581,11 +622,18 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     val titlesSnapshot = customCatalogTitles
 
     val (displayRows, baseHeroItems, baseGridItems, fullRowsFiltered) = withContext(Dispatchers.Default) {
-        val rawRows = orderedKeys.mapNotNull { key ->
+        val addonRows = orderedKeys.mapNotNull { key ->
             val row = catalogSnapshot[key] ?: return@mapNotNull null
             val custom = titlesSnapshot[key]
             if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
         }
+        val builtInRows = _builtInHomeCatalogRows.value
+            .filterNot { it.legacyKey() in disabledHomeCatalogKeys }
+            .map { row ->
+                val custom = titlesSnapshot[row.legacyKey()]
+                if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
+            }
+        val rawRows = addonRows + builtInRows
         val orderedRows = if (hideUnreleased) {
             val today = LocalDate.now()
             rawRows.map { it.filterReleasedItems(today) }
@@ -793,6 +841,14 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                         }
                     }
                 }
+            }
+        }
+        _builtInHomeCatalogRows.value.forEach { builtInRow ->
+            val key = builtInRow.legacyKey()
+            if (key in disabledHomeCatalogKeys) return@forEach
+            val row = displayRowsByKey[key]
+            if (row != null && row.items.isNotEmpty()) {
+                add(HomeRow.Catalog(row))
             }
         }
     }
