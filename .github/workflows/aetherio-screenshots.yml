@@ -66,8 +66,20 @@ jobs:
             set -e
             mkdir -p screenshots
             adb install -r app/build/outputs/apk/full/debug/app-full-universal-debug.apk
-            adb shell am start -W -n com.aetherio.tv/com.nuvio.tv.MainActivity
+            component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER com.aetherio.tv | tr -d '\r' | tail -n1)"
+            echo "Resolved Aetherio TV launcher: ${component}"
+            if [[ "${component}" != com.aetherio.tv/* ]]; then
+              echo "Could not resolve the Aetherio TV launcher activity." >&2
+              exit 1
+            fi
+            adb shell am start -W -n "${component}"
             sleep 20
+            resumed="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -n1)"
+            echo "Resumed activity: ${resumed}"
+            if [[ "${resumed}" != *com.aetherio.tv* ]]; then
+              echo "Aetherio TV did not become the resumed activity." >&2
+              exit 1
+            fi
             adb exec-out screencap -p > screenshots/01-start.png
             adb shell input keyevent 22
             sleep 1
