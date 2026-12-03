@@ -1,8 +1,10 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
+import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.sync.AddonSyncService
+import com.nuvio.tv.data.local.AetherioAddonPolicy
 import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.remote.api.AddonApi
 import com.nuvio.tv.data.remote.dto.AddonManifestDto
@@ -44,7 +46,7 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class AddonManifestPlaceholderTest {
 
-    private val addonUrl = "https://addon.example"
+    private val addonUrl = AetherioAddonPolicy.defaultUrls.first()
 
     private companion object {
         const val REAL_NAME = "Test Addon"
@@ -69,7 +71,7 @@ class AddonManifestPlaceholderTest {
         assertTrue(addon.enabled)
         // placeholderAddon derives a name from the URL's last path segment, which is what the
         // addon manager renders until a real manifest arrives.
-        assertEquals("addon.example", addon.displayName)
+        assertEquals(addonUrl.substringAfter("://"), addon.displayName)
         assertEquals(null, addon.logo)
     }
 
@@ -136,6 +138,22 @@ class AddonManifestPlaceholderTest {
         assertTrue(addon.catalogs.isEmpty())
     }
 
+    @Test
+    fun `unsupported addon manifests are rejected before an API request`() = runBlocking {
+        val harness = newRepository(reachable = true)
+        withTimeout(5_000) {
+            harness.repository.getInstalledAddons().first { list ->
+                list.singleOrNull()?.version == REAL_VERSION
+            }
+        }
+        val callsBeforeUnsupportedFetch = harness.manifestCalls.get()
+
+        val result = harness.repository.fetchAddon("https://addon.example")
+
+        assertTrue(result is NetworkResult.Error)
+        assertEquals(callsBeforeUnsupportedFetch, harness.manifestCalls.get())
+    }
+
     /**
      * The placeholder must be a temporary stand-in, not a sticky one: once the manifest becomes
      * reachable, the real addon has to replace it. The placeholder is never written to the cache,
@@ -153,7 +171,7 @@ class AddonManifestPlaceholderTest {
 
         harness.reachable.set(true)
         // Names a different key, so the recomputation is triggered without renaming this addon.
-        userSetNames.value = mapOf("https://other.example" to "Other")
+        userSetNames.value = mapOf(addonUrl to "Other")
 
         val resolved = withTimeout(5_000) {
             harness.repository.getInstalledAddons()

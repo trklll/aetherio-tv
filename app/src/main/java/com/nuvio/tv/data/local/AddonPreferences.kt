@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -64,15 +65,18 @@ class AddonPreferences @Inject constructor(
     }
 
     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
-        factory.get(pid, FEATURE).data.map { preferences ->
-            val json = preferences[orderedUrlsKey]
-            if (json != null) {
-                parseUrlList(json)
-            } else {
-                val legacySet = preferences[legacyUrlsKey] ?: getDefaultAddons()
-                legacySet.toList()
+        factory.get(pid, FEATURE).data
+            .onStart { ensureMigrated(pid) }
+            .map { preferences ->
+                val json = preferences[orderedUrlsKey]
+                val configuredUrls = if (json != null) {
+                    parseUrlList(json)
+                } else {
+                    val legacySet = preferences[legacyUrlsKey] ?: getDefaultAddons()
+                    legacySet.toList()
+                }
+                AetherioAddonPolicy.normalizeConfiguredUrls(configuredUrls)
             }
-        }
     }
 
     val addonEnabledStates: Flow<Map<String, Boolean>> = effectiveProfileIdFlow.flatMapLatest { pid ->
@@ -84,12 +88,22 @@ class AddonPreferences @Inject constructor(
     }
 
     suspend fun ensureMigrated() {
-        val ds = store()
+        ensureMigrated(effectiveProfileId())
+    }
+
+    private suspend fun ensureMigrated(profileId: Int) {
+        val ds = store(profileId)
         val prefs = ds.data.first()
-        if (prefs[orderedUrlsKey] == null) {
-            val legacySet = prefs[legacyUrlsKey] ?: getDefaultAddons()
+        val storedJson = prefs[orderedUrlsKey]
+        val configuredUrls = if (storedJson != null) {
+            parseUrlList(storedJson)
+        } else {
+            (prefs[legacyUrlsKey] ?: getDefaultAddons()).toList()
+        }
+        val normalizedUrls = AetherioAddonPolicy.normalizeConfiguredUrls(configuredUrls)
+        if (storedJson == null || normalizedUrls != configuredUrls || prefs[legacyUrlsKey] != null) {
             ds.edit { preferences ->
-                preferences[orderedUrlsKey] = gson.toJson(legacySet.toList())
+                preferences[orderedUrlsKey] = gson.toJson(normalizedUrls)
                 preferences.remove(legacyUrlsKey)
             }
         }
@@ -98,10 +112,11 @@ class AddonPreferences @Inject constructor(
     suspend fun addAddon(url: String): Boolean {
            val active = profileManager.activeProfile
            if (active != null && !active.isPrimary && active.usesPrimaryAddons) return false
+        val normalizedUrl = canonicalizeUrl(url)
+        if (!AetherioAddonPolicy.isAllowedAddonUrl(normalizedUrl)) return false
         var changed = false
         store().edit { preferences ->
             val current = getCurrentList(preferences)
-            val normalizedUrl = canonicalizeUrl(url)
             if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
             preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
             val states = getCurrentEnabledStates(preferences).toMutableMap()
@@ -141,7 +156,7 @@ class AddonPreferences @Inject constructor(
             if (active != null && !active.isPrimary && active.usesPrimaryAddons) return false
         var changed = false
         store().edit { preferences ->
-            val orderedUrls = urls.map(::canonicalizeUrl)
+            val orderedUrls = AetherioAddonPolicy.normalizeConfiguredUrls(urls)
             val currentUrls = getCurrentList(preferences).map(::canonicalizeUrl)
             if (orderedUrls == currentUrls) return@edit
             preferences[orderedUrlsKey] = gson.toJson(orderedUrls)
@@ -157,10 +172,11 @@ class AddonPreferences @Inject constructor(
     suspend fun setAddonEnabled(url: String, enabled: Boolean): Boolean {
         val active = profileManager.activeProfile
         if (active != null && !active.isPrimary && active.usesPrimaryAddons) return false
+        val normalizedUrl = canonicalizeUrl(url)
+        if (!AetherioAddonPolicy.isAllowedAddonUrl(normalizedUrl)) return false
         var changed = false
         store().edit { preferences ->
             val states = getCurrentEnabledStates(preferences).toMutableMap()
-            val normalizedUrl = canonicalizeUrl(url)
             if ((states[normalizedUrl] ?: true) == enabled) return@edit
             states[normalizedUrl] = enabled
             preferences[addonEnabledStatesKey] = gson.toJson(states)
@@ -174,19 +190,21 @@ class AddonPreferences @Inject constructor(
         if (active != null && !active.isPrimary && active.usesPrimaryAddons) return
         store().edit { preferences ->
             preferences[addonEnabledStatesKey] = gson.toJson(
-                states.mapKeys { (url, _) -> canonicalizeUrl(url) }
+                states.filterKeys { url -> AetherioAddonPolicy.isAllowedAddonUrl(url) }
+                    .mapKeys { (url, _) -> canonicalizeUrl(url) }
             )
         }
     }
 
     private fun getCurrentList(preferences: Preferences): List<String> {
         val json = preferences[orderedUrlsKey]
-        return if (json != null) {
+        val configuredUrls = if (json != null) {
             parseUrlList(json)
         } else {
             val legacySet = preferences[legacyUrlsKey] ?: getDefaultAddons()
             legacySet.toList()
         }
+        return AetherioAddonPolicy.normalizeConfiguredUrls(configuredUrls)
     }
 
     private fun parseUrlList(json: String): List<String> {
@@ -208,7 +226,8 @@ class AddonPreferences @Inject constructor(
     suspend fun setUserSetNames(names: Map<String, String>) {
         store().edit { preferences ->
             preferences[userSetNamesKey] = gson.toJson(
-                names.mapKeys { (url, _) -> canonicalizeUrl(url) }
+                names.filterKeys { url -> AetherioAddonPolicy.isAllowedAddonUrl(url) }
+                    .mapKeys { (url, _) -> canonicalizeUrl(url) }
             )
         }
     }
@@ -217,7 +236,8 @@ class AddonPreferences @Inject constructor(
         return try {
             val type = object : TypeToken<Map<String, String>>() {}.type
             val parsed: Map<String, String> = gson.fromJson(json, type) ?: emptyMap()
-            parsed.mapKeys { (url, _) -> canonicalizeUrl(url) }
+            parsed.filterKeys { url -> AetherioAddonPolicy.isAllowedAddonUrl(url) }
+                .mapKeys { (url, _) -> canonicalizeUrl(url) }
         } catch (e: Exception) {
             emptyMap()
         }
@@ -232,14 +252,12 @@ class AddonPreferences @Inject constructor(
         return try {
             val type = object : TypeToken<Map<String, Boolean>>() {}.type
             val parsed: Map<String, Boolean> = gson.fromJson(json, type) ?: emptyMap()
-            parsed.mapKeys { (url, _) -> canonicalizeUrl(url) }
+            parsed.filterKeys { url -> AetherioAddonPolicy.isAllowedAddonUrl(url) }
+                .mapKeys { (url, _) -> canonicalizeUrl(url) }
         } catch (e: Exception) {
             emptyMap()
         }
     }
 
-    private fun getDefaultAddons(): Set<String> = setOf(
-        "https://v3-cinemeta.strem.io",
-        "https://opensubtitles-v3.strem.io"
-    )
+    private fun getDefaultAddons(): Set<String> = AetherioAddonPolicy.defaultUrls.toSet()
 }

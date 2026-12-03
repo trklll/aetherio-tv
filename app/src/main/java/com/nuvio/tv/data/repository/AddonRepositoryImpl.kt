@@ -6,6 +6,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.network.safeApiCall
+import com.nuvio.tv.data.local.AetherioAddonPolicy
 import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.mapper.toDomain
 import com.nuvio.tv.data.remote.api.AddonApi
@@ -297,6 +298,9 @@ class AddonRepositoryImpl(
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
         val cleanBaseUrl = canonicalizeUrl(baseUrl)
+        if (!AetherioAddonPolicy.isAllowedAddonUrl(cleanBaseUrl)) {
+            return NetworkResult.Error(context.getString(com.nuvio.tv.R.string.addon_error_unsupported_source))
+        }
         val queryStart = cleanBaseUrl.indexOf('?')
         val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl
         val baseQuery = if (queryStart >= 0) cleanBaseUrl.substring(queryStart) else ""
@@ -354,7 +358,7 @@ class AddonRepositoryImpl(
     ) {
         val normalizedRemote = remoteUrls
             .map { canonicalizeUrl(it) }
-            .filter { it.isNotBlank() }
+            .filter { it.isNotBlank() && AetherioAddonPolicy.isAllowedAddonUrl(it) }
             .distinctBy { normalizeUrl(it) }
         val remoteSet = normalizedRemote.map { normalizeUrl(it) }.toSet()
 

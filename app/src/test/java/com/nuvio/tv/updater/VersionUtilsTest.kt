@@ -39,4 +39,9 @@ class VersionUtilsTest {
     fun `current beta naming is recognized as prerelease`() {
         assertTrue(VersionUtils.isPrerelease("0.8.12-beta"))
     }
+
+    @Test
+    fun `zero-padded patch version is newer than previous release`() {
+        assertTrue(VersionUtils.isRemoteNewer("0.1.01", "0.1.0"))
+    }
 }
