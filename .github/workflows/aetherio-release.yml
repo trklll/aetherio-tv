@@ -89,6 +89,9 @@ jobs:
             echo "== ${apk}"
             "${apksigner}" verify --print-certs "${apk}" | sed -n '1,4p'
           done
+          aapt2="$(find "${ANDROID_HOME}/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
+          echo "== badging"
+          "${aapt2}" dump badging app/build/outputs/apk/full/release/app-full-universal-release.apk | sed -n '1,6p'
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v6
