@@ -542,7 +542,12 @@ internal fun ModernRowSection(
             titleMediumStyle.copy(fontWeight = FontWeight.SemiBold)
         }
         val rowTitle = row.title
-        val textColor = NuvioTheme.colors.TextPrimary
+        // Aetherio: the row title stays quiet until the row owns focus.
+        val textColor = if (isActiveRow()) {
+            NuvioTheme.colors.TextPrimary
+        } else {
+            NuvioTheme.colors.TextPrimary.copy(alpha = 0.4f)
+        }
         val textModifier = remember(rowTitleBottom) {
             Modifier.padding(start = 52.dp, bottom = rowTitleBottom)
         }

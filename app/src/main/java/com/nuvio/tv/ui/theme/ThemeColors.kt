@@ -81,14 +81,24 @@ object ThemeColors {
         backgroundCard = Color(0xFF241A1F)
     )
 
+    // Aetherio: neutral surfaces, artwork-driven color and a white focus ring.
+    // See docs/aetherio-design.md for the source values.
     val White = ThemeColorPalette(
         secondary = NuvioPrimitives.neutral100,
         secondaryVariant = NuvioPrimitives.neutral200,
         onSecondary = NuvioPrimitives.neutral925,
         onSecondaryVariant = NuvioPrimitives.neutral925,
         focusRing = NuvioPrimitives.white,
-        focusBackground = Color(0xFF303030),
-        backgroundCard = NuvioPrimitives.neutral850
+        focusBackground = Color(0x26FFFFFF),
+        background = Color(0xFF050607),
+        backgroundElevated = Color(0xFF141517),
+        backgroundCard = Color(0xFF1C1C1E),
+        surface = Color(0xFF1C1C1E),
+        surfaceVariant = Color(0xFF2C2C2E),
+        panel = Color(0xFF141517),
+        field = Color(0xFF1C1C1E),
+        menu = Color(0xFF1C1C1E),
+        modal = Color(0xFF1C1C1E)
     )
 
     fun getColorPalette(

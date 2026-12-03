@@ -87,15 +87,15 @@ object NuvioComponents {
         posterCard = NuvioCardComponentTokens(
             width = 126.dp,
             height = 189.dp,
-            cornerRadius = 12.dp,
+            cornerRadius = 14.dp,
             contentPadding = 8.dp,
             focusedBorderWidth = 2.dp,
-            focusedScale = 1.02f
+            focusedScale = 1.04f
         ),
         backdropCard = NuvioCardComponentTokens(
             width = 320.dp,
             height = 180.dp,
-            cornerRadius = 16.dp,
+            cornerRadius = 18.dp,
             contentPadding = 16.dp,
             focusedBorderWidth = 2.dp,
             focusedScale = 1.02f
@@ -103,7 +103,7 @@ object NuvioComponents {
         collectionCard = NuvioCardComponentTokens(
             width = 320.dp,
             height = 180.dp,
-            cornerRadius = 16.dp,
+            cornerRadius = 18.dp,
             contentPadding = 16.dp,
             focusedBorderWidth = 2.dp,
             focusedScale = 1.02f
@@ -111,7 +111,7 @@ object NuvioComponents {
         continueWatchingCard = NuvioCardComponentTokens(
             width = 260.dp,
             height = 146.dp,
-            cornerRadius = 12.dp,
+            cornerRadius = 14.dp,
             contentPadding = 12.dp,
             focusedBorderWidth = 2.dp,
             focusedScale = 1.02f
@@ -119,7 +119,7 @@ object NuvioComponents {
         episodeCard = NuvioCardComponentTokens(
             width = 320.dp,
             height = 207.dp,
-            cornerRadius = 16.dp,
+            cornerRadius = 18.dp,
             contentPadding = 16.dp,
             focusedBorderWidth = 2.dp,
             focusedScale = 1.02f
@@ -127,8 +127,8 @@ object NuvioComponents {
         row = NuvioRowComponentTokens(
             horizontalPadding = 48.dp,
             verticalPadding = 6.dp,
-            itemSpacing = 12.dp,
-            titleBottomSpacing = 14.dp
+            itemSpacing = 8.dp,
+            titleBottomSpacing = 12.dp
         ),
         sidebar = NuvioSidebarComponentTokens(
             legacyCollapsedWidth = 72.dp,
