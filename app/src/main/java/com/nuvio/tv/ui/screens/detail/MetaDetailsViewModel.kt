@@ -815,7 +815,7 @@ class MetaDetailsViewModel @Inject constructor(
 
                             if (preferredMeta != null) {
                                 applyMetaWithEnrichment(preferredMeta)
-                            } else if (tryApplyTmdbFallbackMeta()) {
+                            } else if (tryApplyTmdbFallbackMeta(metaLookupId)) {
                                 Unit
                             } else {
                                 val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
@@ -847,7 +847,7 @@ class MetaDetailsViewModel @Inject constructor(
                                 applyMetaWithEnrichment(result.data)
                             }
                             is NetworkResult.Error -> {
-                                if (!tryApplyTmdbFallbackMeta()) {
+                                if (!tryApplyTmdbFallbackMeta(metaLookupId)) {
                                     val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
                                     _uiState.update { it.copy(isLoading = false, error = errorMsg) }
                                 }
@@ -862,24 +862,37 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun tryApplyTmdbFallbackMeta(): Boolean {
+    private suspend fun tryApplyTmdbFallbackMeta(metaLookupId: String): Boolean {
         val tmdbId = itemId
             .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
             ?.substringAfter(':')
             ?.substringBefore(':')
             ?.toIntOrNull()
             ?: return false
-        val type = ContentType.fromString(itemType)
+        val requestedType = ContentType.fromString(itemType)
+        val isSeries = requestedType == ContentType.SERIES || requestedType == ContentType.TV
+        val metaType = if (isSeries) ContentType.SERIES else requestedType
         val settings = tmdbSettingsDataStore.settings.first()
         val enrichment = tmdbMetadataService.fetchEnrichment(
             tmdbId = tmdbId.toString(),
-            contentType = type,
+            contentType = metaType,
             language = settings.language
         ) ?: return false
+        val fallbackMetaId = metaLookupId.trim().ifBlank { itemId }
+        val videos = if (isSeries) {
+            buildTmdbFallbackVideos(
+                contentId = fallbackMetaId,
+                seasonEpisodeCounts = enrichment.seasonEpisodeCounts,
+                episodeEnrichment = emptyMap(),
+                episodeLabel = localizedContext.getString(R.string.episodes_episode)
+            )
+        } else {
+            emptyList()
+        }
         val meta = Meta(
-            id = itemId,
-            type = type,
-            rawType = itemType,
+            id = fallbackMetaId,
+            type = metaType,
+            rawType = if (isSeries) "series" else itemType,
             name = enrichment.localizedTitle ?: enrichment.originalTitle
                 ?: context.getString(R.string.detail_tmdb_fallback_title, tmdbId),
             poster = enrichment.poster,
@@ -896,7 +909,7 @@ class MetaDetailsViewModel @Inject constructor(
             writer = enrichment.writer,
             cast = enrichment.castMembers.map { it.name },
             castMembers = enrichment.castMembers,
-            videos = emptyList(),
+            videos = videos,
             productionCompanies = enrichment.productionCompanies,
             networks = enrichment.networks,
             ageRating = enrichment.ageRating,
@@ -904,6 +917,7 @@ class MetaDetailsViewModel @Inject constructor(
             awards = null,
             language = enrichment.language,
             links = emptyList(),
+            imdbId = fallbackMetaId.takeIf { it.startsWith("tt", ignoreCase = true) },
             // Honor the "Disable Trailers in TMDB Enrichment" toggle even on
             // this synthetic fallback meta (issue #1647). The main enrichment
             // merge at the bottom of applyMetaWithEnrichment already gates on
