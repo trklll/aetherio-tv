@@ -24,6 +24,7 @@ import com.nuvio.tv.data.remote.api.TmdbPersonCreditCast
 import com.nuvio.tv.data.remote.api.TmdbPersonCreditsResponse
 import com.nuvio.tv.data.remote.api.TmdbPersonResponse
 import com.nuvio.tv.data.remote.api.TmdbSeasonResponse
+import com.nuvio.tv.data.remote.api.TmdbSeasonSummary
 import com.nuvio.tv.data.remote.api.TmdbTvContentRatingsResponse
 import com.nuvio.tv.data.remote.api.TmdbVideosResponse
 import com.nuvio.tv.domain.model.ContentType
@@ -91,7 +92,11 @@ class TmdbMetadataServiceTest {
                 name = "Ongoing Show",
                 firstAirDate = "2012-09-20",
                 lastAirDate = "2024-03-10",
-                status = "Returning Series"
+                status = "Returning Series",
+                seasons = listOf(
+                    TmdbSeasonSummary(seasonNumber = 1, episodeCount = 20),
+                    TmdbSeasonSummary(seasonNumber = 2, episodeCount = 13)
+                )
             )
         )
         coEvery { api.getTvAggregateCredits(any(), any(), any()) } returns Response.success(TmdbAggregateCreditsResponse())
@@ -108,6 +113,7 @@ class TmdbMetadataServiceTest {
         )
 
         assertEquals("2012-", enrichment?.releaseInfo)
+        assertEquals(mapOf(1 to 20, 2 to 13), enrichment?.seasonEpisodeCounts)
     }
 
     @Test
