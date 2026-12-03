@@ -71,10 +71,10 @@ val localProperties = Properties().apply {
     }
 }
 
-const val AETHERIO_API_PROXY_BASE_URL = "https://trkll.aetherio.workers.dev"
-const val DEFAULT_TMDB_API_URL = "$AETHERIO_API_PROXY_BASE_URL/api/tmdb/"
-const val DEFAULT_INTRODB_API_URL = "$AETHERIO_API_PROXY_BASE_URL/api/introdb/"
-const val DEFAULT_ANIMESKIP_API_URL = "$AETHERIO_API_PROXY_BASE_URL/api/animeskip/"
+val AETHERIO_API_PROXY_BASE_URL = "https://trkll.aetherio.workers.dev"
+val DEFAULT_TMDB_API_URL = "$AETHERIO_API_PROXY_BASE_URL/api/tmdb/"
+val DEFAULT_INTRODB_API_URL = "$AETHERIO_API_PROXY_BASE_URL/api/introdb/"
+val DEFAULT_ANIMESKIP_API_URL = "$AETHERIO_API_PROXY_BASE_URL/api/animeskip/"
 
 val devProperties = Properties().apply {
     val devPropertiesFile = rootProject.file("local.dev.properties")
