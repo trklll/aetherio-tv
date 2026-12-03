@@ -54,8 +54,8 @@ jobs:
             set -e
             mkdir -p screenshots
             adb install -r app/build/outputs/apk/full/debug/app-full-universal-debug.apk
-            adb shell am start -W -n com.aetherio.tv.debug/com.nuvio.tv.launcher.AppIconDefault
-            sleep 15
+            adb shell am start -W -n com.aetherio.tv/com.nuvio.tv.MainActivity
+            sleep 20
             adb exec-out screencap -p > screenshots/01-start.png
             adb shell input keyevent 22
             sleep 1
