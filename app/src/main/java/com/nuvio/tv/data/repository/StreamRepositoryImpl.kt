@@ -698,7 +698,7 @@ class StreamRepositoryImpl @Inject constructor(
         val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl
         val baseQuery = if (queryStart >= 0) cleanBaseUrl.substring(queryStart) else ""
         val encodedType = encodePathSegment(streamType)
-        val encodedVideoId = encodePathSegment(videoId)
+        val encodedVideoId = encodeStremioVideoIdPathSegment(videoId)
         val streamUrl = "$basePath/stream/$encodedType/$encodedVideoId.json$baseQuery"
         Log.d(TAG, "Fetching streams type=$streamType videoId=$videoId url=$streamUrl")
 
