@@ -9,6 +9,9 @@ import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.DebridSettingsDataStore
 import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.remote.dto.AddonManifestDto
+import com.nuvio.tv.data.remote.dto.ProviderHubAddonDirectoryDto
+import com.nuvio.tv.data.remote.dto.ProviderHubAddonEntryDto
 import com.nuvio.tv.data.remote.dto.StreamDto
 import com.nuvio.tv.data.remote.dto.StreamResponseDto
 import com.nuvio.tv.domain.model.Addon
@@ -39,6 +42,48 @@ import org.junit.Test
 import retrofit2.Response
 
 class StreamRepositoryPluginIsolationTest {
+    @Test
+    fun `provider hub directory streams are queried and grouped by their own source`() = runTest {
+        val harness = newHarness(emptyList())
+        val hub = compatibleAddon().copy(
+            id = "com.aetherio.hub",
+            displayName = "Aetherio Provider Hub",
+            baseUrl = "https://aetherio-provider-hub.xoolinnbeats.workers.dev"
+        )
+        every { harness.addonRepository.getInstalledAddons() } returns flowOf(listOf(hub))
+        val entries = listOf(
+            "direct" to "Direct Source",
+            "p2p" to "Torrent Source"
+        ).map { (id, name) ->
+            ProviderHubAddonEntryDto(
+                id = id,
+                name = name,
+                manifestUrl = "https://$id.example/manifest.json",
+                manifestFallback = AddonManifestDto(
+                    id = id,
+                    name = name,
+                    version = "1",
+                    resources = listOf("stream"),
+                    types = listOf("movie")
+                )
+            )
+        }
+        coEvery { harness.api.getProviderHubAddonDirectory(any()) } returns
+            Response.success(ProviderHubAddonDirectoryDto(entries))
+        coEvery { harness.api.getStreams("${hub.baseUrl}/stream/movie/tt22084616.json") } returns
+            Response.success(StreamResponseDto(emptyList()))
+        coEvery { harness.api.getStreams("https://p2p.example/stream/movie/tt22084616.json") } returns
+            Response.success(StreamResponseDto(listOf(StreamDto(infoHash = "a".repeat(40), fileIdx = 2))))
+
+        val result = harness.repository.getStreamsFromAllAddons(
+            type = "movie", videoId = "tt22084616", season = null, episode = null
+        ).toList().last() as NetworkResult.Success
+
+        assertEquals(setOf("Direct Source", "Torrent Source"), result.data.map { it.addonName }.toSet())
+        assertEquals(2, result.data.single { it.addonName == "Torrent Source" }.streams.single().fileIdx)
+        coVerify(exactly = 1) { harness.api.getStreams("https://direct.example/stream/movie/tt22084616.json") }
+    }
+
     @Test
     fun `addon results arrive while plugin TMDB lookup is pending`() = runBlocking {
         val harness = newHarness(listOf(compatibleScraper()))
