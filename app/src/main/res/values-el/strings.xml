@@ -325,13 +325,9 @@
   <string name="appearance_language_system">Προεπιλογή συστήματος</string>
   <string name="appearance_language_dialog_title">Επιλογή γλώσσας</string>
   <string name="appearance_language_restart_hint">Επανεκκινήστε την εφαρμογή για να εφαρμοστεί η αλλαγή γλώσσας.</string>
-  <!-- Font -->
-  <string name="appearance_font">Γραμματοσειρά εφαρμογής</string>
-  <string name="appearance_font_subtitle">Επιλέξτε την αγαπημένη σας γραμματοσειρά</string>
-  <string name="appearance_font_dialog_title">Επιλογή γραμματοσειράς</string>
   <!-- ThemeSettingsScreen -->
   <string name="appearance_title">Εμφάνιση</string>
-  <string name="appearance_subtitle">Επιλέξτε χρωματικό θέμα, γραμματοσειρά και γλώσσα</string>
+  <string name="appearance_subtitle">Επιλέξτε χρωματικό θέμα και γλώσσα</string>
   <string name="appearance_color_theme">Χρωματικό θέμα</string>
   <string name="appearance_color_theme_subtitle">Επιλέξτε το χρώμα έμφασης που χρησιμοποιείται στην εφαρμογή</string>
   <string name="theme_color_crimson">Βυσσινί</string>
@@ -373,8 +369,6 @@
   <string name="appearance_amoled_surfaces_mode_subtitle">Κάνει επίσης κάρτες, πάνελ και κοντέινερ καθαρά μαύρα</string>
   <string name="appearance_startup_splash">Οθόνη εκκίνησης</string>
   <string name="appearance_startup_splash_subtitle">Εμφάνιση λογοτύπου και ένδειξης φόρτωσης μετά την επιλογή προφίλ</string>
-  <string name="appearance_font_and_language">Γραμματοσειρά και γλώσσα</string>
-  <string name="appearance_font_and_language_subtitle">Επιλέξτε γραμματοσειρά και τοπική ρύθμιση που θα χρησιμοποιούνται στην εφαρμογή</string>
   <string name="cd_selected">Επιλεγμένο</string>
   <!-- AboutScreen -->
   <string name="about_title">Σχετικά</string>

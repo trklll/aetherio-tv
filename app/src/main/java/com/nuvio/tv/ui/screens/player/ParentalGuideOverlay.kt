@@ -2,161 +2,88 @@
 
 package com.nuvio.tv.ui.screens.player
 
-import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.ui.theme.accentBrush
-
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.nuvio.tv.R
+import com.nuvio.tv.ui.theme.InterFamily
 import kotlinx.coroutines.delay
 
-private val ROW_HEIGHT = 18.dp
-private val ROW_GAP = NuvioTheme.spacing.xxs
-
-/**
- * Parental guide overlay showing content warnings with animated vertical line + staggered items.
- *
- * Triggered by ViewModel when video first starts playing.
- * Completely independent of player controls.
- * Auto-hides after 5 seconds with reverse animation.
- */
 @Composable
-fun ParentalGuideOverlay(
+internal fun ParentalGuideOverlay(
+    ageRating: String?,
     warnings: List<ParentalWarning>,
     isVisible: Boolean,
     onAnimationComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (warnings.isEmpty()) return
+    if (!isVisible || (ageRating == null && warnings.isEmpty())) return
 
-    val count = warnings.size
-    val totalLineHeight = (ROW_HEIGHT.value * count) + (ROW_GAP.value * (count - 1))
-    val accentBrush = NuvioTheme.palette.accentBrush()
+    val alpha = remember { Animatable(0f) }
+    val onComplete by rememberUpdatedState(onAnimationComplete)
+    val fade = tween<Float>(durationMillis = 1_600, easing = EaseInOutSine)
 
-    val containerAlpha = remember { Animatable(0f) }
-    val lineHeightFraction = remember { Animatable(0f) }
-    val itemAlphas = remember(count) { List(count) { Animatable(0f) } }
-    var animating by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isVisible) {
-        if (isVisible && !animating) {
-            animating = true
-
-            // FADE IN sequence
-            // Container fade in
-            containerAlpha.animateTo(1f, tween(300))
-
-            // Line grows top to bottom
-            lineHeightFraction.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
-
-            // Items fade in one by one (staggered after line)
-            for (i in 0 until count) {
-                delay(80)
-                itemAlphas[i].animateTo(1f, tween(200))
-            }
-
-            // Hold visible for 5 seconds
-            delay(5000)
-
-            // FADE OUT sequence: items reverse order (bottom to top)
-            for (i in (count - 1) downTo 0) {
-                delay(60)
-                itemAlphas[i].animateTo(0f, tween(150))
-            }
-
-            // Line shrinks
-            delay(100)
-            lineHeightFraction.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-
-            // Container fades out
-            delay(200)
-            containerAlpha.animateTo(0f, tween(200))
-
-            animating = false
-            onAnimationComplete()
-        } else if (!isVisible && animating) {
-            // Quick hide if something forces it off (e.g. controls shown during animation)
-            for (i in (count - 1) downTo 0) {
-                itemAlphas[i].snapTo(0f)
-            }
-            lineHeightFraction.snapTo(0f)
-            containerAlpha.snapTo(0f)
-            animating = false
-            onAnimationComplete()
-        }
+    LaunchedEffect(Unit) {
+        alpha.animateTo(1f, fade)
+        delay(6_000)
+        alpha.animateTo(0f, fade)
+        onComplete()
     }
 
-    if (containerAlpha.value <= 0f) return
-
-    Row(
+    val textStyle = TextStyle(
+        fontFamily = InterFamily,
+        shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), blurRadius = 14f)
+    )
+    Column(
         modifier = modifier
-            .alpha(containerAlpha.value)
-            .padding(start = NuvioTheme.spacing.xxl, top = NuvioTheme.spacing.xl),
-        verticalAlignment = Alignment.Top
+            .padding(start = 30.dp, top = 27.dp)
+            .widthIn(max = 315.dp)
+            .graphicsLayer { this.alpha = alpha.value }
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(4.5.dp)
     ) {
-        // Animated vertical line
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height((totalLineHeight * lineHeightFraction.value).dp)
-                .clip(RoundedCornerShape(NuvioTheme.spacing.hairline))
-                .background(accentBrush)
-        )
-
-        // Warning items
-        Column(
-            modifier = Modifier.padding(start = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(ROW_GAP)
-        ) {
-            warnings.forEachIndexed { index, warning ->
-                Row(
-                    modifier = Modifier
-                        .height(ROW_HEIGHT)
-                        .alpha(itemAlphas.getOrNull(index)?.value ?: 0f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = warning.label,
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = " · ",
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.4f),
-                    )
-                    Text(
-                        text = warning.severity,
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.5f),
-                    )
-                }
-            }
+        if (ageRating != null) {
+            Text(
+                text = ageRating,
+                color = Color.White,
+                style = textStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.5.sp,
+                    lineHeight = 22.5.sp,
+                    letterSpacing = (-0.45).sp
+                )
+            )
+        }
+        val warningStyle = textStyle.copy(fontSize = 9.75.sp, lineHeight = 14.14.sp)
+        warnings.forEach { warning ->
+            Text(
+                text = stringResource(R.string.player_content_warning_with_severity, warning.label, warning.severity),
+                color = Color.White.copy(alpha = 0.78f),
+                style = warningStyle
+            )
         }
     }
 }

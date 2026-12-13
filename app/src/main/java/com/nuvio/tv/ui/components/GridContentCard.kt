@@ -186,10 +186,14 @@ fun GridContentCard(
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
             border = CardDefaults.border(
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth),
-                    shape = cardShape
-                )
+                focusedBorder = if (posterCardStyle.focusedBorderWidth <= 0.dp) {
+                    Border.None
+                } else {
+                    Border(
+                        border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth),
+                        shape = cardShape
+                    )
+                }
             ),
             scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale)
         ) {

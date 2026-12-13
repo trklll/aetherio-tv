@@ -7,10 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbMovieCollection
 import com.nuvio.tv.core.tmdb.TmdbService
+import com.nuvio.tv.core.tmdb.tmdbContentTypeFromApiType
+import com.nuvio.tv.data.local.DetailCustomization
+import com.nuvio.tv.data.local.DetailCustomizationStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.MDBListSettingsDataStore
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
@@ -29,6 +33,7 @@ import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
 import com.nuvio.tv.core.tracking.toggleTrackingMembershipSelection
 import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.MetaTrailer
 import com.nuvio.tv.domain.model.NextToWatch
 import com.nuvio.tv.domain.model.TmdbSettings
@@ -113,6 +118,7 @@ class MetaDetailsViewModel @Inject constructor(
     private val episodeShuffle: com.nuvio.tv.domain.model.EpisodeShuffle,
     private val playerSettingsDataStore: PlayerSettingsDataStore,
     private val profileManager: ProfileManager,
+    private val detailCustomizationStore: DetailCustomizationStore,
     private val metaDetailsSessionState: MetaDetailsSessionState,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
@@ -121,7 +127,10 @@ class MetaDetailsViewModel @Inject constructor(
     private val itemId: String = savedStateHandle["itemId"] ?: ""
     private val isServerItem = ServerItemRef.isServerId(itemId)
     private val itemType: String = savedStateHandle["itemType"] ?: ""
-    private val preferredAddonBaseUrl: String? = savedStateHandle["addonBaseUrl"]
+    private val preferredAddonBaseUrl: String? = preferredAddonBaseUrlForDetail(
+        itemId = itemId,
+        addonBaseUrl = savedStateHandle["addonBaseUrl"]
+    )
 
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
     private val shuffleVisit = System.nanoTime()
@@ -130,6 +139,63 @@ class MetaDetailsViewModel @Inject constructor(
     ) { state, profile, progress ->
         applyDetailShuffle(state, profile, progress, episodeShuffle, shuffleVisit, localizedContext)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MetaDetailsUiState())
+
+    private val customizationKey = detailCustomizationStore.mediaKey(itemType, itemId)
+    internal val detailCustomization = detailCustomizationStore.observe(customizationKey)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailCustomization())
+
+    internal fun rateDetail(steps: Int) {
+        val profileId = profileManager.activeProfileId.value
+        viewModelScope.launch {
+            try {
+                detailCustomizationStore.setRating(customizationKey, profileId, steps)
+            } catch (error: java.io.IOException) {
+                _uiState.update { it.copy(userMessage = localizedContext.getString(R.string.error_generic)) }
+            }
+        }
+    }
+
+    private suspend fun detailTmdbId(meta: Meta): Int? =
+        (parseContentIds(itemId).tmdb
+            ?: parseContentIds(meta.id).tmdb
+            ?: tmdbService.ensureTmdbId(meta.id, meta.apiType, fallbackImdbId = meta.imdbId)?.toIntOrNull())
+            ?.takeIf { it > 0 }
+
+    internal suspend fun detailReviews(meta: Meta): List<com.nuvio.tv.data.remote.api.TmdbDetailReview> {
+        val type = tmdbContentTypeFromApiType(meta.apiType) ?: return emptyList()
+        val id = detailTmdbId(meta) ?: return emptyList()
+        return tmdbMetadataService.fetchDetailReviews(id, type, tmdbSettingsDataStore.settings.value.language)
+    }
+
+    internal suspend fun detailAward(meta: Meta): com.nuvio.tv.data.remote.api.FeaturedDetailAward? {
+        val mediaType = when {
+            itemId.isAnimeProviderId() || meta.apiType.equals("anime", ignoreCase = true) -> "anime"
+            meta.type == ContentType.MOVIE -> "movie"
+            tmdbContentTypeFromApiType(meta.apiType) != null -> "tv"
+            else -> return null
+        }
+        val imdbId = meta.imdbId ?: parseContentIds(meta.id).imdb ?: parseContentIds(itemId).imdb
+        val tmdbId = parseContentIds(itemId).tmdb ?: parseContentIds(meta.id).tmdb
+            ?: if (imdbId == null) detailTmdbId(meta) else null
+        return tmdbMetadataService.fetchFeaturedDetailAward(tmdbId, imdbId, mediaType)
+    }
+
+    internal suspend fun detailArtwork(meta: Meta, logo: Boolean): List<String> {
+        val type = tmdbContentTypeFromApiType(meta.apiType) ?: return emptyList()
+        val tmdbId = detailTmdbId(meta) ?: return emptyList()
+        return tmdbMetadataService.fetchDetailArtwork(tmdbId.toString(), type, logo, tmdbSettingsDataStore.settings.value.language)
+    }
+
+    internal fun setDetailArtwork(logo: Boolean, value: String?) {
+        val profileId = profileManager.activeProfileId.value
+        viewModelScope.launch {
+            try {
+                detailCustomizationStore.setArtwork(customizationKey, profileId, logo, value)
+            } catch (error: java.io.IOException) {
+                _uiState.update { it.copy(userMessage = localizedContext.getString(R.string.error_generic)) }
+            }
+        }
+    }
 
     private val _posterCardCornerRadiusDp = MutableStateFlow(12)
     val posterCardCornerRadiusDp: StateFlow<Int> = _posterCardCornerRadiusDp.asStateFlow()
@@ -793,6 +859,11 @@ class MetaDetailsViewModel @Inject constructor(
             if (metaLookupId != itemId) {
                 _effectiveContentId.value = metaLookupId
             }
+            // Home and search carry an explicit TMDB identity. Build the
+            // detail from that item, rather than letting an addon replace it.
+            if (itemId.startsWith("tmdb:", ignoreCase = true) && tryApplyTmdbMeta(metaLookupId)) {
+                return@launch
+            }
             val preferExternal = layoutPreferenceDataStore.preferExternalMetaAddonDetail.first()
 
             if (preferExternal) {
@@ -815,7 +886,7 @@ class MetaDetailsViewModel @Inject constructor(
 
                             if (preferredMeta != null) {
                                 applyMetaWithEnrichment(preferredMeta)
-                            } else if (tryApplyTmdbFallbackMeta(metaLookupId)) {
+                            } else if (tryApplyTmdbMeta(metaLookupId)) {
                                 Unit
                             } else {
                                 val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
@@ -847,7 +918,7 @@ class MetaDetailsViewModel @Inject constructor(
                                 applyMetaWithEnrichment(result.data)
                             }
                             is NetworkResult.Error -> {
-                                if (!tryApplyTmdbFallbackMeta(metaLookupId)) {
+                                if (!tryApplyTmdbMeta(metaLookupId)) {
                                     val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
                                     _uiState.update { it.copy(isLoading = false, error = errorMsg) }
                                 }
@@ -862,22 +933,17 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun tryApplyTmdbFallbackMeta(metaLookupId: String): Boolean {
-        val tmdbId = itemId
-            .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
-            ?.substringAfter(':')
-            ?.substringBefore(':')
-            ?.toIntOrNull()
-            ?: return false
-        val requestedType = ContentType.fromString(itemType)
-        val isSeries = requestedType == ContentType.SERIES || requestedType == ContentType.TV
-        val metaType = if (isSeries) ContentType.SERIES else requestedType
+    private suspend fun tryApplyTmdbMeta(metaLookupId: String): Boolean {
+        val metaType = parseApiTypeToContentType(itemType) ?: return false
+        val tmdbId = tmdbService.ensureTmdbId(itemId, metaType.toApiString()) ?: return false
+        val isSeries = metaType == ContentType.SERIES
         val settings = tmdbSettingsDataStore.settings.first()
         val enrichment = tmdbMetadataService.fetchEnrichment(
-            tmdbId = tmdbId.toString(),
+            tmdbId = tmdbId,
             contentType = metaType,
             language = settings.language
         ) ?: return false
+        val title = enrichment.localizedTitle ?: enrichment.originalTitle ?: return false
         val fallbackMetaId = metaLookupId.trim().ifBlank { itemId }
         val videos = if (isSeries) {
             buildTmdbFallbackVideos(
@@ -893,11 +959,10 @@ class MetaDetailsViewModel @Inject constructor(
             id = fallbackMetaId,
             type = metaType,
             rawType = if (isSeries) "series" else itemType,
-            name = enrichment.localizedTitle ?: enrichment.originalTitle
-                ?: context.getString(R.string.detail_tmdb_fallback_title, tmdbId),
+            name = title,
             poster = enrichment.poster,
             posterShape = com.nuvio.tv.domain.model.PosterShape.POSTER,
-            background = enrichment.backdrop,
+            background = enrichment.detailBackdrop,
             logo = enrichment.logo,
             description = enrichment.description,
             releaseInfo = enrichment.releaseInfo,
@@ -1303,11 +1368,11 @@ class MetaDetailsViewModel @Inject constructor(
     private fun loadMoreLikeThisAsync(meta: Meta) {
         moreLikeThisJob?.cancel()
         moreLikeThisJob = viewModelScope.launch {
+            val settings = tmdbSettingsDataStore.settings.first()
             val source = when {
                 shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
                 shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
                 else -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
                     if (!shouldLoadMoreLikeThis(settings)) {
                         _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
                         return@launch
@@ -1316,7 +1381,27 @@ class MetaDetailsViewModel @Inject constructor(
                 }
             }
 
-            val rawRecommendations = when (source) {
+            suspend fun fetchTmdbRecommendations(): List<MetaPreview> {
+                val tmdbContentType = resolveTmdbContentType(meta) ?: return emptyList()
+                val tmdbLookupType = tmdbContentType.toApiString()
+                val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
+                    ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
+                if (tmdbId.isNullOrBlank()) return emptyList()
+
+                return runCatching {
+                    tmdbMetadataService.fetchMoreLikeThis(
+                        tmdbId = tmdbId,
+                        contentType = tmdbContentType,
+                        language = settings.language
+                    )
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
+                    emptyList()
+                }
+            }
+
+            var resultSource = source
+            var rawRecommendations = when (source) {
                 MoreLikeThisSource.TRAKT -> {
                     runCatching {
                         traktRelatedService.getRelated(
@@ -1343,27 +1428,18 @@ class MetaDetailsViewModel @Inject constructor(
                     }
                 }
 
-                MoreLikeThisSource.TMDB -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    val tmdbContentType = resolveTmdbContentType(meta)
-                    val tmdbLookupType = tmdbContentType.toApiString()
-                    val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
-                        ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-                    if (tmdbId.isNullOrBlank()) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
+                MoreLikeThisSource.TMDB -> fetchTmdbRecommendations()
+            }
 
-                    runCatching {
-                        tmdbMetadataService.fetchMoreLikeThis(
-                            tmdbId = tmdbId,
-                            contentType = tmdbContentType,
-                            language = settings.language
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
+            if (
+                rawRecommendations.isEmpty() &&
+                source != MoreLikeThisSource.TMDB &&
+                shouldLoadMoreLikeThis(settings)
+            ) {
+                val tmdbFallback = fetchTmdbRecommendations()
+                if (tmdbFallback.isNotEmpty()) {
+                    rawRecommendations = tmdbFallback
+                    resultSource = MoreLikeThisSource.TMDB
                 }
             }
 
@@ -1382,7 +1458,7 @@ class MetaDetailsViewModel @Inject constructor(
                 if (state.meta == null || state.meta.id == meta.id) {
                     state.copy(
                         moreLikeThis = recommendations,
-                        moreLikeThisSource = source.takeIf { recommendations.isNotEmpty() }
+                        moreLikeThisSource = resultSource.takeIf { recommendations.isNotEmpty() }
                     )
                 } else {
                     state
@@ -1392,7 +1468,9 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun shouldLoadMoreLikeThis(settings: TmdbSettings): Boolean {
-        return settings.enabled && settings.useMoreLikeThis
+        // More Like This is part of the detail content zone, like PC Big Picture;
+        // it can use TMDB recommendations even when optional TMDB metadata enrichment is off.
+        return settings.useMoreLikeThis
     }
 
     private fun shouldLoadTraktMoreLikeThis(meta: Meta): Boolean {
@@ -1503,7 +1581,7 @@ class MetaDetailsViewModel @Inject constructor(
 
             try {
                 val tmdbContentType = resolveTmdbContentType(meta)
-                if (tmdbContentType !in listOf(ContentType.SERIES, ContentType.TV)) {
+                if (tmdbContentType == null || tmdbContentType !in listOf(ContentType.SERIES, ContentType.TV)) {
                     _uiState.update {
                         it.copy(
                             episodeImdbRatings = addonRatings,
@@ -1580,12 +1658,13 @@ class MetaDetailsViewModel @Inject constructor(
 
     private suspend fun enrichMeta(meta: Meta): Meta {
         val settings = tmdbSettingsDataStore.settings.first()
-        if (!settings.enabled) return meta
-
-        val tmdbContentType = resolveTmdbContentType(meta)
+        val tmdbContentType = resolveTmdbContentType(meta) ?: return meta
         val tmdbLookupType = tmdbContentType.toApiString()
         val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
             ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
+            ?: meta.takeIf { it.id.isAnimeProviderId() || it.apiType == "anime" }?.let {
+                withTimeoutOrNull(4_000L) { tmdbService.matchAnimeTitle(it.name, tmdbLookupType, it.releaseInfo) }
+            }
             ?: return meta
 
         val isSeries = meta.apiType in listOf("series", "tv")
@@ -1617,12 +1696,12 @@ class MetaDetailsViewModel @Inject constructor(
 
         if (enrichment != null && settings.useArtwork) {
             updated = updated.copy(
-                background = enrichment.backdrop ?: updated.background,
+                background = enrichment.detailBackdrop ?: updated.background,
                 logo = enrichment.logo ?: updated.logo
             )
         }
 
-        if (enrichment != null && settings.useBasicInfo) {
+        if (enrichment != null) {
             updated = updated.copy(
                 name = enrichment.localizedTitle ?: updated.name,
                 description = enrichment.description ?: updated.description
@@ -1716,27 +1795,25 @@ class MetaDetailsViewModel @Inject constructor(
         return updated
     }
 
-    private fun resolveTmdbContentType(meta: Meta): ContentType {
+    private fun resolveTmdbContentType(meta: Meta): ContentType? {
         val fromRoute = parseApiTypeToContentType(itemType)
         if (fromRoute != null) return fromRoute
 
         val fromMetaApi = parseApiTypeToContentType(meta.apiType)
         if (fromMetaApi != null) return fromMetaApi
+        if (itemType.equals("anime", ignoreCase = true) || meta.apiType.equals("anime", ignoreCase = true)) {
+            return ContentType.SERIES
+        }
 
         return when (meta.type) {
             ContentType.SERIES, ContentType.TV -> ContentType.SERIES
             ContentType.MOVIE -> ContentType.MOVIE
-            else -> ContentType.MOVIE
+            else -> null
         }
     }
 
     private fun parseApiTypeToContentType(apiType: String?): ContentType? {
-        val normalized = apiType?.trim()?.lowercase().orEmpty()
-        return when (normalized) {
-            "movie", "film" -> ContentType.MOVIE
-            "series", "tv", "show", "tvshow" -> ContentType.SERIES
-            else -> null
-        }
+        return tmdbContentTypeFromApiType(apiType)
     }
 
     private fun selectSeason(season: Int) {
@@ -2551,11 +2628,17 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun markSeasonWatched(season: Int) {
+    internal fun setWholeSeriesWatched(watched: Boolean) {
+        if (watched) markSeasonWatched(null) else markSeasonUnwatched(null)
+    }
+
+    private fun markSeasonWatched(season: Int?) {
         val meta = _uiState.value.meta ?: return
         suppressSeasonAutoSwitch = true
         viewModelScope.launch {
-            val episodes = if (meta.apiType.equals("other", ignoreCase = true)) {
+            val episodes = if (season == null) {
+                meta.watchableEpisodes()
+            } else if (meta.apiType.equals("other", ignoreCase = true)) {
                 _uiState.value.episodesForSeason.filter { it.season == season && it.episode != null }
             } else {
                 meta.videos.filter { it.season == season && it.episode != null }
@@ -2596,11 +2679,19 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun markSeasonUnwatched(season: Int) {
+    internal fun markPreviousEpisodesUnwatched(video: Video) {
+        val season = video.season ?: return
+        val episode = video.episode ?: return
+        markSeasonUnwatched(season, beforeEpisode = episode)
+    }
+
+    private fun markSeasonUnwatched(season: Int?, beforeEpisode: Int? = null) {
         val meta = _uiState.value.meta ?: return
         suppressSeasonAutoSwitch = true
         viewModelScope.launch {
-            val episodes = if (meta.apiType.equals("other", ignoreCase = true)) {
+            val episodes = if (season == null) {
+                meta.watchableEpisodes()
+            } else if (meta.apiType.equals("other", ignoreCase = true)) {
                 _uiState.value.episodesForSeason.filter { it.season == season && it.episode != null }
             } else {
                 meta.videos.filter { it.season == season && it.episode != null }
@@ -2608,6 +2699,7 @@ class MetaDetailsViewModel @Inject constructor(
             val watched = episodes.filter { video ->
                 val s = video.season!!
                 val e = video.episode!!
+                if (beforeEpisode != null && e >= beforeEpisode) return@filter false
                 _uiState.value.episodeProgressMap[s to e]?.isCompleted() == true
                     || _uiState.value.watchedEpisodes.contains(s to e)
             }

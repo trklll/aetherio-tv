@@ -254,7 +254,10 @@ object DirectDebridStreamFilter {
         val audioTags = streamAudioTags(parsed?.audio.orEmpty(), searchText)
         val audioChannels = streamAudioChannels(parsed?.channels.orEmpty(), searchText)
         val encode = streamEncode(parsed?.codec, searchText)
-        val languages = parsed?.languages.orEmpty().mapNotNull { languageFor(it) }.ifEmpty {
+        val languages = (parsed?.languages.orEmpty() + stream.languages.orEmpty())
+            .mapNotNull { languageFor(it) }
+            .distinct()
+            .ifEmpty {
             val languageText = languageSearchText(stream)
             languageRegexes.filter { (_, regex) -> regex.containsMatchIn(languageText) }.map { it.first }
         }
@@ -374,6 +377,7 @@ object DirectDebridStreamFilter {
         val normalized = value.trim().lowercase()
         return DebridStreamLanguage.entries.firstOrNull {
             normalized == it.code ||
+                normalized.substringBefore('-') == it.code ||
                 normalized == it.label.lowercase() ||
                 normalized in languageAliases[it].orEmpty()
         }

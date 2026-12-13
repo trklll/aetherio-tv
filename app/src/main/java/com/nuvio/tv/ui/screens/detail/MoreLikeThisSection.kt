@@ -22,8 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.ui.components.LocalLandscapePosterMode
+import com.nuvio.tv.domain.model.PosterShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.geometry.Rect
@@ -57,7 +62,8 @@ fun MoreLikeThisSection(
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
     isItemWatched: (MetaPreview) -> Boolean = { false },
-    windowResetKey: String? = null
+    windowResetKey: String? = null,
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     if (items.isEmpty()) return
 
@@ -106,26 +112,28 @@ fun MoreLikeThisSection(
         Modifier
     }
 
-    val landscapeStyle = remember(posterCardCornerRadius) {
+    val layout = currentBigPictureDetailLayout()
+    val cardStyle = remember(posterCardCornerRadius, layout) {
         PosterCardStyle(
-            width = 260.dp,
-            height = 146.dp,
+            width = layout.dp(217),
+            height = layout.dp(326),
             cornerRadius = posterCardCornerRadius,
-            focusedBorderWidth = NuvioTheme.spacing.xxs,
-            focusedScale = 1.02f
+            focusedBorderWidth = 0.dp,
+            focusedScale = 1.05f
         )
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.sm)
     ) {
         LazyRow(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
+                .detailRowNavigation()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+                .onFocusChanged { onRowFocusChanged(it.hasFocus) }
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
@@ -134,8 +142,8 @@ fun MoreLikeThisSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(4)),
+            horizontalArrangement = Arrangement.spacedBy(layout.dp(22))
         ) {
             itemsIndexed(
                 items = items,
@@ -162,39 +170,40 @@ fun MoreLikeThisSection(
                         }
                     )
                 ) {
-                    GridContentCard(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        onLongPress = { onItemLongPress(item) },
-                        posterCardStyle = landscapeStyle,
-                        showLabel = true,
-                        imageCrossfade = true,
-                        isWatched = isItemWatched(item),
-                        focusRequester = focusRequester,
-                        upFocusRequester = upFocusRequester,
-                        downFocusRequester = downFocusRequester,
-                        onFocused = {
-                            onLastFocusedItemIdChange(item.id)
-                            onItemFocused(item)
-                            if (isRestoreTarget && !restoreItemId.isNullOrBlank()) {
-                                restorePending = false
-                                onRestoreFocusHandled()
+                    var focused by remember(item.id) { mutableStateOf(false) }
+                    androidx.compose.runtime.CompositionLocalProvider(LocalLandscapePosterMode provides false) {
+                        GridContentCard(
+                            item = item.copy(posterShape = PosterShape.POSTER),
+                            onClick = { onItemClick(item) },
+                            onLongPress = { onItemLongPress(item) },
+                            modifier = Modifier.bigPictureRailFocusTarget(focusRequester)
+                                .onFocusChanged { focused = it.hasFocus },
+                            posterCardStyle = cardStyle,
+                            showLabel = false,
+                            imageCrossfade = true,
+                            isWatched = isItemWatched(item),
+                            upFocusRequester = upFocusRequester,
+                            downFocusRequester = downFocusRequester,
+                            onFocused = {
+                                onLastFocusedItemIdChange(item.id)
+                                onItemFocused(item)
+                                if (isRestoreTarget && !restoreItemId.isNullOrBlank()) {
+                                    restorePending = false
+                                    onRestoreFocusHandled()
+                                }
                             }
-                        }
-                    )
-                    val year = item.releaseInfo
-                    if (!year.isNullOrBlank()) {
-                        Text(
-                            text = year,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NuvioTheme.colors.TextTertiary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .width(landscapeStyle.width)
-                                .padding(start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs, top = NuvioTheme.spacing.xxs)
                         )
                     }
+                    Text(
+                        item.name,
+                        modifier = Modifier.width(cardStyle.width).padding(top = layout.dp(10))
+                            .graphicsLayer { alpha = if (focused) 1f else 0f },
+                        style = detailTextStyle(13, 18, androidx.compose.ui.text.font.FontWeight.Medium),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+
                 }
             }
         }

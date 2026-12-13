@@ -89,6 +89,7 @@ class HomeViewModel @Inject constructor(
     internal val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     internal val cwEnrichmentCache: ContinueWatchingEnrichmentCache,
     internal val profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    internal val detailCustomizationStore: com.nuvio.tv.data.local.DetailCustomizationStore,
     internal val tvRecommendationManager: TvRecommendationManager,
     internal val serverCatalog: ServerCatalog,
     internal val metaPreviewEnricher: MetaPreviewEnricher = MetaPreviewEnricher(
@@ -969,6 +970,11 @@ class HomeViewModel @Inject constructor(
         items: List<MetaPreview>,
         settings: TmdbSettings
     ): List<MetaPreview> = enrichHeroItemsPipeline(items, settings)
+
+    internal suspend fun enrichBigPictureHero(
+        item: MetaPreview,
+        settings: TmdbSettings
+    ): MetaPreview? = enrichHeroItems(listOf(item), settings).firstOrNull()
 
     private fun replaceGridHeroItems(
         gridItems: List<GridItem>,

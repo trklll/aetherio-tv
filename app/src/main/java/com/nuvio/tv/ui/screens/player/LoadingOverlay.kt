@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -72,20 +73,18 @@ fun LoadingOverlay(
         modifier = modifier
     ) {
         val context = LocalContext.current
-        val logoAlpha by animateFloatAsState(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),
-            label = "loadingLogoAlpha"
-        )
-        val infiniteTransition = rememberInfiniteTransition(label = "loadingLogoPulse")
-        val logoScale by infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.04f,
+        val infiniteTransition = rememberInfiniteTransition(label = "loadingLogoBreath")
+        val logoAlpha by infiniteTransition.animateFloat(
+            initialValue = 0.86f,
+            targetValue = 0.34f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2000, easing = LinearEasing),
+                animation = tween(
+                    durationMillis = 1100,
+                    easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+                ),
                 repeatMode = RepeatMode.Reverse
             ),
-            label = "loadingLogoScale"
+            label = "loadingLogoBreath"
         )
         val backdropRequest = remember(context, backdropUrl) {
             backdropUrl?.takeIf { it.isNotBlank() }?.let { url ->
@@ -160,10 +159,11 @@ fun LoadingOverlay(
                             modifier = Modifier
                                 .width(320.dp)
                                 .height(180.dp)
+                                .graphicsLayer { alpha = logoAlpha }
                         ) {
                             // Base layer: semi-transparent logo (always visible).
                             // When the fill effect is active we hold a steady low
-                            // alpha; otherwise fall back to the original fade+pulse.
+                            // alpha; the whole media logo keeps the PC-style breathing cycle.
                             AsyncImage(
                                 model = logoRequest,
                                 contentDescription = stringResource(R.string.cd_loading_logo),
@@ -171,11 +171,7 @@ fun LoadingOverlay(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        alpha = if (isLogoFillActive) 0.25f else logoAlpha
-                                        if (!isLogoFillActive) {
-                                            scaleX = logoScale
-                                            scaleY = logoScale
-                                        }
+                                        alpha = if (isLogoFillActive) 0.25f else 1f
                                     },
                                 contentScale = ContentScale.Fit
                             )
@@ -200,21 +196,6 @@ fun LoadingOverlay(
                                 )
                             }
                         }
-                    } else if (!title.isNullOrBlank()) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            modifier = Modifier
-                                .padding(horizontal = NuvioTheme.spacing.xl)
-                                .graphicsLayer {
-                                    alpha = logoAlpha
-                                    scaleX = logoScale
-                                    scaleY = logoScale
-                                }
-                        )
                     } else {
                         Box(
                             modifier = Modifier.size(180.dp),

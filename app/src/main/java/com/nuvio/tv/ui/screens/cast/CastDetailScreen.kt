@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.cast
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.components.contentRowTitleColor
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -87,6 +89,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PersonDetail
+import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.GridContentCard
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.PosterCardDefaults
@@ -132,7 +135,7 @@ fun CastDetailScreen(
         ) { state ->
             when (state) {
                 is CastDetailUiState.Loading -> {
-                    CastDetailSkeleton(personName = viewModel.personName)
+                    LoadingIndicator()
                 }
                 is CastDetailUiState.Error -> {
                     CastDetailError(
@@ -210,6 +213,7 @@ private fun CastDetailContent(
     }
 
     val firstPosterFocusRequester = remember { FocusRequester() }
+    var filmographyRowFocused by remember { mutableStateOf(false) }
     var isBiographyTruncated by rememberSaveable(person.tmdbId) { mutableStateOf(false) }
 
     // Focus restoration state for filmography row
@@ -280,7 +284,8 @@ private fun CastDetailContent(
                     Column {
                         SectionHeader(
                             title = stringResource(R.string.cast_detail_filmography),
-                            count = allCredits.size
+                            count = allCredits.size,
+                            focused = filmographyRowFocused
                         )
                         FilmographyRow(
                             credits = allCredits,
@@ -289,6 +294,7 @@ private fun CastDetailContent(
                             restoreItemId = pendingRestoreItemId,
                             restoreFocusToken = restoreFocusToken,
                             onRestoreFocusHandled = { pendingRestoreItemId = null },
+                            onRowFocusChanged = { filmographyRowFocused = it },
                             onItemClick = { item ->
                                 pendingRestoreItemId = item.id
                                 onNavigateToDetail(item.id, item.apiType, null)
@@ -538,7 +544,7 @@ private fun HeroSection(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun SectionHeader(title: String, count: Int) {
+private fun SectionHeader(title: String, count: Int, focused: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -550,7 +556,7 @@ private fun SectionHeader(title: String, count: Int) {
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.SemiBold
             ),
-            color = NuvioTheme.colors.TextPrimary
+            color = contentRowTitleColor(focused)
         )
         Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
         Text(
@@ -576,6 +582,7 @@ private fun FilmographyRow(
     restoreItemId: String? = null,
     restoreFocusToken: Int = 0,
     onRestoreFocusHandled: () -> Unit = {},
+    onRowFocusChanged: (Boolean) -> Unit = {},
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
     isItemWatched: (MetaPreview) -> Boolean = { false }
@@ -602,6 +609,7 @@ private fun FilmographyRow(
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
+            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
             .focusRestorer { if (restorePending) restoreFocusRequester else firstItemFocusRequester },
         state = lazyListState,
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xs),

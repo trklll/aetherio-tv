@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.home
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.activity.compose.BackHandler
+import com.nuvio.tv.LocalBigPicturePastHero
 import com.nuvio.tv.LocalContentFocusRequester
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -161,6 +163,14 @@ fun ClassicHomeContent(
         initialFirstVisibleItemScrollOffset = focusState.verticalScrollOffset,
         prefetchStrategy = nestedPrefetchStrategy
     )
+    val reportPastHero = LocalBigPicturePastHero.current
+    LaunchedEffect(columnListState, reportPastHero) {
+        snapshotFlow { columnListState.firstVisibleItemIndex > 0 }.collect { reportPastHero(it) }
+    }
+    DisposableEffect(reportPastHero) {
+        onDispose { reportPastHero(false) }
+    }
+
     val verticalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, columnListState) {
         val topInsetPx = with(density) { CLASSIC_ROW_HEADER_FOCUS_INSET.toPx() }
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")

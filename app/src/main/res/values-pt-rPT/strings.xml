@@ -300,11 +300,8 @@
     <string name="appearance_language_system">Predefinição do sistema</string>
     <string name="appearance_language_dialog_title">Escolher idioma</string>
     <string name="appearance_language_restart_hint">Reinicia a app para aplicares a alteração de idioma.</string>
-    <string name="appearance_font">Tipo de letra da app</string>
-    <string name="appearance_font_subtitle">Escolhe o teu tipo de letra preferido</string>
-    <string name="appearance_font_dialog_title">Escolher tipo de letra</string>
     <string name="appearance_title">Aspeto</string>
-    <string name="appearance_subtitle">Escolhe o tema de cor, o tipo de letra e o idioma</string>
+    <string name="appearance_subtitle">Escolhe o tema de cor e o idioma</string>
     <string name="appearance_color_theme">Tema de cor</string>
     <string name="appearance_color_theme_subtitle">Escolhe a cor de destaque utilizada na app</string>
     <string name="theme_color_crimson">Carmesim</string>
@@ -318,8 +315,6 @@
     <string name="appearance_amoled_mode_subtitle">Utilizar preto puro nos fundos da app</string>
     <string name="appearance_amoled_surfaces_mode">Superfícies em preto puro</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Mudar também os cartões, painéis e contentores para preto puro</string>
-    <string name="appearance_font_and_language">Tipo de letra e idioma</string>
-    <string name="appearance_font_and_language_subtitle">Escolhe a tipografia e a região utilizadas em toda a app</string>
     <string name="cd_selected">Selecionado</string>
     <string name="about_title">Acerca</string>
     <string name="about_subtitle">Informação da app, atualizações e links legais</string>

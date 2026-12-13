@@ -67,8 +67,6 @@ import com.nuvio.tv.domain.model.ContinueWatchingSortMode
 import com.nuvio.tv.domain.model.DEFAULT_CARD_DEPTH_EDGE_COVERAGE
 import com.nuvio.tv.domain.model.DEFAULT_CARD_DEPTH_EDGE_STRENGTH
 import com.nuvio.tv.domain.model.DEFAULT_CARD_DEPTH_SHEEN_STRENGTH
-import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
-import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.ui.components.CardCwStylePreview
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.PosterCwStylePreview
@@ -166,80 +164,31 @@ internal fun LayoutContinueWatchingSection(
     }
 }
 
-internal fun LayoutSettingsUiState.focusedPosterHasOptions(): Boolean {
-    val modernLandscape = selectedLayout == HomeLayout.MODERN && modernLandscapePostersEnabled
-    return selectedLayout != HomeLayout.GRID && (!modernLandscape || AppFeaturePolicy.inAppTrailerPlaybackEnabled)
-}
+internal fun focusedPosterHasOptions(): Boolean =
+    AppFeaturePolicy.inAppTrailerPlaybackEnabled
 
 @Composable
 internal fun LayoutFocusedPosterSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
-    val isModern = uiState.selectedLayout == HomeLayout.MODERN
-    val isLandscapeActive = uiState.modernLandscapePostersEnabled
-    val isModernLandscape = isModern && isLandscapeActive
-    val showAutoplayRow = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
-        (uiState.focusedPosterBackdropExpandEnabled || isModernLandscape)
-
-    if (!isModernLandscape) {
+    SettingsToggleRow(
+        title = stringResource(R.string.layout_autoplay_trailer),
+        subtitle = stringResource(R.string.big_picture_trailer_description),
+        checked = uiState.focusedPosterBackdropTrailerEnabled,
+        onToggle = {
+            onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerEnabled(!uiState.focusedPosterBackdropTrailerEnabled))
+        }
+    )
+    if (uiState.focusedPosterBackdropTrailerEnabled) {
         SettingsToggleRow(
-            title = stringResource(R.string.layout_expand_poster),
-            subtitle = stringResource(R.string.layout_expand_poster_sub),
-            checked = uiState.focusedPosterBackdropExpandEnabled,
+            title = stringResource(R.string.layout_trailer_muted),
+            subtitle = stringResource(R.string.layout_trailer_muted_sub_preview),
+            checked = uiState.focusedPosterBackdropTrailerMuted,
             onToggle = {
-                onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropExpandEnabled(!uiState.focusedPosterBackdropExpandEnabled))
+                onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerMuted(!uiState.focusedPosterBackdropTrailerMuted))
             }
         )
-        if (uiState.focusedPosterBackdropExpandEnabled) {
-            SliderSettingsItem(
-                title = stringResource(R.string.layout_expand_delay),
-                subtitle = stringResource(R.string.layout_expand_delay_sub),
-                value = uiState.focusedPosterBackdropExpandDelaySeconds,
-                valueText = "${uiState.focusedPosterBackdropExpandDelaySeconds}s",
-                minValue = 0,
-                maxValue = 10,
-                step = 1,
-                onValueChange = { seconds ->
-                    onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropExpandDelaySeconds(seconds))
-                }
-            )
-        }
-    }
-
-    if (showAutoplayRow) {
-        SettingsToggleRow(
-            title = stringResource(
-                if (isModern) R.string.layout_autoplay_trailer else R.string.layout_autoplay_trailer_expanded
-            ),
-            subtitle = stringResource(
-                if (isModern) R.string.layout_autoplay_trailer_sub else R.string.layout_autoplay_trailer_expanded_sub
-            ),
-            checked = uiState.focusedPosterBackdropTrailerEnabled,
-            onToggle = {
-                onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerEnabled(!uiState.focusedPosterBackdropTrailerEnabled))
-            }
-        )
-        if (uiState.focusedPosterBackdropTrailerEnabled) {
-            SettingsToggleRow(
-                title = stringResource(R.string.layout_trailer_muted),
-                subtitle = stringResource(
-                    if (isModern) R.string.layout_trailer_muted_sub_preview else R.string.layout_trailer_muted_sub_expanded
-                ),
-                checked = uiState.focusedPosterBackdropTrailerMuted,
-                onToggle = {
-                    onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerMuted(!uiState.focusedPosterBackdropTrailerMuted))
-                }
-            )
-            if (isModern) {
-                ModernTrailerPlaybackTargetRow(
-                    selectedTarget = uiState.focusedPosterBackdropTrailerPlaybackTarget,
-                    onTargetSelected = { target ->
-                        onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerPlaybackTarget(target))
-                    }
-                )
-            }
-        }
     }
 }
 
@@ -417,11 +366,11 @@ private fun CwStyleCard(
         ),
         border = CardDefaults.border(
             border = if (isSelected) Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.hairline),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.hairline),
                 shape = RoundedCornerShape(SettingsSecondaryCardRadius)
             ) else Border.None,
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(SettingsSecondaryCardRadius)
             )
         ),
@@ -509,49 +458,6 @@ private fun ContinueWatchingSortModeDialog(
         width = 420.dp,
         maxHeight = 320.dp
     )
-}
-
-@Composable
-private fun ModernTrailerPlaybackTargetRow(
-    selectedTarget: FocusedPosterTrailerPlaybackTarget,
-    onTargetSelected: (FocusedPosterTrailerPlaybackTarget) -> Unit
-) {
-    Text(
-        text = stringResource(R.string.layout_trailer_location),
-        style = MaterialTheme.typography.labelLarge,
-        color = NuvioTheme.colors.TextSecondary
-    )
-    Text(
-        text = stringResource(R.string.layout_trailer_location_sub),
-        style = MaterialTheme.typography.bodySmall,
-        color = NuvioTheme.colors.TextTertiary
-    )
-    val firstTrailerTargetFocusRequester = remember { FocusRequester() }
-    LazyRow(
-        modifier = Modifier.settingsOptionRow(firstTrailerTargetFocusRequester),
-        contentPadding = PaddingValues(end = NuvioTheme.spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-    ) {
-        item(key = "trailer_target_expanded_card") {
-            SettingsChoiceChip(
-                modifier = Modifier.focusRequester(firstTrailerTargetFocusRequester),
-                label = stringResource(R.string.layout_trailer_expanded_card),
-                selected = selectedTarget == FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD,
-                onClick = {
-                    onTargetSelected(FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD)
-                }
-            )
-        }
-        item(key = "trailer_target_hero_media") {
-            SettingsChoiceChip(
-                label = stringResource(R.string.layout_trailer_hero_media),
-                selected = selectedTarget == FocusedPosterTrailerPlaybackTarget.HERO_MEDIA,
-                onClick = {
-                    onTargetSelected(FocusedPosterTrailerPlaybackTarget.HERO_MEDIA)
-                }
-            )
-        }
-    }
 }
 
 @Composable
@@ -739,7 +645,7 @@ private fun CardDepthResetButton(
                 shape = shape
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = shape
             )
         )

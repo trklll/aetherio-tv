@@ -22,7 +22,8 @@ data class Addon(
     val manifestLanguage: String? = null,
     val configVersion: Long? = null,
     val timestamp: Long? = null,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val managedByProviderHub: Boolean = false
 ) {
     val isActive: Boolean
         get() = enabled

@@ -5,6 +5,8 @@ import android.util.Log
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.network.NoDelaySocketFactory
 import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.local.AetherioAddonPolicy
+import com.nuvio.tv.data.remote.api.ProviderHubApi
 import com.nuvio.tv.data.remote.api.AniSkipApi
 import com.nuvio.tv.data.remote.api.AnimeSkipApi
 import com.nuvio.tv.data.remote.api.AuthDiagnosticReportApi
@@ -339,6 +341,16 @@ object NetworkModule {
     @Singleton
     fun provideAddonApi(retrofit: Retrofit): AddonApi =
         retrofit.create(AddonApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideProviderHubApi(okHttpClient: OkHttpClient, moshi: Moshi): ProviderHubApi =
+        Retrofit.Builder()
+            .baseUrl("${AetherioAddonPolicy.PROVIDER_HUB_URL}/")
+            .client(okHttpClient.newBuilder().followRedirects(false).build())
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(ProviderHubApi::class.java)
 
     @Provides
     @Singleton

@@ -192,14 +192,9 @@
     <string name="appearance_language_dialog_title">Velg språk</string>
     <string name="appearance_language_restart_hint">Start appen på nytt for å bruke språkendringen.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">Skrifttype</string>
-    <string name="appearance_font_subtitle">Velg din foretrukne skrift</string>
-    <string name="appearance_font_dialog_title">Velg skrift</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Utseende</string>
-    <string name="appearance_subtitle">Velg fargetema, skrift og språk</string>
+    <string name="appearance_subtitle">Velg fargetema og språk</string>
     <string name="cd_selected">Valgt</string>
 
     <!-- AboutScreen -->
@@ -502,7 +497,6 @@
     <string name="layout_reset_default">Tilbakestill til standardverdier</string>
     <string name="layout_custom">Egendefinert</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList-vurderinger</string>
     <string name="mdblist_subtitle">Konfigurer eksterne vurderinger vist i helt-delen av detaljer</string>
@@ -727,7 +721,6 @@
     <string name="profile_pin_overlay_forgot_hint">Glemt PIN? Tilbakestill det fra Nuvio-kontoen din på Nuvio-nettstedet.</string>
     <string name="profile_pin_overlay_back_hint">Trykk tilbake for å avbryte</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">Tillegg</string>
     <string name="addon_readonly_notice">Bruker primær profilens tillegg og kan ikke endres</string>
@@ -765,7 +758,6 @@
     <string name="catalog_order_disabled_on_home">Deaktivert på hjemmet</string>
     <string name="catalog_order_enable">Aktiver</string>
     <string name="catalog_order_disable">Deaktiver</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Prøv igjen</string>
@@ -892,7 +884,6 @@
     <string name="skip_generic">Hopp</string>
     <string name="display_mode_refresh">Oppfrisk</string>
     <string name="display_mode_resolution">Oppløsning</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Trykk Ferdig på tastaturet for å søke</string>

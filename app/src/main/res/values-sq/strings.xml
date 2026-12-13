@@ -305,11 +305,8 @@
     <string name="appearance_language_system">Gjuha e sistemit</string>
     <string name="appearance_language_dialog_title">Zgjidh gjuhën</string>
     <string name="appearance_language_restart_hint">Rinis aplikacionin për të aplikuar ndryshimin e gjuhës.</string>
-    <string name="appearance_font">Shkronjat e aplikacionit</string>
-    <string name="appearance_font_subtitle">Zgjidh fontin e preferuar</string>
-    <string name="appearance_font_dialog_title">Zgjidh fontin</string>
     <string name="appearance_title">Pamja</string>
-    <string name="appearance_subtitle">Zgjidh temën e ngjyrave, fontin dhe gjuhën</string>
+    <string name="appearance_subtitle">Zgjidh temën e ngjyrave dhe gjuhën</string>
     <string name="appearance_color_theme">Tema e ngjyrave</string>
     <string name="appearance_color_theme_subtitle">Zgjidh ngjyrën e theksit që përdoret në të gjithë aplikacionin</string>
     <string name="theme_color_gold">Ari</string>
@@ -336,8 +333,6 @@
     <string name="settings_style_zen_desc">Paraqitje e thjeshtë dhe e sheshtë</string>
     <string name="settings_style_horizon">Shiriti i sipërm</string>
     <string name="settings_style_horizon_desc">Skedat e navigimit në krye</string>
-    <string name="appearance_font_and_language">Fonti dhe gjuha</string>
-    <string name="appearance_font_and_language_subtitle">Zgjidh llojin e shkronjave dhe lokalizimin që përdoret në të gjithë aplikacionin</string>
     <string name="cd_selected">Zgjedhur</string>
     <string name="about_title">Rreth aplikacionit</string>
     <string name="about_subtitle">Informacione për aplikacionin, përditësime dhe lidhje ligjore</string>

@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.core.streams.StreamBadgeMatcher
+import com.nuvio.tv.core.streams.StreamFormatBadgeCatalog
 import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.ui.components.StreamImportedBadgeChip
 import com.nuvio.tv.ui.util.languageCodeToName
@@ -18,6 +19,9 @@ import com.nuvio.tv.ui.util.languageCodeToName
 @Composable
 internal fun rememberPlayerBadges(viewModel: PlayerViewModel, uiState: PlayerUiState): List<StreamBadge> {
     val filters = uiState.playerBadgeFilters
+    val formatBadges = remember(uiState.currentStreamFormatBadges) {
+        StreamFormatBadgeCatalog.bigPictureVideoBadges(uiState.currentStreamFormatBadges)
+    }
     var mediaInfo by remember { mutableStateOf(PlayerMediaInfo()) }
     var streamFilename by remember { mutableStateOf<String?>(null) }
     val selectedAudio = uiState.audioTracks.firstOrNull { it.isSelected }
@@ -34,7 +38,7 @@ internal fun rememberPlayerBadges(viewModel: PlayerViewModel, uiState: PlayerUiS
             streamFilename = viewModel.playerStreamFilename()
         }
     }
-    if (filters.isEmpty()) return emptyList()
+    if (filters.isEmpty()) return formatBadges
     val language = selectedAudio?.language
     val text = playbackMatchText(mediaInfo, listOfNotNull(language, language?.let(::languageCodeToName)))
     // Keep candidates separate so regex lookaheads in one don't bleed into another.
@@ -46,22 +50,26 @@ internal fun rememberPlayerBadges(viewModel: PlayerViewModel, uiState: PlayerUiS
     // Refine decoder text with details the decoder can't report (Atmos in MKV, DTS-HD MA vs HRA,
     // HDR10+) before group exclusion runs, so those badges aren't lost.
     val playbackCandidate = refinePlaybackText(text, metaCandidates).takeIf { it.isNotBlank() }
-    return remember(playbackCandidate, metaCandidates, filters) {
-        StreamBadgeMatcher.matchedPlayerBadges(playbackCandidate, metaCandidates, filters)
+    return remember(playbackCandidate, metaCandidates, filters, formatBadges) {
+        (formatBadges + StreamBadgeMatcher.matchedPlayerBadges(playbackCandidate, metaCandidates, filters))
             .filter { it.imageURL.isNotBlank() }
+            .distinctBy { badge ->
+                badge.imageURL.takeIf(String::isNotBlank) ?: badge.name.lowercase()
+            }
     }
 }
 
 @Composable
 internal fun PlayerBadges(
     badges: List<StreamBadge>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     Layout(
-        content = { badges.forEach { StreamImportedBadgeChip(badge = it) } },
+        content = { badges.forEach { StreamImportedBadgeChip(badge = it, compact = compact) } },
         modifier = modifier
     ) { measurables, constraints ->
-        val gap = 4.dp.roundToPx()
+        val gap = if (compact) 3.dp.roundToPx() else 4.dp.roundToPx()
         val placeables = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
         var width = 0
         var visibleCount = 0

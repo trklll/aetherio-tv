@@ -319,12 +319,8 @@
     <string name="appearance_language_dialog_title">Chọn ngôn ngữ</string>
     <string name="appearance_language_restart_hint">Khởi động lại ứng dụng để áp dụng ngôn ngữ mới.</string>
 
-    <string name="appearance_font">Phông chữ</string>
-    <string name="appearance_font_subtitle">Chọn phông chữ ưu tiên</string>
-    <string name="appearance_font_dialog_title">Chọn phông chữ</string>
-
     <string name="appearance_title">Giao diện</string>
-    <string name="appearance_subtitle">Chọn màu chủ đề, phông chữ và ngôn ngữ</string>
+    <string name="appearance_subtitle">Chọn màu chủ đề và ngôn ngữ</string>
     <string name="appearance_color_theme">Màu chủ đề</string>
     <string name="appearance_color_theme_subtitle">Chọn màu nhấn dùng cho toàn bộ ứng dụng</string>
     <string name="theme_color_gold">Vàng</string>
@@ -403,8 +399,6 @@
     <string name="settings_style_zen_desc">Bố cục đơn giản, phẳng</string>
     <string name="settings_style_horizon">Thanh trên cùng</string>
     <string name="settings_style_horizon_desc">Các thẻ điều hướng ở trên cùng</string>
-    <string name="appearance_font_and_language">Phông chữ và ngôn ngữ</string>
-    <string name="appearance_font_and_language_subtitle">Chọn phông chữ và ngôn ngữ cho toàn bộ ứng dụng</string>
     <string name="cd_selected">Đã chọn</string>
 
     <string name="about_title">Giới thiệu</string>
@@ -1230,7 +1224,6 @@
     <string name="web_custom_poster_loading">Đang tải…</string>
     <string name="web_custom_poster_placeholders_info">Các biến giữ chỗ: {id} truyền tất cả ID nội dung. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} nhắm đến một loại ID duy nhất — nếu không có, poster gốc sẽ được giữ lại. {imdb_id|tmdb_id|kitsu_id} khai báo các loại ID được hỗ trợ — loại phù hợp sẽ được sử dụng, nếu không có thì poster gốc sẽ được giữ lại. Thêm ? để biến giữ chỗ trở thành tùy chọn, khi đó biến sẽ được thay bằng giá trị trống thay vì bỏ qua: {imdb_id?}. Các biến giữ chỗ khác: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Đồng bộ lịch sử đã xem và tiến trình phát lại trên các thiết bị</string>
     <string name="mdblist_connected_as">Đã kết nối với %1$s</string>
@@ -1722,7 +1715,6 @@
     <string name="profile_pin_overlay_forgot_hint">Quên mã PIN? Vui lòng đặt lại mã PIN từ tài khoản Nuvio trên trang web Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Nhấn quay lại để hủy</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Thiết lập tiện ích</string>
     <string name="essential_addon_setup_subtitle">Cài đặt một tiện ích để bắt đầu phát luồng. Bạn có thể thêm các tiện ích khác sau trong mục Tiện ích.</string>
@@ -1786,7 +1778,6 @@
     <string name="catalog_order_disabled_on_home">Đã tắt trên Trang chủ</string>
     <string name="catalog_order_enable">Bật</string>
     <string name="catalog_order_disable">Tắt</string>
-
 
     <string name="stream_retry">Thử lại</string>
     <string name="stream_no_streams">Không tìm thấy luồng</string>
@@ -1904,7 +1895,6 @@
     <string name="player_more_aspect_ratio">Tỉ lệ khung hình</string>
     <string name="player_more_open_external">Mở bằng trình phát bên ngoài</string>
     <string name="player_error_no_stream_url">Chưa cung cấp URL luồng phát</string>
-
 
     <string name="stream_info_section_source">NGUỒN</string>
     <string name="stream_info_section_file">TỆP</string>
@@ -2059,7 +2049,6 @@
     <string name="skip_generic">Bỏ qua</string>
     <string name="display_mode_refresh">Làm mới</string>
     <string name="display_mode_resolution">Độ phân giải</string>
-
 
     <string name="search_keyboard_hint">Nhấn Xong trên bàn phím để tìm kiếm</string>
     <string name="search_placeholder">Tìm kiếm phim &amp; loạt phim</string>

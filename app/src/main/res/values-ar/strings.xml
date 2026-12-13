@@ -321,14 +321,9 @@
     <string name="appearance_language_dialog_title">اختيار اللغة</string>
     <string name="appearance_language_restart_hint">أعد تشغيل التطبيق لتطبيق تغيير اللغة.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">خط التطبيق</string>
-    <string name="appearance_font_subtitle">إختر خطك المفضل</string>
-    <string name="appearance_font_dialog_title">اختيار الخط</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">المظهر</string>
-    <string name="appearance_subtitle">إختر مظهر الألوان واللغة والخط</string>
+    <string name="appearance_subtitle">اختر مظهر الألوان واللغة</string>
     <string name="appearance_color_theme">مظهر الألوان</string>
     <string name="appearance_color_theme_subtitle">حدد اللون العام المستخدم في كافة أنحاء التطبيق</string>
     <string name="theme_color_crimson">القرمزي</string>
@@ -342,8 +337,6 @@
     <string name="appearance_amoled_mode_subtitle">استخدام اللون الأسود الخالص لخلفيات التطبيق</string>
     <string name="appearance_amoled_surfaces_mode">أسطح سوداء حالكة</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">جعل البطاقات، والألواح، والحاويات باللون الأسود الحالك أيضاً</string>
-    <string name="appearance_font_and_language">الخط واللغة</string>
-    <string name="appearance_font_and_language_subtitle">إختر نوع الخط واللغة المستخدمين في كافة أنحاء التطبيق</string>
     <string name="cd_selected">محدد</string>
 
     <!-- AboutScreen -->
@@ -869,7 +862,6 @@
     <string name="layout_reset_default">استعادة الافتراضي</string>
     <string name="layout_custom">مخصص</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">تقييمات MDBList</string>
     <string name="mdblist_subtitle">ضبط التقييمات الخارجية المعروضة في تفاصيل العمل</string>
@@ -1276,7 +1268,6 @@
     <string name="profile_pin_overlay_forgot_hint">نسيت رمز PIN؟ أعد تعيينه من حساب Nuvio الخاص بك على موقع nuvio.</string>
     <string name="profile_pin_overlay_back_hint">اضغط رجوع للإلغاء</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">ضبط الإضافات</string>
     <string name="essential_addon_setup_subtitle">ثبت اضافة واحدة لبدء المشاهدة. يمكنك تثبيت المزيد لاحقًا من خانة الاضافات.</string>
@@ -1338,7 +1329,6 @@
     <string name="catalog_order_enable">تفعيل</string>
     <string name="catalog_order_disable">تعطيل</string>
 
-
     <!-- StreamScreen -->
     <string name="stream_retry">إعادة المحاولة</string>
     <string name="stream_no_streams">لم يتم العثور على مصادر</string>
@@ -1367,7 +1357,6 @@
     <string name="stream_player_external">خارجي</string>
     <string name="stream_filter_all">الكل</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
-
 
     <!-- PlayerScreen -->
     <string name="player_no_external_player">لم يتم العثور على مشغل خارجي</string>
@@ -1398,7 +1387,6 @@
     <string name="subtitle_timing_press_back_cancel">عد للخلف للإلغاء</string>
     <string name="subtitle_timing_captured_at">تم التحديد عند %1$s</string>
     <string name="subtitle_timing_capturing">يتم التحديد…</string>
-
 
     <!-- ParentalGuideOverlay -->
     <string name="parental_nudity">عري</string>
@@ -1560,7 +1548,6 @@
     <string name="skip_generic">تخطي</string>
     <string name="display_mode_refresh">تحديث</string>
     <string name="display_mode_resolution">الدقة</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">اضغط على "تم" في لوحة المفاتيح للبحث</string>
@@ -1797,7 +1784,6 @@
     <string name="plugin_test_no_results">لم يتم العثور على نتائج</string>
     <string name="plugin_test_found_streams">تم العثور على %1$d من مسارات البث</string>
     <string name="plugin_version">الإصدار %1$s</string>
-
 
     <!-- ProfileSelectionScreen -->
     <string name="profile_selection_title">من المشاهد؟</string>
@@ -2561,7 +2547,6 @@
 
     <!-- Subtitle selection: unknown language fallback -->
     <string name="subtitle_language_unknown">غير معروف</string>
-
 
     <!-- Additional Arabic translations -->
     <string name="about_update_banner_subtitle">إظهار شريط عند توفر نسخة جديدة</string>

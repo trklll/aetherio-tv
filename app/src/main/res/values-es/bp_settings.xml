@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_settings_account">Cuenta</string>
+    <string name="bp_settings_account_help">Gestiona tu cuenta, tus perfiles locales y las integraciones de tu biblioteca.</string>
+    <string name="bp_settings_design_help">Personaliza la pantalla de inicio, los pósters y las imágenes de cada título.</string>
+    <string name="bp_settings_appearance_language">Idioma</string>
+    <string name="bp_settings_appearance_app_icon">Icono de la app</string>
+    <string name="bp_settings_addons">Complementos</string>
+    <string name="bp_settings_addons_help">Gestiona los complementos que aportan catálogos y enlaces de reproducción.</string>
+    <string name="bp_settings_playback_help">Elige tus idiomas de audio y subtítulos, configura el vídeo y decide cómo continuar viendo.</string>
+    <string name="bp_settings_about_help">Consulta la versión de Aetherio y comprueba si hay actualizaciones.</string>
+    <string name="bp_settings_local">Modo local</string>
+    <string name="bp_settings_local_help">Tus perfiles permanecen sólo en este dispositivo. Puedes conectar una cuenta cuando quieras.</string>
+    <string name="bp_settings_profiles_help">Administrar perfiles locales o crear nuevos.</string>
+    <string name="bp_settings_profile_active">Activo</string>
+    <string name="bp_settings_integrations_help">Configurar servicios, bibliotecas y sincronización.</string>
+    <string name="bp_settings_switch_help">Elige otro perfil de este dispositivo.</string>
+    <string name="bp_settings_home">Pantalla de inicio</string>
+    <string name="bp_settings_home_help">Posters, orden y visibilidad de catálogos.</string>
+    <string name="bp_settings_detail">Pantalla de detalle</string>
+    <string name="bp_settings_detail_help">Fuente de banners y hero.</string>
+    <string name="bp_settings_catalog_order">Orden y visibilidad de catálogos</string>
+    <string name="bp_settings_addon_manager">Gestor de complementos</string>
+    <string name="bp_settings_addon_counts">%1$d activos de %2$d instalados.</string>
+    <string name="bp_settings_open">Abrir</string>
+    <string name="bp_settings_version_help">Consulta y configura aetherio.</string>
+    <string name="bp_settings_updates">Actualizaciones</string>
+    <string name="bp_settings_app_updates">Actualizaciones de Aetherio</string>
+    <string name="bp_settings_system">Sistema</string>
+    <string name="bp_settings_contributors">Contribuyentes</string>
+    <string name="bp_settings_tmdb">TMDB</string>
+    <string name="bp_settings_mdblist">MDBList</string>
+    <string name="bp_settings_anime_skip">Anime Skip</string>
+    <string name="bp_settings_library_sync">Biblioteca y sincronización</string>
+    <string name="bp_settings_enter_code">Introducir código de sincronización</string>
+    <string name="bp_settings_generate_code">Generar código de sincronización</string>
+    <string name="bp_settings_stream_design">Apariencia de las fuentes</string>
+    <string name="bp_settings_stream_selection">Selección de stream</string>
+    <string name="bp_settings_stream_autoplay">Reproducción automática de streams</string>
+    <string name="bp_settings_subtitles_audio">Subtítulos y audio</string>
+    <string name="bp_settings_video_audio">Video y audio</string>
+    <string name="bp_settings_skip_segments">Saltar segmentos</string>
+    <string name="bp_settings_next_episode">Siguiente episodio</string>
+    <string name="bp_settings_up_next">Up Next</string>
+    <string name="bp_settings_audio_secondary">Idioma de audio secundario</string>
+</resources>

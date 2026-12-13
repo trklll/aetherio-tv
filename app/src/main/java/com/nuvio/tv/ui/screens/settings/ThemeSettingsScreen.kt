@@ -77,7 +77,6 @@ import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.ThemeColors
 import com.nuvio.tv.ui.theme.accentBrush
-import com.nuvio.tv.ui.theme.getFontFamily
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -99,14 +98,17 @@ fun ThemeSettingsScreen(
 @Composable
 fun ThemeSettingsContent(
     viewModel: ThemeSettingsViewModel = hiltViewModel(),
-    initialFocusRequester: FocusRequester? = null
+    initialFocusRequester: FocusRequester? = null,
+    extraContent: (@Composable () -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val appIconState by viewModel.appIconState.collectAsStateWithLifecycle()
-    var showFontDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppIconDialog by remember { mutableStateOf(false) }
     var showCustomThemeDialog by remember(uiState.customThemeGradientEnabled) { mutableStateOf(false) }
+    var showThemePicker by remember { mutableStateOf(false) }
+    var showStylePicker by remember { mutableStateOf(false) }
+    val pcSettings = LocalPcSettingsStyle.current != null
     var restoreCustomThemeFocus by remember { mutableStateOf(false) }
     var appIconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var pendingLanguageRestart by remember { mutableStateOf(false) }
@@ -159,7 +161,7 @@ fun ThemeSettingsContent(
     }
     val appliedSettingsUiStyle = NuvioTheme.settingsUiStyle
     LaunchedEffect(Unit) {
-        if (viewModel.consumeStyleFocusRestore()) {
+        if (!pcSettings && viewModel.consumeStyleFocusRestore()) {
             styleFocusRequesters[appliedSettingsUiStyle]?.requestFocusAfterFrames()
         }
     }
@@ -172,9 +174,34 @@ fun ThemeSettingsContent(
         initialTheme = uiState.selectedTheme
         val selectedIndex = uiState.availableThemes.indexOf(initialTheme)
         if (selectedIndex < 0) return@LaunchedEffect
-        themeRowState.scrollToItem(selectedIndex)
+        if (!pcSettings) themeRowState.scrollToItem(selectedIndex)
         initialFocusRequester?.requestFocusAfterFrames()
     }
+    if (pcSettings) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(checkNotNull(LocalPcSettingsStyle.current).rowGap)
+            ) {
+                PcPillRow(
+                    title = stringResource(R.string.bp_settings_appearance_language),
+                    description = stringResource(R.string.appearance_language_subtitle),
+                    value = currentLocaleName,
+                    onClick = { showLanguageDialog = true }
+                )
+                PcPillRow(
+                    title = stringResource(R.string.bp_settings_appearance_app_icon),
+                    description = stringResource(R.string.appearance_app_icon_and_banner_subtitle),
+                    value = appIconState.selected.localizedName(),
+                    enabled = appIconState.pending == null,
+                    onClick = {
+                        viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
+                        showAppIconDialog = true
+                    }
+                )
+            }
+        }
+    } else {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -192,7 +219,17 @@ fun ThemeSettingsContent(
                 title = stringResource(R.string.appearance_color_theme),
                 subtitle = stringResource(R.string.appearance_color_theme_subtitle)
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                if (pcSettings) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.appearance_color_theme),
+                        subtitle = stringResource(R.string.appearance_color_theme_subtitle),
+                        value = uiState.selectedTheme.localizedName(),
+                        enabled = uiState.themesLoaded,
+                        modifier = Modifier.focusRequester(firstThemeFocusRequester)
+                            .focusRequester(customThemeFocusRequester),
+                        onClick = { showThemePicker = true }
+                    )
+                } else Box(modifier = Modifier.fillMaxWidth()) {
                     LazyRow(
                         state = themeRowState,
                         modifier = Modifier
@@ -264,29 +301,39 @@ fun ThemeSettingsContent(
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_settings_style),
+                title = if (pcSettings) null else stringResource(R.string.appearance_settings_style),
                 subtitle = stringResource(R.string.appearance_settings_style_subtitle)
             ) {
-                val firstAvailableStyle = uiState.availableSettingsUiStyles.firstOrNull()
-                    ?: SettingsUiStyle.entries.first()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .padding(horizontal = NuvioTheme.spacing.xs, vertical = NuvioTheme.spacing.xs)
-                        .settingsOptionRow(styleFocusRequesters.getValue(firstAvailableStyle)),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    uiState.availableSettingsUiStyles.forEach { style ->
-                        SettingsStyleOptionCard(
-                            style = style,
-                            isSelected = style == uiState.settingsUiStyle,
-                            onClick = { viewModel.onEvent(ThemeSettingsEvent.SelectSettingsUiStyle(style)) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .focusRequester(styleFocusRequesters.getValue(style))
-                        )
+                if (pcSettings) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.appearance_settings_style),
+                        subtitle = stringResource(R.string.appearance_settings_style_subtitle),
+                        value = uiState.settingsUiStyle.localizedName(),
+                        modifier = Modifier.focusRequester(styleFocusRequesters.getValue(appliedSettingsUiStyle)),
+                        onClick = { showStylePicker = true }
+                    )
+                } else {
+                    val firstAvailableStyle = uiState.availableSettingsUiStyles.firstOrNull()
+                        ?: SettingsUiStyle.entries.first()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .padding(horizontal = NuvioTheme.spacing.xs, vertical = NuvioTheme.spacing.xs)
+                            .settingsOptionRow(styleFocusRequesters.getValue(firstAvailableStyle)),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        uiState.availableSettingsUiStyles.forEach { style ->
+                            SettingsStyleOptionCard(
+                                style = style,
+                                isSelected = style == uiState.settingsUiStyle,
+                                onClick = { viewModel.onEvent(ThemeSettingsEvent.SelectSettingsUiStyle(style)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .focusRequester(styleFocusRequesters.getValue(style))
+                            )
+                        }
                     }
                 }
             }
@@ -312,24 +359,51 @@ fun ThemeSettingsContent(
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_font_and_language),
-                subtitle = stringResource(R.string.appearance_font_and_language_subtitle)
+                title = stringResource(R.string.appearance_language)
             ) {
                 SettingsActionRow(
-                    title = stringResource(R.string.appearance_font),
-                    subtitle = stringResource(R.string.appearance_font_subtitle),
-                    value = uiState.selectedFont.displayName,
-                    onClick = { showFontDialog = true }
-                )
-                SettingsActionRow(
-                    title = stringResource(R.string.appearance_language),
+                    title = stringResource(R.string.appearance_language_dialog_title),
                     subtitle = stringResource(R.string.appearance_language_subtitle),
                     value = currentLocaleName,
                     onClick = { showLanguageDialog = true }
                 )
             }
+            extraContent?.invoke()
         }
         SettingsVerticalScrollIndicators(state = themeScrollState)
+    }
+    }
+
+    if (showThemePicker) {
+        SettingsSingleChoiceDialog(
+            title = stringResource(R.string.appearance_color_theme),
+            options = uiState.availableThemes.map { SettingsPickerOption(it, it.localizedName()) },
+            selectedValue = uiState.selectedTheme,
+            onOptionSelected = { theme ->
+                showThemePicker = false
+                if (theme == AppTheme.CUSTOM) {
+                    restoreCustomThemeFocus = true
+                    showCustomThemeDialog = true
+                } else {
+                    viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
+                }
+            },
+            onDismiss = { showThemePicker = false }
+        )
+    }
+    if (showStylePicker) {
+        SettingsSingleChoiceDialog(
+            title = stringResource(R.string.appearance_settings_style),
+            options = uiState.availableSettingsUiStyles.map {
+                SettingsPickerOption(it, it.localizedName(), it.localizedDescription())
+            },
+            selectedValue = uiState.settingsUiStyle,
+            onOptionSelected = { style ->
+                showStylePicker = false
+                viewModel.onEvent(ThemeSettingsEvent.SelectSettingsUiStyle(style))
+            },
+            onDismiss = { showStylePicker = false }
+        )
     }
 
     if (showCustomThemeDialog && AppTheme.CUSTOM in uiState.availableThemes) {
@@ -341,23 +415,6 @@ fun ThemeSettingsContent(
                 showCustomThemeDialog = false
             },
             onDismiss = { showCustomThemeDialog = false }
-        )
-    }
-
-    if (showFontDialog) {
-        SettingsSingleChoiceDialog(
-            title = stringResource(R.string.appearance_font_dialog_title),
-            options = uiState.availableFonts.map { font ->
-                SettingsPickerOption(font, font.displayName, titleFontFamily = getFontFamily(font))
-            },
-            selectedValue = uiState.selectedFont,
-            onOptionSelected = { font ->
-                viewModel.onEvent(ThemeSettingsEvent.SelectFont(font))
-                showFontDialog = false
-            },
-            onDismiss = { showFontDialog = false },
-            width = 400.dp,
-            maxHeight = 280.dp
         )
     }
 
@@ -453,7 +510,7 @@ private fun ThemeSwatchChip(
         border = CardDefaults.border(
             border = Border.None,
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = chipShape
             )
         ),
@@ -529,11 +586,11 @@ private fun SettingsStyleOptionCard(
         ),
         border = CardDefaults.border(
             border = if (isSelected) Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.hairline),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.hairline),
                 shape = cardShape
             ) else Border.None,
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = cardShape
             )
         ),

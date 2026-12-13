@@ -1,7 +1,9 @@
 package com.nuvio.tv.core.tmdb
 
 import android.util.Log
+import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.data.repository.MDBListRepository
+import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.MetaPreview
@@ -13,6 +15,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -60,13 +63,30 @@ class MetaPreviewEnricher @Inject constructor(
         mdbSettings: MDBListSettings?
     ): MetaPreview = coroutineScope {
         val tmdbDeferred = async {
-            val tmdbId = tmdbService.ensureTmdbId(item.id, item.apiType) ?: return@async null
+            val contentType = tmdbContentTypeFromApiType(item.apiType)
+                ?: item.type.takeIf { it in setOf(ContentType.MOVIE, ContentType.SERIES, ContentType.TV) }
+                ?: return@async null
+            val mediaType = contentType.toApiString()
+            val resolvedTmdbId = tmdbService.ensureTmdbId(
+                videoId = item.id,
+                mediaType = mediaType,
+                fallbackImdbId = item.imdbId
+            ) ?: run {
+                if (item.id.isAnimeProviderId() || item.apiType.equals("anime", ignoreCase = true)) {
+                    withTimeoutOrNull(4_000L) {
+                        tmdbService.matchAnimeTitle(item.name, mediaType, item.releaseInfo)
+                    }
+                } else {
+                    null
+                }
+            }
+            val tmdbId = resolvedTmdbId ?: return@async null
             tmdbId.toIntOrNull()?.let { numericId ->
-                runCatching { tmdbService.tmdbToImdb(numericId, item.apiType) }
+                runCatching { tmdbService.tmdbToImdb(numericId, mediaType) }
             }
             tmdbMetadataService.fetchEnrichment(
                 tmdbId = tmdbId,
-                contentType = item.type,
+                contentType = contentType,
                 language = settings.language
             )
         }
@@ -86,7 +106,7 @@ class MetaPreviewEnricher @Inject constructor(
         val mdbResult = mdbDeferred?.await()
 
         var enriched = item
-        if (mdbResult != null && mdbSettings != null) {
+        if (mdbResult != null) {
             enriched = enriched.copy(
                 mdbListRatings = mdbResult.ratings,
                 mdbListRatingOrder = mdbSettings.ratingOrder,
@@ -94,12 +114,13 @@ class MetaPreviewEnricher @Inject constructor(
             )
         }
 
+        val enrichmentLogo = enrichment?.logo?.takeIf(String::isNotBlank)
         if (enrichment == null) return@coroutineScope enriched
 
         if (settings.useArtwork) {
             enriched = enriched.copy(
                 background = enrichment.backdrop ?: enriched.background,
-                logo = enrichment.logo ?: enriched.logo,
+                logo = enrichmentLogo ?: enriched.logo,
                 poster = enrichment.poster ?: enriched.poster
             )
         }

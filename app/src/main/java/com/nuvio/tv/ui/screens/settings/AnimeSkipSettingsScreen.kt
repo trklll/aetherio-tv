@@ -53,6 +53,17 @@ import com.nuvio.tv.R
 import com.nuvio.tv.ui.components.NuvioDialog
 
 @Composable
+internal fun PcAnimeSkipToggle(viewModel: AnimeSkipSettingsViewModel = hiltViewModel()) {
+    val enabled by viewModel.enabled.collectAsStateWithLifecycle()
+    SettingsToggleRow(
+        title = stringResource(R.string.bp_settings_anime_skip),
+        subtitle = stringResource(R.string.animeskip_enable_subtitle),
+        checked = enabled,
+        onToggle = { viewModel.setEnabled(!enabled) }
+    )
+}
+
+@Composable
 fun AnimeSkipSettingsContent(
     viewModel: AnimeSkipSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null
@@ -162,7 +173,7 @@ private fun AnimeSkipClientIdDialog(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
                 ),
                 focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                    border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
                 )
             ),

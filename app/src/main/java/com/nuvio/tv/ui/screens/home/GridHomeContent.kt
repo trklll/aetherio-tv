@@ -5,6 +5,7 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.State
 import androidx.compose.foundation.lazy.grid.items
+import com.nuvio.tv.LocalBigPicturePastHero
 import com.nuvio.tv.LocalContentFocusRequester
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -82,6 +84,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.catalogRowStableKey
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.ui.components.GridContentCard
+import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
 import com.nuvio.tv.ui.components.GridContinueWatchingSection
@@ -123,6 +126,14 @@ fun GridHomeContent(
         initialFirstVisibleItemIndex = gridFocusState.verticalScrollIndex,
         initialFirstVisibleItemScrollOffset = gridFocusState.verticalScrollOffset
     )
+    val reportPastHero = LocalBigPicturePastHero.current
+    LaunchedEffect(gridState, reportPastHero) {
+        snapshotFlow { gridState.firstVisibleItemIndex > 0 }.collect { reportPastHero(it) }
+    }
+    DisposableEffect(reportPastHero) {
+        onDispose { reportPastHero(false) }
+    }
+
     val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val lastFocusedGridItemKey = remember { mutableStateOf(gridFocusState.focusedItemKey) }
     var restoredSavedGridFocus by remember { mutableStateOf(false) }
@@ -141,6 +152,7 @@ fun GridHomeContent(
     // Improved Back navigation for CW/Upcoming rows: scroll to first item
     val contentHasFocus = remember { mutableStateOf(false) }
     val activeCwRowKey = remember { mutableStateOf<String?>(null) }
+    val activeContentRowKey = remember { mutableStateOf<String?>(null) }
     val cwPendingScrollToStart = remember { mutableIntStateOf(0) }
     val upcomingPendingScrollToStart = remember { mutableIntStateOf(0) }
     BackHandler(enabled = contentHasFocus.value && run {
@@ -440,6 +452,7 @@ fun GridHomeContent(
                 .fillMaxSize()
                 .onFocusChanged {
                     contentHasFocus.value = it.hasFocus
+                    if (!it.hasFocus) activeContentRowKey.value = null
                 }
                 .focusRequester(contentFocusRequester)
                 .focusRestorer {
@@ -502,6 +515,7 @@ fun GridHomeContent(
                                 onItemFocus = {
                                     lastFocusedGridItemKey.value = "hero"
                                     activeCwRowKey.value = null
+                                    activeContentRowKey.value = null
                                 },
                                 onActiveItemChanged = { item ->
                                     val idx = gridItem.items.indexOfFirst { it.id == item.id }
@@ -548,7 +562,11 @@ fun GridHomeContent(
                         focusRequesters = cwFocusRequesters,
                         rowFocusRequester = cwRowFocusRequester,
                         listState = cwListState,
-                        onItemFocused = { lastFocusedCwIndex.intValue = it; activeCwRowKey.value = "continue_watching" },
+                        onItemFocused = {
+                            lastFocusedCwIndex.intValue = it
+                            activeCwRowKey.value = "continue_watching"
+                            activeContentRowKey.value = "continue_watching"
+                        },
                         onItemClick = onContinueWatchingClick,
                         onStartFromBeginning = onContinueWatchingStartFromBeginning,
                         showManualPlayOption = showContinueWatchingManualPlayOption,
@@ -624,7 +642,11 @@ fun GridHomeContent(
                         focusRequesters = upcomingFocusRequesters,
                         rowFocusRequester = upcomingRowFocusRequester,
                         listState = upcomingListState,
-                        onItemFocused = { lastFocusedUpcomingIndex.intValue = it; activeCwRowKey.value = "upcoming_section" },
+                        onItemFocused = {
+                            lastFocusedUpcomingIndex.intValue = it
+                            activeCwRowKey.value = "upcoming_section"
+                            activeContentRowKey.value = "upcoming_section"
+                        },
                         onItemClick = onContinueWatchingClick,
                         onStartFromBeginning = onContinueWatchingStartFromBeginning,
                         showManualPlayOption = showContinueWatchingManualPlayOption,
@@ -705,6 +727,7 @@ fun GridHomeContent(
                                 onItemFocus = {
                                     lastFocusedGridItemKey.value = "hero"
                                     activeCwRowKey.value = null
+                                    activeContentRowKey.value = null
                                 },
                                 onActiveItemChanged = { item ->
                                     val idx = gridItem.items.indexOfFirst { it.id == item.id }
@@ -737,8 +760,15 @@ fun GridHomeContent(
                         } else {
                             gridItem.catalogName.replaceFirstChar { it.uppercase() }
                         }
+                        val rowKey = catalogRowStableKey(
+                            gridItem.addonId,
+                            gridItem.addonBaseUrl,
+                            gridItem.type,
+                            gridItem.catalogId
+                        )
                         SectionDivider(
-                            catalogName = displayName
+                            catalogName = displayName,
+                            focused = activeContentRowKey.value == rowKey
                         )
                     }
 
@@ -764,6 +794,12 @@ fun GridHomeContent(
                                 {
                                     lastFocusedGridItemKey.value = itemKey
                                     activeCwRowKey.value = null
+                                    activeContentRowKey.value = catalogRowStableKey(
+                                        gridItem.addonId,
+                                        gridItem.addonBaseUrl,
+                                        gridItem.item.apiType,
+                                        gridItem.catalogId
+                                    )
                                     // No rows here, but a card still belongs to one.
                                     onFocusedRowKeyChanged(
                                         catalogRowStableKey(
@@ -812,6 +848,12 @@ fun GridHomeContent(
                                 {
                                     lastFocusedGridItemKey.value = itemKey
                                     activeCwRowKey.value = null
+                                    activeContentRowKey.value = catalogRowStableKey(
+                                        gridItem.addonId,
+                                        gridItem.addonBaseUrl,
+                                        gridItem.type,
+                                        gridItem.catalogId
+                                    )
                                 }
                             },
                             label = catalogSeeAllLabel,
@@ -826,7 +868,10 @@ fun GridHomeContent(
                     }
 
                     is GridItem.CollectionHeader -> {
-                        SectionDivider(catalogName = gridItem.title)
+                        SectionDivider(
+                            catalogName = gridItem.title,
+                            focused = activeContentRowKey.value == "collection_${gridItem.collectionId}"
+                        )
                     }
 
                     is GridItem.CollectionFolder -> {
@@ -836,7 +881,13 @@ fun GridHomeContent(
                             focusGlowEnabled = gridItem.focusGlowEnabled,
                             posterCardStyle = posterCardStyle,
                             focusRequester = focusRequesters.getOrPut(itemKey) { FocusRequester() },
-                            onFocused = remember(itemKey) { { lastFocusedGridItemKey.value = itemKey; activeCwRowKey.value = null } },
+                            onFocused = remember(itemKey) {
+                                {
+                                    lastFocusedGridItemKey.value = itemKey
+                                    activeCwRowKey.value = null
+                                    activeContentRowKey.value = "collection_${gridItem.collectionId}"
+                                }
+                            },
                             onClick = remember(gridItem.collectionId, gridItem.folder.id) {
                                 {
                                     onNavigateToFolderDetail(gridItem.collectionId, gridItem.folder.id)
@@ -886,7 +937,8 @@ private fun GridStickyHeader(
 @Composable
 private fun SectionDivider(
     catalogName: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    focused: Boolean = false
 ) {
     Box(
         modifier = modifier
@@ -898,7 +950,7 @@ private fun SectionDivider(
             style = MaterialTheme.typography.headlineMedium.copy(
                 textDirection = catalogName.contentTextDirection()
             ),
-            color = NuvioTheme.colors.TextPrimary
+            color = contentRowTitleColor(focused)
         )
     }
 }

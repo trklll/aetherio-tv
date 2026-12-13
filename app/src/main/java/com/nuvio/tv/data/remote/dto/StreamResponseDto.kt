@@ -5,7 +5,8 @@ import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
 data class StreamResponseDto(
-    @Json(name = "streams") val streams: List<StreamDto>? = null
+    @Json(name = "streams") val streams: List<StreamDto>? = null,
+    @Json(name = "addonStreams") val addonStreams: List<StreamDto>? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -21,7 +22,16 @@ data class StreamDto(
     @Json(name = "behaviorHints") val behaviorHints: BehaviorHintsDto? = null,
     @Json(name = "sources") val sources: List<String>? = null,
     @Json(name = "subtitles") val subtitles: List<SubtitleDto>? = null,
-    @Json(name = "clientResolve") val clientResolve: StreamClientResolveDto? = null
+    @Json(name = "clientResolve") val clientResolve: StreamClientResolveDto? = null,
+    @Json(name = "sourceName") val sourceName: String? = null,
+    @Json(name = "provider") val provider: String? = null,
+    @Json(name = "headers") val headers: Map<String, String>? = null,
+    @Json(name = "seeders") val seeders: Int? = null,
+    @Json(name = "size") val size: Long? = null,
+    @Json(name = "folderSize") val folderSize: Long? = null,
+    @Json(name = "indexer") val indexer: String? = null,
+    @Json(name = "duration") val duration: Long? = null,
+    @Json(name = "languages") val languages: List<String>? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -98,7 +108,14 @@ data class BehaviorHintsDto(
     @Json(name = "videoSize") val videoSize: Long? = null,
     @Json(name = "filename") val filename: String? = null,
     @Json(name = "audioDelayMs") val audioDelayMs: Double? = null,
-    @Json(name = "audioDelayLanguage") val audioDelayLanguage: String? = null
+    @Json(name = "audioDelayLanguage") val audioDelayLanguage: String? = null,
+    @Json(name = "headers") val headers: Map<String, String>? = null,
+    @Json(name = "scraperPlayback") val scraperPlayback: String? = null,
+    @Json(name = "seeders") val seeders: Int? = null,
+    @Json(name = "size") val size: Long? = null,
+    @Json(name = "folderSize") val folderSize: Long? = null,
+    @Json(name = "indexer") val indexer: String? = null,
+    @Json(name = "duration") val duration: Long? = null
 )
 
 @JsonClass(generateAdapter = true)

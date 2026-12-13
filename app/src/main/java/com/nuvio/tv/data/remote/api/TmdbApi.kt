@@ -4,10 +4,34 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import retrofit2.Response
 import retrofit2.http.GET
+import retrofit2.http.Url
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 interface TmdbApi {
+    @GET("search/person")
+    suspend fun searchPeople(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String,
+        @Query("language") language: String,
+        @Query("include_adult") includeAdult: Boolean = false
+    ): Response<TmdbPeopleSearchResponse>
+
+    @GET("search/multi")
+    suspend fun searchMedia(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String,
+        @Query("language") language: String,
+        @Query("include_adult") includeAdult: Boolean = false
+    ): Response<TmdbDiscoverResponse>
+
+    @GET("discover/{media_type}")
+    suspend fun discoverSearchMedia(
+        @Path("media_type") mediaType: String,
+        @Query("api_key") apiKey: String,
+        @QueryMap filters: Map<String, String>
+    ): Response<TmdbDiscoverResponse>
     
     @GET("find/{external_id}")
     suspend fun findByExternalId(
@@ -84,12 +108,38 @@ interface TmdbApi {
         @Query("include_image_language") includeImageLanguage: String = "en,null"
     ): Response<TmdbImagesResponse>
 
+    @GET("tv/{tv_id}/season/{season_number}/episode/{episode_number}/images")
+    suspend fun getEpisodeImages(
+        @Path("tv_id") tvId: Int,
+        @Path("season_number") season: Int,
+        @Path("episode_number") episode: Int,
+        @Query("api_key") apiKey: String
+    ): Response<TmdbImagesResponse>
+
     @GET("tv/{tv_id}/images")
     suspend fun getTvImages(
         @Path("tv_id") tvId: Int,
         @Query("api_key") apiKey: String,
         @Query("include_image_language") includeImageLanguage: String = "en,null"
     ): Response<TmdbImagesResponse>
+
+    @GET("{kind}/{id}/reviews")
+    suspend fun getDetailReviews(
+        @Path("kind") kind: String,
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String,
+        @Query("page") page: Int = 1
+    ): Response<TmdbDetailReviewsResponse>
+
+    @GET
+    suspend fun getFeaturedDetailAward(
+        @Url url: String,
+        @Query("type") type: String,
+        @Query("tmdbId") tmdbId: Int?,
+        @Query("imdbId") imdbId: String?,
+        @Query("v") version: Int = 2
+    ): Response<FeaturedDetailAwardResponse>
 
     @GET("movie/{movie_id}/release_dates")
     suspend fun getMovieReleaseDates(
@@ -113,6 +163,22 @@ interface TmdbApi {
 
     @GET("tv/{tv_id}/recommendations")
     suspend fun getTvRecommendations(
+        @Path("tv_id") tvId: Int,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String? = null,
+        @Query("page") page: Int = 1
+    ): Response<TmdbRecommendationsResponse>
+
+    @GET("movie/{movie_id}/similar")
+    suspend fun getMovieSimilar(
+        @Path("movie_id") movieId: Int,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String? = null,
+        @Query("page") page: Int = 1
+    ): Response<TmdbRecommendationsResponse>
+
+    @GET("tv/{tv_id}/similar")
+    suspend fun getTvSimilar(
         @Path("tv_id") tvId: Int,
         @Query("api_key") apiKey: String,
         @Query("language") language: String? = null,
@@ -294,6 +360,18 @@ interface TmdbApi {
         @Query("api_key") apiKey: String
     ): Response<TmdbAlternativeTitlesResponse>
 }
+
+@JsonClass(generateAdapter = true)
+data class TmdbPeopleSearchResponse(val results: List<TmdbPeopleSearchResult> = emptyList())
+
+@JsonClass(generateAdapter = true)
+data class TmdbPeopleSearchResult(
+    val id: Int,
+    val name: String,
+    @Json(name = "profile_path") val profilePath: String? = null,
+    @Json(name = "known_for_department") val department: String? = null,
+    val popularity: Double = 0.0
+)
 
 @JsonClass(generateAdapter = true)
 data class TmdbAlternativeTitlesResponse(
@@ -480,7 +558,8 @@ data class TmdbCrewMember(
 @JsonClass(generateAdapter = true)
 data class TmdbImagesResponse(
     @Json(name = "logos") val logos: List<TmdbImage>? = null,
-    @Json(name = "backdrops") val backdrops: List<TmdbImage>? = null
+    @Json(name = "backdrops") val backdrops: List<TmdbImage>? = null,
+    @Json(name = "stills") val stills: List<TmdbImage>? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -514,7 +593,12 @@ data class TmdbTvContentRatingItem(
 data class TmdbImage(
     @Json(name = "file_path") val filePath: String? = null,
     @Json(name = "iso_639_1") val iso6391: String? = null,
-    @Json(name = "iso_3166_1") val iso31661: String? = null
+    @Json(name = "iso_3166_1") val iso31661: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    @Json(name = "aspect_ratio") val aspectRatio: Double? = null,
+    @Json(name = "vote_average") val voteAverage: Double? = null,
+    @Json(name = "vote_count") val voteCount: Int? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -780,4 +864,34 @@ data class TmdbNetworkDetailsResponse(
     @Json(name = "homepage") val homepage: String? = null,
     @Json(name = "logo_path") val logoPath: String? = null,
     @Json(name = "origin_country") val originCountry: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class TmdbDetailReviewsResponse(val results: List<TmdbDetailReview> = emptyList())
+
+@JsonClass(generateAdapter = true)
+data class TmdbDetailReview(
+    val id: String,
+    val author: String? = null,
+    val content: String? = null,
+    @Json(name = "author_details") val authorDetails: TmdbDetailReviewAuthor? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class TmdbDetailReviewAuthor(
+    val name: String? = null,
+    val username: String? = null,
+    val rating: Float? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class FeaturedDetailAwardResponse(val featured: FeaturedDetailAward? = null)
+
+@JsonClass(generateAdapter = true)
+data class FeaturedDetailAward(
+    val ceremony: String,
+    val awardYear: Int? = null,
+    val categoryEs: String? = null,
+    val categoryOriginal: String? = null,
+    val status: String
 )

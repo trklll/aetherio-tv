@@ -438,6 +438,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                             playbackEnded = naturalEnded
                         )
                     }
+                    tryShowParentalGuide()
                     // libmpv has no Media3 listener callbacks. Keep Android's active media
                     // session in sync with the state sampled by this existing progress tick.
                     refreshMpvMediaSession()
@@ -545,6 +546,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     }
                 }
             }
+            tryShowParentalGuide()
             reportServerPlayback()
             delay(500)
         }
@@ -1276,7 +1278,7 @@ fun PlayerRuntimeController.scheduleHideControls() {
         delay(3000)
         if (_uiState.value.isPlaying && !_uiState.value.showAudioOverlay &&
             !_uiState.value.showSubtitleOverlay && !_uiState.value.showSubtitleStylePanel &&
-            !_uiState.value.showSpeedDialog && !_uiState.value.showMoreDialog &&
+            _uiState.value.contextMenu == null && !_uiState.value.showMoreDialog &&
             !_uiState.value.showSubtitleDelayOverlay &&
             !_uiState.value.showSubtitleTimingDialog &&
             !_uiState.value.showEpisodesPanel && !_uiState.value.showSourcesPanel &&
@@ -1298,7 +1300,7 @@ internal fun PlayerRuntimeController.showSubtitleDelayOverlay() {
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
-            showSpeedDialog = false
+            contextMenu = null
         )
     }
     scheduleHideSubtitleDelayOverlay()
@@ -1389,7 +1391,7 @@ internal fun PlayerRuntimeController.schedulePauseOverlay() {
         delay(pauseOverlayDelayMs)
         val s = _uiState.value
         val anyPanelOpen = s.showSubtitleOverlay || s.showSubtitleStylePanel ||
-            s.showSpeedDialog || s.showMoreDialog || s.showEpisodesPanel ||
+            s.contextMenu != null || s.showMoreDialog || s.showEpisodesPanel ||
             s.showSourcesPanel || s.showChaptersPanel || s.showAudioOverlay || s.showStreamInfoOverlay ||
             s.showSubtitleTimingDialog || s.showSubtitleDelayOverlay || s.showPartyPanel
         if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !anyPanelOpen) {
@@ -1415,7 +1417,9 @@ fun PlayerRuntimeController.onUserInteraction() {
 
 fun PlayerRuntimeController.hideControls() {
     hideControlsJob?.cancel()
-    _uiState.update { it.copy(showControls = false, showSeekOverlay = false, showMoreDialog = false) }
+    _uiState.update {
+        it.copy(showControls = false, showMoreDialog = false, contextMenu = null)
+    }
 }
 
 fun PlayerRuntimeController.onEvent(
@@ -1494,11 +1498,7 @@ fun PlayerRuntimeController.onEvent(
             updatePlaybackTimeline(currentPosition = target)
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = target)
-            if (_uiState.value.showControls) {
-                showControlsTemporarily()
-            } else {
-                showSeekOverlayTemporarily()
-            }
+            showControlsTemporarily()
         }
         is PlayerEvent.OnPreviewSeekBy -> {
             if (_playbackTimeline.value.isLive) return
@@ -1509,11 +1509,7 @@ fun PlayerRuntimeController.onEvent(
                 .coerceAtMost(maxDuration)
             pendingPreviewSeekPosition = target
             updatePlaybackTimeline(currentPosition = target)
-            if (_uiState.value.showControls) {
-                showControlsTemporarily()
-            } else {
-                showSeekOverlayTemporarily()
-            }
+            showControlsTemporarily()
         }
         PlayerEvent.OnCommitPreviewSeek -> {
             if (_playbackTimeline.value.isLive) return
@@ -1530,11 +1526,7 @@ fun PlayerRuntimeController.onEvent(
                 pendingPreviewSeekPosition = null
                 scheduleProgressSyncAfterSeek()
                 publishPartyPlayback(positionMs = target)
-                if (_uiState.value.showControls) {
-                    showControlsTemporarily()
-                } else {
-                    showSeekOverlayTemporarily()
-                }
+                showControlsTemporarily()
             }
         }
         is PlayerEvent.OnSeekTo -> {
@@ -1546,11 +1538,7 @@ fun PlayerRuntimeController.onEvent(
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = target)
             if (showPlaybackControls) {
-                if (_uiState.value.showControls) {
-                    showControlsTemporarily()
-                } else {
-                    showSeekOverlayTemporarily()
-                }
+                showControlsTemporarily()
             }
         }
         is PlayerEvent.OnSkipChapter -> {
@@ -1648,7 +1636,6 @@ fun PlayerRuntimeController.onEvent(
             }
             _uiState.update {
                 it.copy(
-                    showSubtitleOverlay = true,
                     showSubtitleStylePanel = false,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
@@ -1673,7 +1660,6 @@ fun PlayerRuntimeController.onEvent(
             if (hasBurnedInServerSubtitle) clearServerSubtitle()
             _uiState.update {
                 it.copy(
-                    showSubtitleOverlay = true,
                     showSubtitleStylePanel = false,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
@@ -1695,7 +1681,6 @@ fun PlayerRuntimeController.onEvent(
             runSelectedAutomaticSubtitleSync(event.subtitle) // AutoSync hook
             _uiState.update {
                 it.copy(
-                    showSubtitleOverlay = true,
                     showSubtitleStylePanel = false,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
@@ -1719,7 +1704,6 @@ fun PlayerRuntimeController.onEvent(
             _uiState.update {
                 it.copy(
                     playbackSpeed = event.speed,
-                    showSpeedDialog = false,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false
                 )
@@ -1740,7 +1724,6 @@ fun PlayerRuntimeController.onEvent(
             _uiState.update {
                 it.copy(
                     showControls = shouldShowControls,
-                    showSeekOverlay = false,
                     showMoreDialog = if (shouldShowControls) it.showMoreDialog else false
                 )
             }
@@ -1755,6 +1738,7 @@ fun PlayerRuntimeController.onEvent(
                     showSubtitleOverlay = false,
                     showSubtitleStylePanel = false,
                     showMoreDialog = false,
+                    contextMenu = null,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
                     showControls = true
@@ -1768,6 +1752,7 @@ fun PlayerRuntimeController.onEvent(
                     showAudioOverlay = false,
                     showSubtitleStylePanel = false,
                     showMoreDialog = false,
+                    contextMenu = null,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
                     showControls = true
@@ -1817,9 +1802,9 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnResetSubtitleDelay -> {
             resetSubtitleDelay(event.showOverlay)
         }
-        PlayerEvent.OnShowSpeedDialog -> {
+        is PlayerEvent.OnShowContextMenu -> {
             val state = _uiState.value
-            if (state.tunnelingEnabled) {
+            if (event.menu == PlayerContextMenuKind.Speed && state.tunnelingEnabled) {
                 _uiState.update {
                     it.copy(
                         showAspectRatioIndicator = true,
@@ -1835,7 +1820,7 @@ fun PlayerRuntimeController.onEvent(
             }
             _uiState.update {
                 it.copy(
-                    showSpeedDialog = true,
+                    contextMenu = event.menu,
                     showAudioOverlay = false,
                     showSubtitleOverlay = false,
                     showSubtitleStylePanel = false,
@@ -1846,6 +1831,10 @@ fun PlayerRuntimeController.onEvent(
                 )
             }
         }
+        PlayerEvent.OnDismissContextMenu -> {
+            _uiState.update { it.copy(contextMenu = null) }
+            scheduleHideControls()
+        }
         PlayerEvent.OnShowMoreDialog -> {
             _uiState.update {
                 it.copy(
@@ -1855,7 +1844,7 @@ fun PlayerRuntimeController.onEvent(
                     showSubtitleStylePanel = false,
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
-                    showSpeedDialog = false,
+                    contextMenu = null,
                     showControls = true
                 )
             }
@@ -1917,20 +1906,6 @@ fun PlayerRuntimeController.onEvent(
         }
         is PlayerEvent.OnSourceStreamSelected -> {
             switchToSourceStream(event.stream)
-        }
-        PlayerEvent.OnDismissTransientOverlay -> {
-            _uiState.update {
-                it.copy(
-                    showAudioOverlay = false,
-                    showSubtitleOverlay = false,
-                    showSubtitleStylePanel = false,
-                    showSubtitleTimingDialog = false,
-                    showSpeedDialog = false,
-                    showSubtitleDelayOverlay = false,
-                    showMoreDialog = false
-                )
-            }
-            scheduleHideControls()
         }
         PlayerEvent.OnRetry -> {
             hasRenderedFirstFrame = false

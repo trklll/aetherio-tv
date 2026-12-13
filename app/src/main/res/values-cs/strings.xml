@@ -317,12 +317,8 @@
     <string name="appearance_language_dialog_title">Vybrat jazyk</string>
     <string name="appearance_language_restart_hint">Pro aplikování změny jazyka restartujte aplikaci.</string>
 
-    <string name="appearance_font">Písmo aplikace</string>
-    <string name="appearance_font_subtitle">Vyberte si preferované písmo</string>
-    <string name="appearance_font_dialog_title">Vybrat písmo</string>
-
     <string name="appearance_title">Vzhled</string>
-    <string name="appearance_subtitle">Vyberte si barevné téma, písmo a jazyk</string>
+    <string name="appearance_subtitle">Vyberte si barevné téma a jazyk</string>
     <string name="appearance_color_theme">Barevné téma</string>
     <string name="appearance_color_theme_subtitle">Vyberte barvu zvýraznění používanou v celé aplikaci</string>
     <string name="theme_color_crimson">Karmínová</string>
@@ -344,8 +340,6 @@
     <string name="settings_style_zen_desc">Jednoduché, ploché rozvržení</string>
     <string name="settings_style_horizon">Horní lišta</string>
     <string name="settings_style_horizon_desc">Navigační karty nahoře</string>
-    <string name="appearance_font_and_language">Písmo a jazyk</string>
-    <string name="appearance_font_and_language_subtitle">Vyberte typ písma a lokalitu používanou v celé aplikaci</string>
     <string name="cd_selected">Vybráno</string>
 
     <string name="about_title">O aplikaci</string>
@@ -941,7 +935,6 @@
     <string name="layout_reset_default">Obnovit výchozí</string>
     <string name="layout_custom">Vlastní</string>
 
-
     <string name="mdblist_title">Hodnocení MDBList</string>
     <string name="mdblist_subtitle">Konfigurovat externí hodnocení zobrazená v hrdinovi podrobností</string>
     <string name="mdblist_enable_title">Povolit hodnocení MDBList</string>
@@ -1358,7 +1351,6 @@
     <string name="profile_pin_overlay_forgot_hint">Zapomněli jste PIN? Resetujte jej ze svého účtu Nuvio na webu nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Stiskněte zpět pro zrušení</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Nastavit doplňky</string>
     <string name="essential_addon_setup_subtitle">Nainstalujte jeden doplněk pro zahájení streamování. Další můžete přidat později v sekci Doplňky.</string>
@@ -1418,7 +1410,6 @@
     <string name="catalog_order_disabled_on_home">Zakázáno na Domově</string>
     <string name="catalog_order_enable">Povolit</string>
     <string name="catalog_order_disable">Zakázat</string>
-
 
     <string name="stream_retry">Opakovat</string>
     <string name="stream_no_streams">Nenalezeny žádné streamy</string>
@@ -1512,7 +1503,6 @@
     <string name="player_more_aspect_ratio">Poměr stran</string>
     <string name="player_more_open_external">Otevřít v externím přehrávači</string>
     <string name="player_error_no_stream_url">Nebyla poskytnuta URL streamu</string>
-
 
     <string name="stream_info_section_source">ZDROJ</string>
     <string name="stream_info_section_file">SOUBOR</string>
@@ -1646,7 +1636,6 @@
     <string name="skip_generic">Přeskočit</string>
     <string name="display_mode_refresh">Obnovit</string>
     <string name="display_mode_resolution">Rozlišení</string>
-
 
     <string name="search_keyboard_hint">Stiskněte Hotovo na klávesnici pro vyhledávání</string>
     <string name="search_placeholder">Hledat filmy a seriály</string>

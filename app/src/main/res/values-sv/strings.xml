@@ -168,14 +168,9 @@
     <string name="appearance_language_dialog_title">Välj Språk</string>
     <string name="appearance_language_restart_hint">Starta om appen för att tillämpa språkändringen.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">Appens typsnitt</string>
-    <string name="appearance_font_subtitle">Välj ditt föredragna typsnitt</string>
-    <string name="appearance_font_dialog_title">Välj typsnitt</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Utseende</string>
-    <string name="appearance_subtitle">Välj ditt färgtema, typsnitt och språk</string>
+    <string name="appearance_subtitle">Välj ditt färgtema och språk</string>
     <string name="cd_selected">Vald</string>
 
     <!-- AboutScreen -->
@@ -462,7 +457,6 @@
     <string name="layout_reset_default">Återställ till standard</string>
     <string name="layout_custom">Anpassad</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList-betyg</string>
     <string name="mdblist_subtitle">Konfigurera externa betyg som visas i detaljhjälten</string>
@@ -638,7 +632,6 @@
     <string name="profile_cancel">Avbryt</string>
     <string name="profile_save">Spara</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">Tillägg</string>
     <string name="addon_readonly_notice">Använder primärprofilens tillägg och kan inte ändras</string>
@@ -673,7 +666,6 @@
     <string name="catalog_order_disabled_on_home">Inaktiverad på Hem</string>
     <string name="catalog_order_enable">Aktivera</string>
     <string name="catalog_order_disable">Inaktivera</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Försök igen</string>
@@ -800,7 +792,6 @@
     <string name="skip_generic">Hoppa över</string>
     <string name="display_mode_refresh">Uppdateringsfrekvens</string>
     <string name="display_mode_resolution">Upplösning</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Tryck Klar på tangentbordet för att söka</string>
@@ -1309,8 +1300,6 @@
     <string name="appearance_amoled_mode_subtitle">Använd helt svart som bakgrund i appen</string>
     <string name="appearance_amoled_surfaces_mode">Helt svarta ytor</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Gör även kort, paneler och behållare helt svarta</string>
-    <string name="appearance_font_and_language">Typsnitt och språk</string>
-    <string name="appearance_font_and_language_subtitle">Välj teckensnitt och språk som används i hela appen</string>
 
     <!-- Advanced settings (Continue Watching cache) -->
     <string name="advanced_clear_cw_cache">Rensa cache för Fortsätt titta</string>

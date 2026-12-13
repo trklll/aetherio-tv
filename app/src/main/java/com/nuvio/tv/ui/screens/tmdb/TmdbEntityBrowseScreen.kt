@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.tmdb
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -43,15 +44,22 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +74,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
@@ -82,11 +89,13 @@ import com.nuvio.tv.core.tmdb.TmdbEntityRailType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.ErrorState
-import com.nuvio.tv.ui.components.GridContentCard
 import com.nuvio.tv.ui.components.LoadingIndicator
-import com.nuvio.tv.ui.components.PosterCardDefaults
-import com.nuvio.tv.ui.components.PosterCardStyle
+import com.nuvio.tv.ui.components.contentRowTitleColor
+import com.nuvio.tv.ui.screens.detail.drawDetailVignette
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
+import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
+import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -137,7 +146,6 @@ fun TmdbEntityBrowseScreen(
                         sourceType = viewModel.sourceType,
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
-                        posterCardCornerRadiusDp = viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle().value,
                         onNavigateToDetail = onNavigateToDetail,
                         onItemLongPress = { item ->
                             viewModel.posterOptions.show(item, null)
@@ -168,7 +176,6 @@ private fun TmdbEntityBrowseContent(
     sourceType: String,
     watchedMovieIds: Set<String>,
     watchedSeriesIds: Set<String>,
-    posterCardCornerRadiusDp: Int = 12,
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
     onLoadMoreRail: (TmdbEntityMediaType, TmdbEntityRailType) -> Unit
@@ -190,9 +197,6 @@ private fun TmdbEntityBrowseContent(
         }
     }
 
-    val posterCardStyle = PosterCardDefaults.Style.copy(
-        cornerRadius = posterCardCornerRadiusDp.dp
-    )
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val localDensity = LocalDensity.current
     val focusedItemIndexByRail = remember { mutableMapOf<String, Int>() }
@@ -219,15 +223,27 @@ private fun TmdbEntityBrowseContent(
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+
         // Background image layer
         if (backgroundRequest != null) {
             AsyncImage(
                 model = backgroundRequest,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.15f
+                        scaleY = 1.15f
+                    }
+                    .blur((28f * scale).dp, BlurredEdgeTreatment.Unbounded),
                 contentScale = ContentScale.Crop,
-                alpha = 0.14f
             )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+            Box(Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                drawDetailVignette()
+            })
         }
 
         if (data.rails.isEmpty()) {
@@ -270,11 +286,11 @@ private fun TmdbEntityBrowseContent(
                 CompositionLocalProvider(LocalBringIntoViewSpec provides railsBringIntoViewSpec) {
                     LazyColumn(
                         state = railsListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(top = NuvioTheme.spacing.sm, bottom = railsTailPadding),
-                        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(
+                            top = NuvioTheme.spacing.sm,
+                            bottom = railsTailPadding
+                        )
                     ) {
                         itemsIndexed(
                             items = data.rails,
@@ -295,7 +311,7 @@ private fun TmdbEntityBrowseContent(
                                 },
                                 itemFocusRequesters = railFocusRequesters.getOrPut(railKey) { mutableMapOf() },
                                 rememberedFocusedIndex = rememberedFocusedIndex,
-                                posterCardStyle = posterCardStyle,
+                                scale = scale,
                                 watchedMovieIds = watchedMovieIds,
                                 watchedSeriesIds = watchedSeriesIds,
                                 restoreItemId = if (isRestoreRail) pendingRestoreItemId else null,
@@ -353,6 +369,18 @@ private fun TmdbEntityHero(
     modifier: Modifier = Modifier
 ) {
     val hasLogo = !data.header.logo.isNullOrBlank()
+    val isCompany = data.header.kind == TmdbEntityKind.COMPANY
+    val companyDescription = if (isCompany) {
+        data.header.description?.trim()?.takeIf { it.isNotBlank() }
+            ?: stringResource(
+                R.string.tmdb_entity_company_description_fallback,
+                data.header.name,
+                data.header.originCountry?.takeIf { it.isNotBlank() }?.let { " de $it" }.orEmpty(),
+                data.header.secondaryLabel?.takeIf { it.isNotBlank() }?.let { " con sede en $it" }.orEmpty()
+            )
+    } else {
+        null
+    }
 
     Row(
         modifier = modifier
@@ -377,34 +405,24 @@ private fun TmdbEntityHero(
                 color = NuvioTheme.colors.TextSecondary
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = data.header.name,
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontSize = 56.sp,
-                    lineHeight = 60.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1).sp
-                ),
-                color = NuvioTheme.colors.TextPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            val metaLine = listOfNotNull(
-                data.header.originCountry?.takeIf { it.isNotBlank() },
-                data.header.secondaryLabel?.takeIf { it.isNotBlank() }
-            ).joinToString(" • ")
-            if (metaLine.isNotBlank()) {
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+            if (!isCompany || !hasLogo) {
                 Text(
-                    text = metaLine,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = NuvioTheme.colors.TextSecondary
+                    text = data.header.name,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 56.sp,
+                        lineHeight = 60.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1).sp
+                    ),
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            data.header.description?.takeIf { it.isNotBlank() }?.let { description ->
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+            if (isCompany) {
+                if (!hasLogo) Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = description,
+                    text = companyDescription.orEmpty(),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         lineHeight = 24.sp
                     ),
@@ -413,6 +431,30 @@ private fun TmdbEntityHero(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(0.88f)
                 )
+            } else {
+                val metaLine = listOfNotNull(
+                    data.header.originCountry?.takeIf { it.isNotBlank() },
+                    data.header.secondaryLabel?.takeIf { it.isNotBlank() }
+                ).joinToString(" • ")
+                if (metaLine.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                    Text(
+                        text = metaLine,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = NuvioTheme.colors.TextSecondary
+                    )
+                }
+                data.header.description?.takeIf { it.isNotBlank() }?.let { description ->
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                        color = NuvioTheme.colors.TextSecondary,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(0.88f)
+                    )
+                }
             }
         }
 
@@ -446,7 +488,8 @@ private fun TmdbEntityHero(
                 contentDescription = data.header.name,
                 modifier = Modifier
                     .width(280.dp)
-                    .height(120.dp),
+                    .height(120.dp)
+                    .semantics { heading() },
                 contentScale = ContentScale.Fit,
                 colorFilter = logoColorFilter
             )
@@ -463,7 +506,7 @@ private fun EntityRailRow(
     rowListState: LazyListState,
     itemFocusRequesters: MutableMap<Int, FocusRequester>,
     rememberedFocusedIndex: Int,
-    posterCardStyle: PosterCardStyle,
+    scale: Float,
     watchedMovieIds: Set<String>,
     watchedSeriesIds: Set<String>,
     restoreItemId: String?,
@@ -534,21 +577,24 @@ private fun EntityRailRow(
             }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    var focused by remember { mutableStateOf(false) }
+    val gutter = (BIG_PICTURE_GUTTER * scale).dp
+    Column(
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }
+    ) {
         Text(
             text = railTitle(rail),
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = NuvioTheme.colors.TextPrimary,
-            modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
+            color = contentRowTitleColor(focused),
+            fontSize = (24 * scale).sp,
+            lineHeight = (29 * scale).sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(horizontal = gutter).semantics { heading() }
         )
-        Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
         val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
         val localDensity = LocalDensity.current
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-        val rowBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec) {
-            val startPx = with(localDensity) { NuvioTheme.spacing.xxxl.roundToPx() }
+        val rowBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec, gutter) {
+            val startPx = with(localDensity) { gutter.roundToPx() }
             object : BringIntoViewSpec {
                 override val scrollAnimationSpec: AnimationSpec<Float> =
                     defaultBringIntoViewSpec.scrollAnimationSpec
@@ -581,8 +627,13 @@ private fun EntityRailRow(
                     }
                     .focusGroup(),
                 state = rowListState,
-                contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+                contentPadding = PaddingValues(
+                    start = gutter,
+                    end = gutter,
+                    top = (31f * scale).dp,
+                    bottom = (51f * scale).dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy((21.6f * scale).dp)
             ) {
                 itemsIndexed(
                     items = rail.items,
@@ -594,18 +645,19 @@ private fun EntityRailRow(
                         itemIndex == 0 -> firstItemFocusRequester
                         else -> itemFocusRequesters.getOrPut(itemIndex) { FocusRequester() }
                     }
-                    GridContentCard(
-                        item = item,
+                    val watched = if (rail.mediaType == TmdbEntityMediaType.TV) {
+                        item.id in watchedSeriesIds
+                    } else {
+                        item.id in watchedMovieIds
+                    }
+                    BigPictureCard(
+                        width = (260.4f * scale).dp,
+                        height = (391.2f * scale).dp,
+                        scale = scale,
+                        modifier = Modifier.focusRequester(requester),
+                        focusTitle = item.name,
                         onClick = { onItemClick(item) },
-                        onLongPress = { onItemLongPress(item) },
-                        posterCardStyle = posterCardStyle,
-                        showLabel = true,
-                        isWatched = if (rail.mediaType == TmdbEntityMediaType.TV) {
-                            item.id in watchedSeriesIds
-                        } else {
-                            item.id in watchedMovieIds
-                        },
-                        focusRequester = requester,
+                        onLongClick = { onItemLongPress(item) },
                         onFocused = {
                             onFocusedItemIndexChanged(itemIndex)
                             if (isRestoreTarget && restoreFocusToken > 0) {
@@ -613,7 +665,14 @@ private fun EntityRailRow(
                                 onRestoreFocusHandled()
                             }
                         }
-                    )
+                    ) {
+                        BigPictureMediaArtwork(
+                            artwork = item.poster ?: item.background,
+                            title = item.name,
+                            scale = scale,
+                            watchedLabel = if (watched) stringResource(R.string.big_picture_watched) else null
+                        )
+                    }
                 }
             }
         }

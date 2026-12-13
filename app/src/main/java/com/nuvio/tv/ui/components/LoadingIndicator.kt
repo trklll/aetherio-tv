@@ -1,9 +1,5 @@
 package com.nuvio.tv.ui.components
 
-import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.ui.theme.accentBrush
-
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,27 +12,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.util.lerp
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.nuvio.tv.ui.theme.NuvioTheme
 
-private val LoadingEasing = CubicBezierEasing(0.333f, 0f, 0.667f, 1f)
+private val AppleSpinnerPetalOpacities = floatArrayOf(1f, 0.88f, 0.76f, 0.63f, 0.5f, 0.4f, 0.31f, 0.22f)
 
 @Composable
 fun LoadingIndicator(
     modifier: Modifier = Modifier,
-    color: Color = Color.Unspecified
+    color: Color = Color.White
 ) {
-    val brush = if (color == Color.Unspecified) NuvioTheme.palette.accentBrush() else SolidColor(color)
-    val frame = rememberInfiniteTransition(label = "loading_indicator").animateFloat(
+    val rotation = rememberInfiniteTransition(label = "apple_spinner").animateFloat(
         initialValue = 0f,
-        targetValue = 60f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 2000, easing = LinearEasing)),
-        label = "loading_frame"
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = LinearEasing)
+        ),
+        label = "apple_spinner_rotation"
     )
     Box(
         modifier = modifier,
@@ -46,25 +42,32 @@ fun LoadingIndicator(
             modifier = Modifier
                 .size(NuvioTheme.spacing.xxxl)
                 .drawWithCache {
-                    val scale = size.minDimension * 0.75f / 350f
+                    val spinnerSize = size.minDimension
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val radius = 150f * scale
-                    val topLeft = center - Offset(radius, radius)
-                    val arcSize = Size(radius * 2f, radius * 2f)
-                    val stroke = Stroke(width = 50f * scale, cap = StrokeCap.Round)
+                    val petalWidth = spinnerSize * 0.10345f
+                    val petalHeight = spinnerSize * 0.3f
+                    val petalRadius = spinnerSize * 0.30862f
+                    val petalTopLeft = Offset(
+                        center.x - petalWidth / 2f,
+                        center.y - petalRadius - petalHeight / 2f
+                    )
+                    val petalSize = Size(petalWidth, petalHeight)
+                    val petalCornerRadius = CornerRadius(petalWidth / 2f, petalWidth / 2f)
+
                     onDrawBehind {
-                        val currentFrame = frame.value
-                        val start = lerp(0f, 99f, LoadingEasing.transform(((currentFrame - 10f) / 50f).coerceIn(0f, 1f)))
-                        val end = lerp(1f, 100f, LoadingEasing.transform((currentFrame / 50f).coerceIn(0f, 1f)))
-                        drawArc(
-                            brush = brush,
-                            startAngle = -90f + currentFrame / 60f * 363f + start * 3.6f,
-                            sweepAngle = (end - start) * 3.6f,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = stroke
-                        )
+                        val spinnerColor = color.takeUnless { it == Color.Unspecified } ?: Color.White
+                        rotate(degrees = rotation.value, pivot = center) {
+                            AppleSpinnerPetalOpacities.forEachIndexed { index, opacity ->
+                                rotate(degrees = 90f - index * 45f, pivot = center) {
+                                    drawRoundRect(
+                                        color = spinnerColor.copy(alpha = opacity),
+                                        topLeft = petalTopLeft,
+                                        size = petalSize,
+                                        cornerRadius = petalCornerRadius
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
         )

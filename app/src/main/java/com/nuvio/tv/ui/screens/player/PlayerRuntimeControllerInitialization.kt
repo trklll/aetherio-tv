@@ -1419,7 +1419,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                             startProgressUpdates()
                             startWatchProgressSaving()
                             scheduleHideControls()
-                            tryShowParentalGuide()
                             emitScrobbleStart()
                         } else {
                             if (userPausedManually) schedulePauseOverlay() else cancelPauseOverlay()
@@ -1651,7 +1650,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                         }
 
                         // ── Main Engine Failover ──
-                        if (maybeAutoSwitchInternalPlayerOnStartupError(detailedError = detailedError, allowEngineFailover = allowEngineFailover)) {
+                        if (!error.isProviderConnectionFailure() && maybeAutoSwitchInternalPlayerOnStartupError(
+                            detailedError = detailedError,
+                            allowEngineFailover = allowEngineFailover,
+                            decoderCapabilityFailure = error.isDecoderCapabilityFailure()
+                        )) {
                             return
                         }
                         if (attemptAutoRetry(error, detailedError)) {

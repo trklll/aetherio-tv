@@ -3,6 +3,8 @@ package com.nuvio.tv.data.repository
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.streams.hasEnabledProviderHub
+import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.data.mapper.toDomain
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.data.mediaserver.ServerItemRef
@@ -40,7 +42,8 @@ class MetaRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
     private val addonRepository: AddonRepository,
-    private val serverCatalog: ServerCatalog
+    private val serverCatalog: ServerCatalog,
+    private val providerHubDirectory: ProviderHubAddonDirectory? = null
 ) : MetaRepository {
     companion object {
         private const val TAG = "MetaRepository"
@@ -271,7 +274,12 @@ class MetaRepositoryImpl @Inject constructor(
 
         emit(NetworkResult.Loading)
 
-        val addons = installedAddonsOrEmpty()
+        val installed = installedAddonsOrEmpty()
+        val addons = if (id.isAnimeProviderId() && installed.hasEnabledProviderHub()) {
+            installed + providerHubDirectory?.addons().orEmpty()
+        } else {
+            installed
+        }
 
         val requestedType = type.trim()
         val inferredType = inferCanonicalType(requestedType, id)

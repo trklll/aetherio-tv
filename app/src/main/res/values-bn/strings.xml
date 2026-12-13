@@ -298,11 +298,8 @@
     <string name="appearance_language_system">সিস্টেম ডিফল্ট</string>
     <string name="appearance_language_dialog_title">ভাষা বাছুন</string>
     <string name="appearance_language_restart_hint">ভাষা পরিবর্তন অ্যাপ্লাই করতে অ্যাপটি রিস্টার্ট করুন।</string>
-    <string name="appearance_font">অ্যাপ ফন্ট</string>
-    <string name="appearance_font_subtitle">আপনার পছন্দের ফন্ট বেছে নিন</string>
-    <string name="appearance_font_dialog_title">ফন্ট বেছে নিন</string>
     <string name="appearance_title">অ্যাপিয়ারেন্স</string>
-    <string name="appearance_subtitle">আপনার কালার থিম, ফন্ট এবং ভাষা বেছে নিন</string>
+    <string name="appearance_subtitle">আপনার কালার থিম এবং ভাষা বেছে নিন</string>
     <string name="appearance_color_theme">কালার থিম</string>
     <string name="appearance_color_theme_subtitle">অ্যাপজুড়ে ব্যবহার করার জন্য অ্যাকসেন্ট কালার বেছে নিন</string>
     <string name="theme_color_gold">গোল্ড</string>
@@ -367,8 +364,6 @@
     <string name="settings_style_zen_desc">সাধারণ, ফ্ল্যাট লেআউট</string>
     <string name="settings_style_horizon">টপ বার</string>
     <string name="settings_style_horizon_desc">উপরে নেভিগেশন ট্যাব</string>
-    <string name="appearance_font_and_language">ফন্ট এবং ভাষা</string>
-    <string name="appearance_font_and_language_subtitle">অ্যাপজুড়ে ব্যবহার করার জন্য টাইপফেস এবং লোকেল বেছে নিন</string>
     <string name="cd_selected">নির্বাচিত</string>
     <string name="about_title">সম্পর্কে</string>
     <string name="about_subtitle">অ্যাপের তথ্য, আপডেট এবং লিগ্যাল লিংক</string>

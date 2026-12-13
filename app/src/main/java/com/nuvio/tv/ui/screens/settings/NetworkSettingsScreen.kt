@@ -190,7 +190,10 @@ private suspend fun fetchFastComUrls(context: android.content.Context): List<Str
 fun AdvancedSettingsContent(
     initialFocusRequester: FocusRequester? = null,
     viewModel: AdvancedSettingsViewModel = hiltViewModel(),
-    experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel()
+    experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel(),
+    showExperienceMode: Boolean = true,
+    networkOnly: Boolean = false,
+    showNetworkTests: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -433,7 +436,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "experience_mode_settings") {
+        if (showExperienceMode && !networkOnly) item(key = "experience_mode_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.experience_mode_group_title)
@@ -452,7 +455,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "performance_settings") {
+        if (!networkOnly) item(key = "performance_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_performance)
@@ -496,7 +499,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "startup_settings") {
+        if (!networkOnly) item(key = "startup_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_startup)
@@ -544,7 +547,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "playback_issue_reports") {
+        if (!networkOnly) item(key = "playback_issue_reports") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_diagnostics)
@@ -582,7 +585,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "network_tests") {
+        if (showNetworkTests) item(key = "network_tests") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_network_tests)
@@ -631,7 +634,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        if (testState != NetworkTestState.Idle) {
+        if (showNetworkTests && testState != NetworkTestState.Idle) {
             item(key = "speed_results") {
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -682,7 +685,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        if (streamTestState != "Idle") {
+        if (showNetworkTests && streamTestState != "Idle") {
             item(key = "stream_speed_results") {
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -752,7 +755,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "clear_cw_cache") {
+        if (!networkOnly) item(key = "clear_cw_cache") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_cache)
@@ -782,8 +785,8 @@ fun AdvancedSettingsContent(
             }
         }
 
-        if (dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER ||
-            dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
+        if (!networkOnly && (dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER ||
+            dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO)) {
             item(key = "dv_conversion_mode") {
                 val overrideEnabled = dvPlayerSettings.dv7HandlingMode == Dv7HandlingMode.DV81_LIBDOVI
                 var showModeDialog by remember { mutableStateOf(false) }

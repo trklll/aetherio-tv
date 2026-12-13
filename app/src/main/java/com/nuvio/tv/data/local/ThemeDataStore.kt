@@ -4,7 +4,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
-import com.nuvio.tv.domain.model.AppFont
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.SettingsUiStyle
@@ -30,7 +29,6 @@ class ThemeDataStore @Inject constructor(
 
     private val themeKey = stringPreferencesKey("selected_theme")
     private val customThemeColorsKey = stringPreferencesKey("custom_theme_colors")
-    private val fontKey = stringPreferencesKey("selected_font")
     private val amoledModeKey = booleanPreferencesKey("amoled_mode")
     private val amoledSurfacesModeKey = booleanPreferencesKey("amoled_surfaces_mode")
     private val settingsUiStyleKey = stringPreferencesKey("settings_ui_style")
@@ -41,17 +39,6 @@ class ThemeDataStore @Inject constructor(
                 theme = prefs[themeKey]?.let { name -> AppTheme.entries.firstOrNull { it.name == name } },
                 customColors = CustomThemeColors.decode(prefs[customThemeColorsKey])
             )
-        }
-    }
-
-    val selectedFont: Flow<AppFont> = profileManager.activeProfileId.flatMapLatest { pid ->
-        factory.get(pid, FEATURE).data.map { prefs ->
-            val fontName = prefs[fontKey] ?: AppFont.INTER.name
-            try {
-                AppFont.valueOf(fontName)
-            } catch (e: IllegalArgumentException) {
-                AppFont.INTER
-            }
         }
     }
 
@@ -88,12 +75,6 @@ class ThemeDataStore @Inject constructor(
         store().edit { prefs ->
             prefs[customThemeColorsKey] = colors.encode()
             prefs[themeKey] = AppTheme.CUSTOM.name
-        }
-    }
-
-    suspend fun setFont(font: AppFont) {
-        store().edit { prefs ->
-            prefs[fontKey] = font.name
         }
     }
 

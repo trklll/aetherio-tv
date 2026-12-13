@@ -166,14 +166,9 @@
     <string name="appearance_language_dialog_title">भाषा चुनें</string>
     <string name="appearance_language_restart_hint">भाषा परिवर्तन लागू करने के लिए ऐप रीस्टार्ट करें।</string>
 
-    <!-- Font -->
-    <string name="appearance_font">ऐप फ़ॉन्ट</string>
-    <string name="appearance_font_subtitle">अपना पसंदीदा फ़ॉन्ट चुनें</string>
-    <string name="appearance_font_dialog_title">फ़ॉन्ट चुनें</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">दिखावट</string>
-    <string name="appearance_subtitle">अपना रंग थीम, फ़ॉन्ट और भाषा चुनें</string>
+    <string name="appearance_subtitle">अपना रंग थीम और भाषा चुनें</string>
     <string name="cd_selected">चयनित</string>
 
     <!-- AboutScreen -->
@@ -455,7 +450,6 @@
     <string name="layout_reset_default">डिफ़ॉल्ट पर रीसेट करें</string>
     <string name="layout_custom">कस्टम</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList रेटिंग्स</string>
     <string name="mdblist_subtitle">डिटेल हीरो में दिखाई जाने वाली बाहरी रेटिंग्स कॉन्फ़िगर करें</string>
@@ -623,7 +617,6 @@
     <string name="profile_cancel">रद्द करें</string>
     <string name="profile_save">सेव करें</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">ऐडऑन</string>
     <string name="addon_readonly_notice">प्राइमरी प्रोफाइल के ऐडऑन उपयोग हो रहे हैं और इन्हें बदला नहीं जा सकता</string>
@@ -658,7 +651,6 @@
     <string name="catalog_order_disabled_on_home">होम पर अक्षम</string>
     <string name="catalog_order_enable">सक्षम करें</string>
     <string name="catalog_order_disable">अक्षम करें</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">फिर से कोशिश करें</string>
@@ -775,7 +767,6 @@
     <string name="skip_generic">स्किप करें</string>
     <string name="display_mode_refresh">रिफ्रेश</string>
     <string name="display_mode_resolution">रिज़ॉल्यूशन</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">खोजने के लिए कीबोर्ड पर Done दबाएँ</string>

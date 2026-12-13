@@ -2,8 +2,11 @@ package com.nuvio.tv.data.local
 
 /** The only addon manifests supported by the Aetherio TV build. */
 internal object AetherioAddonPolicy {
+    const val PROVIDER_HUB_URL = "https://aetherio-provider-hub.xoolinnbeats.workers.dev"
+    const val PROVIDER_HUB_ID = "com.aetherio.hub"
+
     val defaultUrls: List<String> = listOf(
-        "https://aetherio-provider-hub.xoolinnbeats.workers.dev",
+        PROVIDER_HUB_URL,
         "https://opensubtitles.stremio.homes/ea%7Ces%7Csp/ai-translated=true%7Cfrom=all%7Cauto-adjustment=true"
     )
 

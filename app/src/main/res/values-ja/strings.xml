@@ -319,12 +319,8 @@
     <string name="appearance_language_dialog_title">言語を選択</string>
     <string name="appearance_language_restart_hint">言語変更を適用するにはアプリを再起動してください</string>
 
-    <string name="appearance_font">アプリのフォント</string>
-    <string name="appearance_font_subtitle">フォントを選択</string>
-    <string name="appearance_font_dialog_title">フォントを選択</string>
-
     <string name="appearance_title">外観</string>
-    <string name="appearance_subtitle">カラーテーマ、フォント、言語を選択</string>
+    <string name="appearance_subtitle">カラーテーマと言語を選択</string>
     <string name="appearance_color_theme">カラーテーマ</string>
     <string name="appearance_color_theme_subtitle">アプリ全体で使用するアクセントカラーを選択</string>
     <string name="theme_color_gold">ゴールド</string>
@@ -403,8 +399,6 @@
     <string name="settings_style_zen_desc">シンプルでフラットなレイアウト</string>
     <string name="settings_style_horizon">トップバー</string>
     <string name="settings_style_horizon_desc">上部にナビゲーションタブ</string>
-    <string name="appearance_font_and_language">フォントと言語</string>
-    <string name="appearance_font_and_language_subtitle">アプリ全体で使用する書体と言語を選択</string>
     <string name="cd_selected">選択中</string>
 
     <string name="about_title">このアプリについて</string>
@@ -1228,7 +1222,6 @@
     <string name="web_custom_poster_loading">読み込み中…</string>
     <string name="web_custom_poster_placeholders_info">プレースホルダー: {id}はすべてのコンテンツIDを渡します。{imdb_id}、{tmdb_id}、{tvdb_id}、{kitsu_id}は単一のIDタイプを対象とします - 利用できない場合は元のポスターが保持されます。{imdb_id|tmdb_id|kitsu_id}はサポートするIDタイプを宣言します - 一致するものが使用されるか、元のポスターが保持されます。プレースホルダーをオプションにするには ? を追加します(スキップする代わりに空に解決されます): {imdb_id?}。その他のプレースホルダー: {id_type}、{typed_id}、{type}、{shape}。</string>
 
-    
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">デバイス間で視聴履歴と再生進行状況を同期</string>
     <string name="mdblist_connected_as">%1$s として接続中</string>
@@ -1720,7 +1713,6 @@
     <string name="profile_pin_overlay_forgot_hint">PINを忘れた場合はNuvioウェブサイトのアカウントページからリセットできます</string>
     <string name="profile_pin_overlay_back_hint">戻るボタンでキャンセル</string>
 
-    
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">アドオンをセットアップ</string>
     <string name="essential_addon_setup_subtitle">ストリーミングを開始するにはアドオンを1つインストールしてください。後でアドオンから追加できます。</string>
@@ -1785,7 +1777,6 @@
     <string name="catalog_order_enable">有効にする</string>
     <string name="catalog_order_disable">無効にする</string>
 
-    
     <string name="stream_retry">再試行</string>
     <string name="stream_no_streams">ストリームが見つかりません</string>
     <string name="stream_no_streams_hint">より多くのアドオンをインストールしてストリームを見つけてみてください</string>
@@ -1903,7 +1894,6 @@
     <string name="player_more_open_external">外部プレーヤーで開く</string>
     <string name="player_error_no_stream_url">ストリームURLが指定されていません</string>
 
-    
     <string name="stream_info_section_source">SOURCE</string>
     <string name="stream_info_section_file">FILE</string>
     <string name="stream_info_section_video">VIDEO</string>
@@ -2058,7 +2048,6 @@
     <string name="display_mode_refresh">更新</string>
     <string name="display_mode_resolution">解像度</string>
 
-    
     <string name="search_keyboard_hint">検索するにはキーボードの完了を押してください</string>
     <string name="search_placeholder">映画とシリーズを検索</string>
     <string name="search_start_title">検索を始める</string>

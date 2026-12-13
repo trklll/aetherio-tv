@@ -64,7 +64,7 @@ internal fun PlayerRuntimeController.showPartyPanel() {
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
-            showSpeedDialog = false,
+            contextMenu = null,
             showSourcesPanel = false,
             showEpisodesPanel = false,
             showEpisodeStreams = false,
@@ -259,7 +259,6 @@ private fun PlayerRuntimeController.handlePartyMediaChange(media: PartyMedia) {
         playNextEpisode(userInitiated = true)
         return
     }
-    showPartyPanel()
 }
 
 private suspend fun PlayerRuntimeController.runPartySync() {

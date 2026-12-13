@@ -319,12 +319,8 @@
     <string name="appearance_language_dialog_title">Escolha idioma</string>
     <string name="appearance_language_restart_hint">Reinicie o app para aplicar a alteração de idioma.</string>
 
-    <string name="appearance_font">Fonte do App</string>
-    <string name="appearance_font_subtitle">Escolha sua fonte preferida</string>
-    <string name="appearance_font_dialog_title">Escolha Fonte</string>
-
     <string name="appearance_title">Aparência</string>
-    <string name="appearance_subtitle">Escolha seu tema de cores, fonte e idioma</string>
+    <string name="appearance_subtitle">Escolha seu tema de cores e idioma</string>
     <string name="appearance_color_theme">Tema de Cores</string>
     <string name="appearance_color_theme_subtitle">Escolha a cor de destaque usada no aplicativo</string>
     <string name="theme_color_gold">Dourado</string>
@@ -403,8 +399,6 @@
     <string name="settings_style_zen_desc">Visual simples e direto, sem elementos extras</string>
     <string name="settings_style_horizon">Barra Superior</string>
     <string name="settings_style_horizon_desc">Navegação por abas posicionadas no topo da tela</string>
-    <string name="appearance_font_and_language">Fonte e Idioma</string>
-    <string name="appearance_font_and_language_subtitle">Escolha o tipo de letra e o idioma usado em todo o app</string>
     <string name="cd_selected">Selecionado</string>
 
     <string name="about_title">Sobre</string>
@@ -1226,7 +1220,6 @@
     <string name="web_custom_poster_loading">Carregando…</string>
     <string name="web_custom_poster_placeholders_info">Espaços: {id} envia todos os IDs do conteúdo. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} miram um único tipo de ID - se indisponível, o pôster original é mantido. {imdb_id|tmdb_id|kitsu_id} declara os tipos de ID aceitos - o correspondente é usado, ou o pôster original é mantido. Adicione ? para tornar um espaço opcional, resolvendo como vazio em vez de pular: {imdb_id?}. Outros espaços: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Sincronize o histórico e o progresso entre aparelhos</string>
     <string name="mdblist_connected_as">Conectado como %1$s</string>
@@ -1718,7 +1711,6 @@
     <string name="profile_pin_overlay_forgot_hint">Esqueceu o PIN? Redefina-o pelo site do Nuvio na sua conta.</string>
     <string name="profile_pin_overlay_back_hint">Pressione "Voltar" para cancelar.</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Configurar addon</string>
     <string name="essential_addon_setup_subtitle">Instale um addon para começar a assistir. Você pode adicionar mais depois em Addons.</string>
@@ -1782,7 +1774,6 @@
     <string name="catalog_order_disabled_on_home">Oculto na Tela inicial</string>
     <string name="catalog_order_enable">Ativar</string>
     <string name="catalog_order_disable">Ocultar</string>
-
 
     <string name="stream_retry">Tentar novamente</string>
     <string name="stream_no_streams">Nenhuma fonte encontrada</string>
@@ -1900,7 +1891,6 @@
     <string name="player_more_aspect_ratio">Proporção</string>
     <string name="player_more_open_external">Abrir em Player Externo</string>
     <string name="player_error_no_stream_url">Nenhum link de vídeo fornecido</string>
-
 
     <string name="stream_info_section_source">FONTE</string>
     <string name="stream_info_section_file">ARQUIVO</string>
@@ -2055,7 +2045,6 @@
     <string name="skip_generic">Pular</string>
     <string name="display_mode_refresh">Taxa de atualização</string>
     <string name="display_mode_resolution">Resolução</string>
-
 
     <string name="search_keyboard_hint">Pressione "Concluir" no teclado para pesquisar</string>
     <string name="search_placeholder">Buscar filmes e séries</string>

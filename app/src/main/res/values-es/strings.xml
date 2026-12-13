@@ -262,6 +262,7 @@
     <string name="detail_comments_badge_rating">%1$d/10</string>
     <string name="detail_comments_likes">%1$d me gusta</string>
     <string name="tmdb_entity_kind_company">Productora</string>
+    <string name="tmdb_entity_company_description_fallback">%1$s es una compañía de producción%2$s%3$s. Explora sus películas y programas relacionados disponibles en Aetherio.</string>
     <string name="tmdb_entity_kind_network">Red</string>
     <string name="tmdb_entity_rail_popular">Popular</string>
     <string name="tmdb_entity_rail_top_rated">Mejor valoradas</string>
@@ -321,10 +322,6 @@
     <string name="appearance_language_system">Predeterminado del sistema</string>
     <string name="appearance_language_dialog_title">Elige idioma</string>
     <string name="appearance_language_restart_hint">Reinicia la aplicación para aplicar el cambio de idioma.</string>
-
-    <string name="appearance_font">Tipografía de la app</string>
-    <string name="appearance_font_subtitle">Elige la tipografía de la interfaz</string>
-    <string name="appearance_font_dialog_title">Elegir tipografía</string>
 
     <string name="appearance_title">Apariencia</string>
     <string name="appearance_subtitle">Elige tu tema de color e idioma</string>
@@ -406,8 +403,6 @@
     <string name="settings_style_zen_desc">Diseño simple y plano</string>
     <string name="settings_style_horizon">Barra superior</string>
     <string name="settings_style_horizon_desc">Pestañas de navegación en la parte superior</string>
-    <string name="appearance_font_and_language">Tipografía e idioma</string>
-    <string name="appearance_font_and_language_subtitle">Elige la tipografía y la configuración regional usadas en toda la aplicación</string>
     <string name="cd_selected">Seleccionado</string>
 
     <string name="about_title">Acerca de</string>
@@ -536,6 +531,7 @@
     <string name="essential_autoplay_next_episode_subtitle">Continúa con el siguiente episodio cuando termine la reproducción.</string>
     <string name="external_auto_next_loading">Cargando siguiente episodio…</string>
     <string name="essential_p2p_streams">Fuentes P2P</string>
+    <string name="p2p_always_enabled_subtitle">Las fuentes P2P siempre est&#225;n activadas para reproducir torrents.</string>
     <string name="essential_p2p_streams_subtitle">Permite fuentes de vídeo de redes P2P (torrent).</string>
     <string name="essential_subtitle_language_subtitle">Idioma de subtítulos preferido.</string>
     <string name="essential_audio_language_subtitle">Idioma de audio preferido.</string>
@@ -1221,7 +1217,6 @@
     <string name="web_custom_poster_loading">Cargando…</string>
     <string name="web_custom_poster_placeholders_info">Marcadores de posición: {id} pasa todos los IDs de contenido. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} apuntan a un único tipo de ID; si no está disponible, se conserva el póster original. {imdb_id|tmdb_id|kitsu_id} declara los tipos de ID admitidos; se usa el que coincida, o se conserva el póster original. Añade ? para hacer que un marcador de posición sea opcional, resolviéndose a vacío en lugar de omitirse: {imdb_id?}. Otros marcadores de posición: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Sincroniza el historial de visualización y el progreso de reproducción entre dispositivos</string>
     <string name="mdblist_connected_as">Conectado como %1$s</string>
@@ -1713,7 +1708,6 @@
     <string name="profile_pin_overlay_forgot_hint">¿Olvidaste el PIN? Restablécelo desde tu cuenta de Nuvio en sitio web de nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Presiona atrás para cancelar</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Configurar complementos</string>
     <string name="essential_addon_setup_subtitle">Instala un complemento para empezar a reproducir contenido. Puedes añadir más complementos más tarde desde Complementos.</string>
@@ -1777,7 +1771,6 @@
     <string name="catalog_order_disabled_on_home">Deshabilitado en inicio</string>
     <string name="catalog_order_enable">Habilitar</string>
     <string name="catalog_order_disable">Deshabilitar</string>
-
 
     <string name="stream_retry">Reintentar</string>
     <string name="stream_no_streams">No se encontraron fuentes</string>
@@ -1869,6 +1862,9 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="subtitle_timing_captured_at">Capturado a las %1$s</string>
     <string name="subtitle_timing_capturing">Capturando…</string>
 
+    <string name="player_context_speed">Velocidad</string>
+    <string name="player_context_subtitles_off">Apagado</string>
+
     <!-- ParentalGuideOverlay -->
     <string name="parental_nudity">Desnudez</string>
     <string name="parental_violence">Violencia</string>
@@ -1904,7 +1900,6 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="player_more_open_external">Abrir en reproductor externo</string>
     <string name="player_error_no_stream_url">No se proporcionó ninguna URL de transmisión</string>
 
-
     <string name="stream_info_section_source">FUENTE</string>
     <string name="stream_info_section_file">ARCHIVO</string>
     <string name="stream_info_section_video">VÍDEO</string>
@@ -1932,6 +1927,18 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="sources_close">Cerrar</string>
     <string name="sources_playing">Reproduciendo</string>
     <string name="sources_no_streams">No se encontraron fuentes</string>
+    <string name="sources_presented_by">Presentado por %1$s</string>
+    <string name="sources_priority">Prioritaria</string>
+    <string name="sources_seeders_count">%1$d seeders</string>
+    <string name="sources_seeders_unknown">Seeders sin reportar</string>
+    <string name="sources_torrent">Torrente</string>
+    <string name="sources_size_detail">Tamaño: %1$s</string>
+    <string name="sources_size_with_folder">Tamaño: %1$s / %2$s</string>
+    <string name="sources_folder_size_detail">Carpeta: %1$s</string>
+    <string name="sources_indexer_detail">Fuente: %1$s</string>
+    <string name="sources_duration_detail">Duración: %1$s</string>
+    <string name="sources_languages_detail">Idiomas: %1$s</string>
+    <string name="sources_subtitles_detail">Subtítulos: %1$s</string>
 
     <string name="episodes_panel_close">Cerrar</string>
     <string name="episodes_panel_back">Atrás</string>
@@ -2014,6 +2021,7 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="panel_failed_load_episodes">Error al cargar episodios</string>
 
     <string name="pause_you_are_watching">Estás viendo</string>
+    <string name="player_pause_summary_no_description">No hay una descripción disponible para este contenido.</string>
     <string name="pause_cast_label">Elenco</string>
     <string name="pause_back_to_details">Volver a detalles</string>
     <string name="pause_as_character">como %1$s</string>
@@ -2052,7 +2060,6 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="skip_generic">Saltar</string>
     <string name="display_mode_refresh">Actualizar</string>
     <string name="display_mode_resolution">Resolución</string>
-
 
     <string name="search_keyboard_hint">Presiona Listo en el teclado para buscar</string>
     <string name="search_placeholder">Buscar películas y series</string>
@@ -3429,4 +3436,16 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="stream_resume_from_time">Reanudar desde %1$s</string>
     <string name="stream_resume_from_percent">Reanudar desde %1$d%%</string>
 
+    <string name="player_error_provider_dns">El dispositivo no pudo resolver la dirección del servidor de esta fuente (DNS). [%1$s]</string>
+    <string name="player_error_provider_tls">El dispositivo no pudo establecer una conexión HTTPS verificada con esta fuente. [%1$s]</string>
+    <string name="player_error_decoder_capabilities">El formato de vídeo de esta fuente supera la capacidad del decodificador del dispositivo. [%1$s]</string>
+    <string name="search_discover_suggestions">Descubrir por tema</string>
+    <string name="bp_rail_profile">Perfil</string>
+    <string name="bp_rail_party">Party</string>
+    <string name="bp_rail_switch_profile">Cambiar perfil</string>
+    <string name="cd_seek_back_10">Retroceder 10 segundos</string>
+    <string name="cd_seek_forward_10">Avanzar 10 segundos</string>
+    <string name="picker_select_source">Seleccionar fuente</string>
+    <string name="picker_all_sources">Todas</string>
+    <string name="picker_ends_at">Termina a %1$s</string>
 </resources>

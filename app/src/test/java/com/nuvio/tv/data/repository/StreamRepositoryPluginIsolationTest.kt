@@ -9,6 +9,7 @@ import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.DebridSettingsDataStore
 import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.remote.api.ProviderHubApi
 import com.nuvio.tv.data.remote.dto.AddonManifestDto
 import com.nuvio.tv.data.remote.dto.ProviderHubAddonDirectoryDto
 import com.nuvio.tv.data.remote.dto.ProviderHubAddonEntryDto
@@ -68,7 +69,7 @@ class StreamRepositoryPluginIsolationTest {
                 )
             )
         }
-        coEvery { harness.api.getProviderHubAddonDirectory(any()) } returns
+        coEvery { harness.providerHubApi.getAddonDirectory() } returns
             Response.success(ProviderHubAddonDirectoryDto(entries))
         coEvery { harness.api.getStreams("${hub.baseUrl}/stream/movie/tt22084616.json") } returns
             Response.success(StreamResponseDto(emptyList()))
@@ -319,6 +320,7 @@ class StreamRepositoryPluginIsolationTest {
     private fun newHarness(enabledScrapers: List<ScraperInfo>): Harness {
         val addon = compatibleAddon()
         val api = mockk<AddonApi>()
+        val providerHubApi = mockk<ProviderHubApi>()
         coEvery { api.getStreams(any()) } returns Response.success(
             StreamResponseDto(
                 streams = listOf(
@@ -362,11 +364,14 @@ class StreamRepositoryPluginIsolationTest {
             repository = StreamRepositoryImpl(
                 context = mockk<Context>(relaxed = true),
                 api = api,
+                providerHubApi = providerHubApi,
                 addonRepository = addonRepository,
                 pluginManager = pluginManager,
                 profileManager = profileManager,
                 debridSettingsDataStore = debridSettingsDataStore,
                 tmdbService = tmdbService,
+                providerHubDirectory = ProviderHubAddonDirectory(providerHubApi, mockk<Context>(relaxed = true)),
+                metaRepository = mockk(relaxed = true),
                 debridStreamPresentation = presentation,
                 localDebridAvailabilityService = availability,
                 serverStreams = mockk {
@@ -376,6 +381,7 @@ class StreamRepositoryPluginIsolationTest {
                 }
             ),
             api = api,
+            providerHubApi = providerHubApi,
             tmdbService = tmdbService,
             addonRepository = addonRepository,
             pluginManager = pluginManager
@@ -423,6 +429,7 @@ class StreamRepositoryPluginIsolationTest {
     private data class Harness(
         val repository: StreamRepositoryImpl,
         val api: AddonApi,
+        val providerHubApi: ProviderHubApi,
         val tmdbService: TmdbService,
         val addonRepository: AddonRepository,
         val pluginManager: PluginManager

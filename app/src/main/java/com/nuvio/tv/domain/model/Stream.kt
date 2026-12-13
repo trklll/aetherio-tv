@@ -30,7 +30,13 @@ data class Stream(
     val badges: List<StreamBadge> = emptyList(),
     val subtitles: List<Subtitle> = emptyList(),
     val serverTarget: ServerPlaybackTarget? = null,
-    val pluginSourceName: String? = null
+    val pluginSourceName: String? = null,
+    val seeders: Int? = null,
+    val size: Long? = null,
+    val folderSize: Long? = null,
+    val indexer: String? = null,
+    val duration: Long? = null,
+    val languages: List<String>? = null
 ) {
     /**
      * Returns the primary stream source URL
@@ -220,7 +226,12 @@ data class StreamBehaviorHints(
     // Extra audio delay for this stream (ms, >0 = audio later), added on top of the user's/device delay.
     val audioDelayMs: Int? = null,
     // When set, audioDelayMs only applies to audio and embedded subtitle tracks in this language.
-    val audioDelayLanguage: String? = null
+    val audioDelayLanguage: String? = null,
+    val seeders: Int? = null,
+    val size: Long? = null,
+    val folderSize: Long? = null,
+    val indexer: String? = null,
+    val duration: Long? = null
 )
 
 @Immutable

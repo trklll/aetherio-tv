@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 
@@ -458,6 +459,7 @@ private fun DiscoverDropdownPicker(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = TextStyle(
+                                fontFamily = InterFamily,
                                 textDirection = option.label.contentTextDirection()
                             )
                         )

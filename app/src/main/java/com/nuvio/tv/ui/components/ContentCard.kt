@@ -403,18 +403,9 @@ fun ContentCard(
             ) {
                 val isPlaceholderItem = imageUrl == PLACEHOLDER_IMAGE_URL
                 if (isPlaceholderItem) {
-                    val effectivePlaceholderShimmerOffsetState =
-                        placeholderShimmerOffsetState ?: rememberPlaceholderShimmerOffsetState(
-                            label = "classicPlaceholderShimmer"
-                        )
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
+                        modifier = Modifier.fillMaxSize().background(NuvioTheme.colors.BackgroundCard)
                             .semantics { this.contentDescription = item.name }
-                            .placeholderCardShimmer(
-                                shimmerOffsetState = effectivePlaceholderShimmerOffsetState,
-                                backgroundColor = NuvioTheme.colors.BackgroundCard
-                            )
                     )
                 } else if (!imageUrl.isNullOrBlank()) {
                     AsyncImage(

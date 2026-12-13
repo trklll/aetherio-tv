@@ -84,6 +84,11 @@ internal fun SettingsSectionLabel(
     modifier: Modifier = Modifier,
     description: String? = null
 ) {
+    if (LocalPcSettingsStyle.current != null) {
+        PcSettingsLabel(text.uppercase(), modifier)
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -180,7 +185,7 @@ internal fun SettingsResetButton(
         } else {
             ButtonDefaults.border(
                 focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                    border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                     shape = shape
                 )
             )

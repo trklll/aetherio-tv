@@ -489,13 +489,12 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
 
             val wasEnabled = skipIntroEnabled
             skipIntroEnabled = settings.skipIntroEnabled
+            val parentalGuideChanged = parentalGuideEnabled != settings.parentalGuideEnabled
             parentalGuideEnabled = settings.parentalGuideEnabled
             autoSkipSegmentTypes = settings.autoSkipSegmentTypes
             playerSettingsInitialized = true
 
-            // Fetch parental guide on first settings emission (after we know
-            // whether the feature is enabled). Subsequent emissions skip this.
-            if (settings.parentalGuideEnabled && _uiState.value.parentalWarnings.isEmpty()) {
+            if (parentalGuideChanged) {
                 fetchParentalGuide(contentId, contentType, currentSeason, currentEpisode)
             }
 

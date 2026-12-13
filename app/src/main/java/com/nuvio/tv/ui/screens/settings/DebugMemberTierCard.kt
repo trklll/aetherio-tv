@@ -75,14 +75,14 @@ internal fun DebugMemberTierCard(
                     border = CardDefaults.border(
                         border = if (selected) {
                             Border(
-                                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.hairline),
+                                border = settingsFocusRingBorder(NuvioTheme.spacing.hairline),
                                 shape = shape
                             )
                         } else {
                             Border.None
                         },
                         focusedBorder = Border(
-                            border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                            border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                             shape = shape
                         )
                     ),

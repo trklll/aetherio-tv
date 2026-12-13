@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
+import com.nuvio.tv.core.streams.StreamFormatBadgeCatalog
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
@@ -117,7 +118,7 @@ internal fun PlayerRuntimeController.showEpisodesPanel() {
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
-            showSpeedDialog = false,
+            contextMenu = null,
             showMoreDialog = false
         )
     }
@@ -143,7 +144,7 @@ internal fun PlayerRuntimeController.showSourcesPanel() {
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
-            showSpeedDialog = false,
+            contextMenu = null,
             showMoreDialog = false,
             showEpisodesPanel = false,
             showEpisodeStreams = false
@@ -687,6 +688,8 @@ private fun PlayerRuntimeController.applyStreamMetadata(stream: Stream) {
     currentVideoWidth = null
     currentVideoHeight = null
     currentVideoBitrate = null
+    val formatBadges = StreamFormatBadgeCatalog.detect(context, stream)
+    _uiState.update { it.copy(currentStreamFormatBadges = formatBadges) }
     persistBingeGroup(stream.behaviorHints?.bingeGroup, stream.behaviorHints?.filename, stream.infoHash)
 }
 
@@ -746,7 +749,8 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
             it.copy(
                 currentStreamName = target.name ?: target.addonName,
                 currentStreamAddonName = target.addonName,
-                currentStreamDescription = target.description
+                currentStreamDescription = target.description,
+                currentStreamFormatBadges = StreamFormatBadgeCatalog.detect(context, target)
             )
         }
         // The saved link points at the release that played, so a resume goes straight to it.
@@ -1449,7 +1453,15 @@ private suspend fun PlayerRuntimeController.selectEpisodeAutoPlayStream(
         source = settings.streamAutoPlaySource,
         installedAddonNames = installedAddonNames,
         selectedAddons = settings.streamAutoPlaySelectedAddons,
-        selectedPlugins = settings.streamAutoPlaySelectedPlugins
+        selectedPlugins = settings.streamAutoPlaySelectedPlugins,
+        preferredAudioLanguages = StreamAutoPlaySelector.resolvePreferredLanguages(
+            settings = settings,
+            contentLanguage = contentLanguage
+        ).audio,
+        preferredSubtitleLanguages = StreamAutoPlaySelector.resolvePreferredLanguages(
+            settings = settings,
+            contentLanguage = contentLanguage
+        ).subtitles
     )
 }
 
@@ -1736,6 +1748,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
             episodeStreamsError = null,
             isTorrentStream = false,
 
+            playbackAgeRating = null,
             parentalWarnings = emptyList(),
             showParentalGuide = false,
             parentalGuideHasShown = false,
@@ -1753,7 +1766,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
 
     updateEpisodeDescription()
 
-    playbackStartedForParentalGuide = false
+    parentalGuidePlaybackStartedAtMs = null
     skipIntervals = emptyList()
     apiSkipIntervals = emptyList()
     clearChapterSkipState()
@@ -1858,6 +1871,7 @@ private fun PlayerRuntimeController.switchToEpisodeStreamCommon(
             episodeStreamsError = null,
             isTorrentStream = true,
 
+            playbackAgeRating = null,
             parentalWarnings = emptyList(),
             showParentalGuide = false,
             parentalGuideHasShown = false,
@@ -1875,7 +1889,7 @@ private fun PlayerRuntimeController.switchToEpisodeStreamCommon(
     updateEpisodeDescription()
     refreshSubtitlesForCurrentEpisode()
 
-    playbackStartedForParentalGuide = false
+    parentalGuidePlaybackStartedAtMs = null
     skipIntervals = emptyList()
     apiSkipIntervals = emptyList()
     clearChapterSkipState()
@@ -1898,7 +1912,7 @@ internal fun PlayerRuntimeController.showEpisodeStreamPicker(video: Video, force
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
-            showSpeedDialog = false,
+            contextMenu = null,
             showMoreDialog = false,
             episodesSelectedSeason = video.season ?: it.episodesSelectedSeason
         )
@@ -2088,6 +2102,10 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             } else {
                 playerSettings.streamAutoPlayRegex
             }
+            val preferredLanguages = StreamAutoPlaySelector.resolvePreferredLanguages(
+                settings = playerSettings,
+                contentLanguage = contentLanguage
+            )
             var selectedStream: Stream? = null
             var lastSuccessData: List<AddonStreams>? = null
             var autoSelectTriggered = false
@@ -2112,6 +2130,8 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     installedAddonNames = installedAddonOrder.toSet(),
                     selectedAddons = effectiveSelectedAddons,
                     selectedPlugins = effectiveSelectedPlugins,
+                    preferredAudioLanguages = preferredLanguages.audio,
+                    preferredSubtitleLanguages = preferredLanguages.subtitles,
                     preferredBingeGroup = if (playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) {
                         currentStreamBingeGroup
                     } else {
@@ -2159,6 +2179,8 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     installedAddonNames = installedAddonOrder.toSet(),
                     selectedAddons = effectiveSelectedAddons,
                     selectedPlugins = effectiveSelectedPlugins,
+                    preferredAudioLanguages = preferredLanguages.audio,
+                    preferredSubtitleLanguages = preferredLanguages.subtitles,
                     preferredBingeGroup = currentStreamBingeGroup,
                     preferBingeGroupInSelection = true,
                     bingeGroupOnly = true

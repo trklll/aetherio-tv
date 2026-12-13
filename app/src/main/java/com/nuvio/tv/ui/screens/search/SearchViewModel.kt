@@ -257,6 +257,32 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    internal fun updateBigPictureQuery(query: String) {
+        val previous = uiState.value.query
+        if (query == previous) return
+        if (query.trim() == previous.trim()) {
+            _uiState.update { it.copy(query = query) }
+            return
+        }
+        cancelSearchRun()
+        liveSearchJob?.cancel()
+        catalogRowsUpdateJob?.cancel()
+        lastRequestKey = null
+        lastCompletedRequestKey = null
+        _uiState.update {
+            it.copy(query = query, catalogRows = emptyList(), isSearching = query.isNotBlank(), error = null)
+        }
+        if (query.isBlank()) {
+            performSearch(query, minimumLength = 1)
+        } else {
+            liveSearchJob = viewModelScope.launch {
+                delay(LIVE_SEARCH_DEBOUNCE_MS)
+                // Use the latest raw input so a trailing space survives the debounce.
+                performSearch(uiState.value.query, minimumLength = 1)
+            }
+        }
+    }
+
     private fun onQueryChanged(query: String) {
         _uiState.update {
             val trimmedInput = query.trim()
@@ -526,7 +552,8 @@ class SearchViewModel @Inject constructor(
     private fun performSearch(
         rawQuery: String,
         rememberToHistory: Boolean = false,
-        keepSuggestions: Boolean = false
+        keepSuggestions: Boolean = false,
+        minimumLength: Int = MIN_SEARCH_QUERY_LENGTH
     ) {
         val query = rawQuery.trim()
         if (!keepSuggestions) {
@@ -534,13 +561,13 @@ class SearchViewModel @Inject constructor(
         }
         _uiState.update {
             it.copy(
-                submittedQuery = submittedSearchQuery(query),
+                submittedQuery = query.takeIf { it.length >= minimumLength }.orEmpty(),
                 query = rawQuery,
                 suggestions = if (keepSuggestions) it.suggestions else emptyList()
             )
         }
 
-        if (query.length < MIN_SEARCH_QUERY_LENGTH) {
+        if (query.length < minimumLength) {
             cancelSearchRun()
             catalogRowsUpdateJob?.cancel()
             resetCatalogAccumulator()
@@ -553,7 +580,7 @@ class SearchViewModel @Inject constructor(
                     catalogRows = emptyList()
                 )
             }
-            ensureDiscoverLoaded()
+            if (minimumLength == MIN_SEARCH_QUERY_LENGTH) ensureDiscoverLoaded()
             return
         }
 
@@ -578,7 +605,7 @@ class SearchViewModel @Inject constructor(
 
             if (generation != searchGeneration || activeSearchQuery != query) return@launch
 
-            val searchTargets = buildSearchTargets(addons)
+            val searchTargets = buildSearchTargets(catalogRepository.builtInSearchAddons() + addons)
 
             // Same query against the same catalogs, and that run either finished or is still
             // arriving, so there is nothing new to fetch. Without this, pressing Done after live
@@ -705,7 +732,18 @@ class SearchViewModel @Inject constructor(
                     uiState.value.submittedQuery.trim() == query
                 ) {
                     lastCompletedRequestKey = requestKey
-                    _uiState.update { it.copy(isSearching = false) }
+                    _uiState.update { state ->
+                        val rowsWithResults = catalogsMap.values.filter { it.items.isNotEmpty() }
+                        val builtInTitles = rowsWithResults
+                            .filter { row -> row.addonId.startsWith("aetherio.search.") }
+                            .flatMap { row -> row.items.map { it.name } }
+                        state.copy(
+                            isSearching = false,
+                            error = state.error.takeIf { rowsWithResults.isEmpty() },
+                            suggestions = if (builtInTitles.isEmpty()) state.suggestions else
+                                rankedSuggestions((state.suggestions + builtInTitles).distinct(), query.lowercase())
+                        )
+                    }
                     // Only explicit submit (or moving into results from the text input — see
                     // rememberSearchFromTextInput)
                     // writes history. Live search fires per keystroke and would otherwise record
@@ -1186,6 +1224,7 @@ class SearchViewModel @Inject constructor(
      */
     private fun CatalogDescriptor.isSearchable(): Boolean =
         supportsExtra("search") &&
+            extraRequired.none { !it.equals("search", ignoreCase = true) } &&
             extra.none { property ->
                 property.isRequired && !property.name.equals("search", ignoreCase = true)
             }

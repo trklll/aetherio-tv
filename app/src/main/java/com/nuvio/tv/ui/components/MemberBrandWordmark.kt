@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.MemberTier
 import com.nuvio.tv.ui.membership.Membership
+import com.nuvio.tv.ui.theme.InterFamily
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -131,6 +132,7 @@ private fun LocalMemberSuffix(
         Text(
             text = badgeStyle.label,
             style = TextStyle(
+                fontFamily = InterFamily,
                 brush = gradientBrush,
                 fontSize = (height.value * MemberWordmarkHeightRatio).sp,
                 fontWeight = FontWeight.SemiBold

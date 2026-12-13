@@ -80,6 +80,16 @@ class PluginManager {
         episode: Int?
     ): List<LocalScraperResult> = emptyList()
 
+    internal suspend fun executeProviderHubScript(
+        code: String,
+        mediaId: Int?,
+        title: String?,
+        mediaType: String,
+        season: Int?,
+        episode: Int?,
+        id: String
+    ): List<LocalScraperResult> = emptyList()
+
     suspend fun testScraper(scraperId: String): Result<Pair<List<LocalScraperResult>, TestDiagnostics>> =
         Result.failure(UnsupportedOperationException("Plugins are not available in this build."))
 }

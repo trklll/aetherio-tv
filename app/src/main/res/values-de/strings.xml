@@ -322,13 +322,10 @@
     <string name="appearance_language_restart_hint">Starten Sie die App neu, um die Sprachänderung zu übernehmen.</string>
 
     <!-- Schriftart -->
-    <string name="appearance_font">App-Schriftart</string>
-    <string name="appearance_font_subtitle">Bevorzugte Schriftart auswählen</string>
-    <string name="appearance_font_dialog_title">Schriftart auswählen</string>
 
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Darstellung</string>
-    <string name="appearance_subtitle">Wählen Sie Ihr Farbschema, Ihre Schriftart und Ihre Sprache aus</string>
+    <string name="appearance_subtitle">Wählen Sie Ihr Farbschema und Ihre Sprache aus</string>
     <string name="appearance_color_theme">Farbthema</string>
     <string name="appearance_color_theme_subtitle">Wählen Sie die Akzentfarbe für die App</string>
     <string name="theme_color_crimson">Purpurrot</string>
@@ -342,8 +339,6 @@
     <string name="appearance_amoled_mode_subtitle">Reines Schwarz für App-Hintergründe verwenden</string>
     <string name="appearance_amoled_surfaces_mode">Oberflächen in komplett Schwarz</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Stellen außerdem Karten, Paneele und Behälter komplett schwarz dar</string>
-    <string name="appearance_font_and_language">Schriftart und Farbe</string>
-    <string name="appearance_font_and_language_subtitle">Schriftart für die gesamte App auswählen</string>
     <string name="cd_selected">Ausgewählt</string>
 
     <!-- Über den Bildschirm -->
@@ -833,7 +828,6 @@
     <string name="layout_reset_default">Auf Standard zurücksetzen</string>
     <string name="layout_custom">Benutzerdefiniert</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList-Bewertungen</string>
     <string name="mdblist_subtitle">Externe Bewertungen konfigurieren, die im Detailbereich angezeigt werden</string>
@@ -1085,7 +1079,6 @@
     <string name="profile_pin_overlay_forgot_hint">PIN vergessen? Setze sie über dein Nuvio-Konto auf der Nuvio-Website zurück.</string>
     <string name="profile_pin_overlay_back_hint">Zurück drücken, um abzubrechen</string>	
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Add-ons einrichten</string>
     <string name="essential_addon_setup_subtitle">Mindestens 1 Add-On einrichten um streamen zu können. You can add more later from Addons.</string>
@@ -1142,7 +1135,6 @@
     <string name="catalog_order_disabled_on_home">Auf der Startseite deaktiviert</string>
     <string name="catalog_order_enable">Aktivieren</string>
     <string name="catalog_order_disable">Deaktivieren</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Wiederholen</string>
@@ -1349,7 +1341,6 @@
     <string name="skip_generic">Überspringen</string>
     <string name="display_mode_refresh">Bildwiederholrate</string>
     <string name="display_mode_resolution">Auflösung</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Drücken Sie auf der Tastatur auf „Fertig“, um die Suche zu starten</string>

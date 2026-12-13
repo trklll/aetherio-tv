@@ -26,11 +26,7 @@ internal fun PlayerRuntimeController.seekToChapter(startMs: Long) {
     seekPlaybackTo(startMs, SeekParameters.EXACT, exact = true)
     updatePlaybackTimeline(currentPosition = startMs)
     scheduleProgressSyncAfterSeek()
-    if (_uiState.value.showControls) {
-        showControlsTemporarily()
-    } else {
-        showSeekOverlayTemporarily()
-    }
+    showControlsTemporarily()
 }
 
 internal fun PlayerRuntimeController.showChaptersPanel() {
@@ -44,7 +40,7 @@ internal fun PlayerRuntimeController.showChaptersPanel() {
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
-            showSpeedDialog = false,
+            contextMenu = null,
             showMoreDialog = false
         )
     }

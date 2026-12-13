@@ -4,6 +4,7 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -12,6 +13,14 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 
 class PlaybackNetworkingSslVerificationTest {
+    @Test
+    fun `self signed fallback is limited to local servers`() {
+        assertTrue(PlayerPlaybackNetworking.allowsLocalCertificateFallback("192.168.1.20"))
+        assertTrue(PlayerPlaybackNetworking.allowsLocalCertificateFallback("media.local"))
+        assertFalse(PlayerPlaybackNetworking.allowsLocalCertificateFallback("stream.example.org"))
+        assertFalse(PlayerPlaybackNetworking.allowsLocalCertificateFallback("8.8.8.8"))
+        assertFalse(PlayerPlaybackNetworking.trustAllPlaybackHttpClient.followRedirects)
+    }
 
     @Test
     fun `verifyPrimaryClientUsesSystemSslAndPreservesSni()`() {

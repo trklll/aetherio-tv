@@ -75,7 +75,9 @@ import java.util.Locale
 internal fun PlaybackStreamSelectionSection(
     settings: PlayerSettings,
     onUpdate: PlaybackSettingsUpdate,
-    onOpenDialog: (PlaybackDialog) -> Unit
+    onOpenDialog: (PlaybackDialog) -> Unit,
+    showSelection: Boolean = true,
+    selectionOnly: Boolean = false
 ) {
     val effectiveAutoPlaySource = if (
         !AppFeaturePolicy.pluginsEnabled &&
@@ -86,7 +88,7 @@ internal fun PlaybackStreamSelectionSection(
         settings.streamAutoPlaySource
     }
 
-    SettingsActionRow(
+    if (showSelection) SettingsActionRow(
         title = stringResource(R.string.autoplay_stream_selection),
         subtitle = null,
         value = when (settings.streamAutoPlayMode) {
@@ -96,6 +98,7 @@ internal fun PlaybackStreamSelectionSection(
         },
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
     )
+    if (selectionOnly) return
 
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
         SettingsActionRow(
@@ -187,7 +190,8 @@ internal fun PlaybackStreamSelectionSection(
 internal fun PlaybackUpNextSection(
     settings: PlayerSettings,
     onUpdate: PlaybackSettingsUpdate,
-    onOpenDialog: (PlaybackDialog) -> Unit
+    onOpenDialog: (PlaybackDialog) -> Unit,
+    includeRecommendations: Boolean = true
 ) {
     SettingsToggleRow(
         title = stringResource(R.string.autoplay_next_episode),
@@ -282,6 +286,11 @@ internal fun PlaybackUpNextSection(
         )
     }
 
+    if (includeRecommendations) PlaybackPostPlaySection(settings, onUpdate)
+}
+
+@Composable
+internal fun PlaybackPostPlaySection(settings: PlayerSettings, onUpdate: PlaybackSettingsUpdate) {
     SettingsToggleRow(
         title = stringResource(R.string.autoplay_post_play_recommendations),
         subtitle = stringResource(R.string.autoplay_post_play_recommendations_sub),
@@ -775,7 +784,7 @@ private fun StreamRegexDialog(
                             ),
                             border = CardDefaults.border(
                                 focusedBorder = Border(
-                                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                                    border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
                                 )
                             ),
@@ -807,7 +816,7 @@ private fun StreamRegexDialog(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
                         ),
                         focusedBorder = Border(
-                            border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                            border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
                         )
                     ),

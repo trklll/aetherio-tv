@@ -3,6 +3,7 @@ package com.nuvio.tv.core.tmdb
 import android.util.Log
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.data.remote.api.TmdbApi
+import com.nuvio.tv.domain.model.AETHERIO_TMDB_LANGUAGE
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -251,7 +252,7 @@ class TmdbService @Inject constructor(
      */
     private fun normalizeMediaType(mediaType: String): String {
         return when (mediaType.lowercase()) {
-            "series", "tv", "show", "tvshow" -> "tv"
+            "series", "tv", "show", "tvshow", "anime" -> "tv"
             "movie", "film" -> "movie"
             else -> mediaType.lowercase()
         }
@@ -283,6 +284,49 @@ class TmdbService @Inject constructor(
 
     fun apiKey(): String = TMDB_API_KEY
 
+    internal suspend fun resolveProviderMedia(videoId: String, mediaType: String): ProviderMedia? {
+        val id = ensureTmdbId(videoId, mediaType)?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val details = try {
+            if (mediaType == "movie") {
+                tmdbApi.getMovieDetails(id, TMDB_API_KEY, "en-US").body()
+            } else {
+                tmdbApi.getTvDetails(id, TMDB_API_KEY, "en-US").body()
+            }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        return ProviderMedia(
+            id,
+            details?.title ?: details?.name,
+            details?.originalLanguage == "ja" && details.genres.orEmpty().any { it.id == 16 }
+        )
+    }
+
+    /** Match legacy anime catalogue entries only when title, type and (if supplied) year agree. */
+    internal suspend fun matchAnimeTitle(title: String, type: String, releaseInfo: String?): String? {
+        val normalized = normalizeSearchTitle(title)
+        if (normalized.isBlank()) return null
+        val mediaType = normalizeMediaType(type)
+        val year = releaseInfo?.trim()?.take(4)?.toIntOrNull()
+        val candidates = try {
+            tmdbApi.searchMedia(TMDB_API_KEY, title, AETHERIO_TMDB_LANGUAGE).body()?.results.orEmpty()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return null
+        }
+        val matches = candidates.filter { result ->
+            result.id > 0 && result.mediaType == mediaType && result.originalLanguage == "ja" &&
+                16 in result.genreIds.orEmpty() &&
+                (year == null || year == (result.firstAirDate ?: result.releaseDate)?.take(4)?.toIntOrNull()) &&
+                listOfNotNull(result.name, result.originalName, result.title, result.originalTitle)
+                    .any { normalizeSearchTitle(it) == normalized }
+        }.distinctBy { it.id }
+        return matches.singleOrNull()?.id?.toString()
+    }
+
     /**
      * Fetches backdrop and poster URLs from TMDB for the given IMDB ID.
      * Returns null if the IMDB ID doesn't start with "tt" or if TMDB has no data.
@@ -309,3 +353,5 @@ class TmdbService @Inject constructor(
 }
 
 data class TmdbImages(val backdropUrl: String?, val posterUrl: String?, val runtimeMinutes: Int? = null)
+
+internal data class ProviderMedia(val id: Int?, val title: String?, val isAnime: Boolean = false)

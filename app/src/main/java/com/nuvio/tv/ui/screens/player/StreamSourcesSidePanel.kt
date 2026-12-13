@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -96,8 +96,8 @@ internal fun StreamSourcesSidePanel(
         // Remove stale entries for addons that no longer exist
         addonFocusRequesters.keys.retainAll(orderedAddonNames.toSet())
         buildList {
-            add(refreshFocusRequester)
             add(allFocusRequester)
+            add(refreshFocusRequester)
             orderedAddonNames.forEach { addon ->
                 add(addonFocusRequesters.getOrPut(addon) { FocusRequester() })
             }
@@ -212,7 +212,7 @@ internal fun StreamSourcesSidePanel(
     fun onAddonFilterSelectedGuarded(addon: String?) {
         userMovedFromFirstResult = true
         val targetRequester = if (addon == null) {
-            chipFocusRequesters.getOrNull(1)
+            chipFocusRequesters.getOrNull(0)
         } else {
             addonFocusRequesters[addon]
         }
@@ -260,8 +260,10 @@ internal fun StreamSourcesSidePanel(
                             if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
                                 event.key == Key.DirectionDown
                             ) {
-                                val activeIdx = if (uiState.sourceSelectedAddonFilter == null) 1
-                                    else (orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2).coerceAtLeast(1)
+                                val selectedAddonIndex = uiState.sourceSelectedAddonFilter
+                                    ?.let(orderedAddonNames::indexOf)
+                                    ?: -1
+                                val activeIdx = if (selectedAddonIndex < 0) 0 else selectedAddonIndex + 2
                                 requestChipFocus(activeIdx)
                                 true
                             } else false
@@ -329,9 +331,10 @@ internal fun StreamSourcesSidePanel(
                             try { closeButtonFocusRequester.requestFocus() } catch (_: Exception) {}
                         },
                         onFocusIndexChanged = { index ->
-                            if (index != 1) userMovedFromFirstResult = true
+                            if (index != 0) userMovedFromFirstResult = true
                         },
-                        debugTag = "SourcesSidePanel"
+                        debugTag = "SourcesSidePanel",
+                        refreshAfterAll = true
                     )
                 }
             }
@@ -474,6 +477,7 @@ internal fun StreamSourcesSidePanel(
                                 isCurrentStream = index == currentStreamIndex,
                                 showFileSizeBadges = uiState.showFileSizeBadges,
                                 showAddonLogo = uiState.showAddonLogo,
+                                streamPickerStyle = true,
                                 badgePlacement = uiState.streamBadgePlacement,
                                 onClick = { onStreamSelected(stream) },
                                 onFocusChanged = { focused ->
@@ -485,8 +489,10 @@ internal fun StreamSourcesSidePanel(
                                     }
                                 },
                                 onUpKey = if (index == 0 && chipFocusRequesters.isNotEmpty()) {{
-                                    val idx = if (uiState.sourceSelectedAddonFilter == null) 1
-                                              else orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2
+                                    val selectedAddonIndex = uiState.sourceSelectedAddonFilter
+                                        ?.let(orderedAddonNames::indexOf)
+                                        ?: -1
+                                    val idx = if (selectedAddonIndex < 0) 0 else selectedAddonIndex + 2
                                     requestChipFocus(idx)
                                 }} else null
                             )

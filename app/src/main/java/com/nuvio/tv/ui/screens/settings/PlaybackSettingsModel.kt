@@ -77,7 +77,6 @@ internal enum class PlaybackDialog {
     FRAME_RATE_MATCHING,
     DV7_HANDLING_MODE,
     MPV_HARDWARE_DECODE_MODE,
-    P2P_CONSENT,
     TORRENT_PROFILE,
     TORRENT_CACHE_SIZE
 }

@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.plugin
 
 import android.util.Log
+import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
 import com.dokar.quickjs.quickJs
@@ -13,11 +14,14 @@ import com.nuvio.tv.domain.model.toStreamAudioDelayLanguage
 import com.nuvio.tv.domain.model.toStreamAudioDelayMs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.coroutineContext
 import okhttp3.Call
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -29,6 +33,7 @@ import org.jsoup.select.Elements
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -43,6 +48,8 @@ private const val TAG = "PluginRuntime"
 private const val PLUGIN_TIMEOUT_MS = 60_000L
 private const val MAX_FETCH_RESPONSE_BYTES = 1024 * 1024
 private const val MAX_FETCH_BODY_CHARS = 1024 * 1024
+data class ProviderHubMedia(val id: Int?, val title: String?)
+
 @Singleton
 class PluginRuntime @Inject constructor() {
 
@@ -66,6 +73,26 @@ class PluginRuntime @Inject constructor() {
                 }
             }
         ))
+        .build()
+
+    private val hubScriptHttpClient = httpClient.newBuilder()
+        .dns { host ->
+            com.nuvio.tv.core.network.IPv4FirstDns().lookup(host).filterNot { address ->
+                address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+                    address.isSiteLocalAddress || address.isMulticastAddress ||
+                    (address.address.size == 16 && (address.address[0].toInt() and 0xfe) == 0xfc) ||
+                    (address.address.size == 4 && address.address[0].toInt() == 100 &&
+                        (address.address[1].toInt() and 0xc0) == 0x40)
+            }.ifEmpty { throw UnknownHostException(host) }
+        }
+        .addNetworkInterceptor { chain ->
+            val url = chain.request().url
+            if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty()) {
+                throw java.io.IOException("Invalid Provider Hub script request URL")
+            }
+            chain.proceed(chain.request())
+        }
+        .followSslRedirects(false)
         .build()
 
     // Pre-compiled regex for :contains() selector conversion
@@ -133,7 +160,9 @@ class PluginRuntime @Inject constructor() {
         return """
             (async function() {
                 try {
-                    var getStreams = module.exports.getStreams || globalThis.getStreams;
+                    var provider = module.exports;
+                    if (!provider.getStreams && provider.default) provider = provider.default;
+                    var getStreams = provider.getStreams || globalThis.getStreams;
                     if (!getStreams) {
                         console.error("getStreams function not found on module.exports or globalThis");
                         __capture_result(JSON.stringify([]));
@@ -141,7 +170,9 @@ class PluginRuntime @Inject constructor() {
                     }
                     var args = JSON.parse(__get_call_args());
                     console.log("Calling getStreams with tmdbId=" + args.tmdbId + " type=" + args.mediaType + " s=" + args.season + " e=" + args.episode);
-                    var result = await getStreams(args.tmdbId, args.mediaType, args.season, args.episode);
+                    var result = args.providerHub
+                        ? await getStreams.call(provider, args.tmdbId, args.mediaType, args.season, args.episode, args.title, null)
+                        : await getStreams(args.tmdbId, args.mediaType, args.season, args.episode);
                     console.log("getStreams returned: " + (result ? result.length : 0) + " streams");
                     __capture_result(JSON.stringify(result || []));
                 } catch (e) {
@@ -221,9 +252,10 @@ class PluginRuntime @Inject constructor() {
         season: Int?,
         episode: Int?,
         scraperId: String,
-        scraperSettings: Map<String, Any> = emptyMap()
+        scraperSettings: Map<String, Any> = emptyMap(),
+        providerHubMedia: ProviderHubMedia? = null
     ): List<LocalScraperResult> = withTimeout(PLUGIN_TIMEOUT_MS) {
-        executePluginInternal(code, tmdbId, mediaType, season, episode, scraperId, scraperSettings)
+        executePluginInternal(code, tmdbId, mediaType, season, episode, scraperId, scraperSettings, providerHubMedia)
     }
 
     private suspend fun executePluginInternal(
@@ -233,7 +265,8 @@ class PluginRuntime @Inject constructor() {
         season: Int?,
         episode: Int?,
         scraperId: String,
-        scraperSettings: Map<String, Any>
+        scraperSettings: Map<String, Any>,
+        providerHubMedia: ProviderHubMedia?
     ): List<LocalScraperResult> {
         val documentCache = ConcurrentHashMap<String, Document>()
         val loadedDocIds = java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -296,7 +329,10 @@ class PluginRuntime @Inject constructor() {
                             !it.equals("false", ignoreCase = true)
                         } ?: true
                         try {
-                            performNativeFetch(url, method, headersJson, bodyKind, body, followRedirects, inFlightCalls)
+                            performNativeFetch(
+                                url, method, headersJson, bodyKind, body, followRedirects, inFlightCalls,
+                                providerHubMedia != null
+                            )
                         } catch (t: Throwable) {
                             Log.e(TAG, "Async fetch bridge error for $method $url: ${t.message}")
                             gson.toJson(
@@ -476,16 +512,31 @@ class PluginRuntime @Inject constructor() {
                         $code
                     })();
                 """.trimIndent()
+                if (providerHubMedia != null) {
+                    function("__hub_encode_utf8") { args ->
+                        Base64.getEncoder().encodeToString(args[0].toString().toByteArray(Charsets.UTF_8))
+                    }
+                    function("__hub_decode_utf8") { args ->
+                        base64Decode(args[0].toString()).toString(Charsets.UTF_8)
+                    }
+                    asyncFunction("__hub_delay") { args ->
+                        delay((args.firstOrNull() as? Number)?.toLong()?.coerceIn(0L, PLUGIN_TIMEOUT_MS) ?: 0L)
+                        null
+                    }
+                    evaluate<Any?>(PROVIDER_HUB_SCRIPT_COMPATIBILITY)
+                }
                 evaluate<Any?>(wrappedCode)
 
                 // Call getStreams and capture result
                 function("__get_call_args") {
                     gson.toJson(
                         mapOf(
-                            "tmdbId" to tmdbId,
+                            "tmdbId" to (providerHubMedia?.id ?: tmdbId),
                             "mediaType" to mediaType,
                             "season" to season,
-                            "episode" to episode
+                            "episode" to episode,
+                            "providerHub" to (providerHubMedia != null),
+                            "title" to providerHubMedia?.title
                         )
                     )
                 }
@@ -494,7 +545,7 @@ class PluginRuntime @Inject constructor() {
                 evaluate<Any?>(callBytecode)
             }
 
-            return parseJsonResults(resultJson)
+            return parseJsonResults(resultJson, providerHubMedia != null)
 
         } catch (e: Exception) {
             Log.e(TAG, "Plugin execution failed: ${e.message}", e)
@@ -518,9 +569,11 @@ class PluginRuntime @Inject constructor() {
         bodyKind: String,
         body: String,
         followRedirects: Boolean,
-        inFlightCalls: MutableSet<Call>
+        inFlightCalls: MutableSet<Call>,
+        providerHub: Boolean
     ): String {
-        Log.d(TAG, "Fetch: $method $url bodyKind=$bodyKind")
+        val logTarget = if (providerHub) url.toHttpUrlOrNull()?.host.orEmpty() else url
+        Log.d(TAG, "Fetch: $method $logTarget bodyKind=$bodyKind")
         return try {
             val requestBytes = when (bodyKind) {
                 "base64" -> base64Decode(body)
@@ -546,40 +599,45 @@ class PluginRuntime @Inject constructor() {
             }
 
             // Default User-Agent
-            if (!headers.containsKey("User-Agent")) {
+            if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
                 headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             }
 
+            val target = url.toHttpUrl()
+            require(!providerHub || (target.isHttps && target.username.isEmpty() && target.password.isEmpty()))
             val requestBuilder = Request.Builder()
-                .url(url)
+                .url(target)
                 .headers(Headers.headersOf(*headers.flatMap { listOf(it.key, it.value) }.toTypedArray()))
+            val suppliedContentType = headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
 
             when (method.uppercase()) {
                 "POST" -> {
-                    val contentType = headers["Content-Type"] ?: "application/x-www-form-urlencoded"
+                    val contentType = suppliedContentType ?: "application/x-www-form-urlencoded"
                     // Use ByteArray.toRequestBody to prevent OkHttp from appending '; charset=utf-8'
                     // to Content-Type, which would break HMAC signature verification on servers
                     // that include Content-Type in their canonical string (e.g. MovieBox).
                     requestBuilder.post(requestBytes.toRequestBody(contentType.toMediaType()))
                 }
                 "PUT" -> {
-                    val contentType = headers["Content-Type"] ?: "application/json"
+                    val contentType = suppliedContentType ?: "application/json"
                     requestBuilder.put(requestBytes.toRequestBody(contentType.toMediaType()))
                 }
                 "PATCH" -> {
-                    val contentType = headers["Content-Type"] ?: "application/json"
+                    val contentType = suppliedContentType ?: "application/json"
                     requestBuilder.patch(requestBytes.toRequestBody(contentType.toMediaType()))
                 }
                 "DELETE" -> if (bodyKind == "none") requestBuilder.delete()
-                    else requestBuilder.delete(requestBytes.toRequestBody((headers["Content-Type"] ?: "application/json").toMediaType()))
+                    else requestBuilder.delete(requestBytes.toRequestBody((suppliedContentType ?: "application/json").toMediaType()))
+                "HEAD" -> requestBuilder.head()
                 else -> requestBuilder.get()
             }
 
             val request = requestBuilder.build()
+            val baseClient = if (providerHub) hubScriptHttpClient else httpClient
             val client = if (followRedirects) {
-                httpClient
+                baseClient
             } else {
-                httpClient.newBuilder()
+                baseClient.newBuilder()
                     .followRedirects(false)
                     .followSslRedirects(false)
                     .build()
@@ -608,7 +666,7 @@ class PluginRuntime @Inject constructor() {
                             }
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to read/decode response body for $url: ${e.message}")
+                        Log.w(TAG, "Failed to read/decode response body for $logTarget: ${e.javaClass.simpleName}")
                         BoundedReadResult(ByteArray(0), false)
                     }
 
@@ -627,7 +685,7 @@ class PluginRuntime @Inject constructor() {
                         "truncated" to decodedRead.truncated
                     )
 
-                    Log.d(TAG, "Fetch result: ${httpResponse.code} ${httpResponse.message} url=$url bodyLen=${responseBody.length} bodyPreview=${responseBody.take(300)}")
+                    Log.d(TAG, "Fetch result: ${httpResponse.code} host=$logTarget bodyLen=${responseBody.length}")
                     gson.toJson(result)
                 }
             } finally {
@@ -767,7 +825,9 @@ class PluginRuntime @Inject constructor() {
             var fetch = async function(url, options) {
                 options = options || {};
                 var method = (options.method || 'GET').toUpperCase();
-                var headers = options.headers || {};
+                var headers = options.headers && typeof options.headers.toJSON === 'function'
+                    ? { ...options.headers.toJSON() }
+                    : { ...(options.headers || {}) };
                 var body = __normalize_fetch_body(options.body);
                 var signal = options.signal || null;
                 var followRedirects = options.redirect !== 'manual';
@@ -779,7 +839,7 @@ class PluginRuntime @Inject constructor() {
                 }
 
                 // Add default User-Agent
-                if (!headers['User-Agent']) {
+                if (!Object.keys(headers).some(function(key) { return key.toLowerCase() === 'user-agent'; })) {
                     headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
                 }
 
@@ -1407,21 +1467,33 @@ class PluginRuntime @Inject constructor() {
         """.trimIndent()
     }
 
-    private fun parseJsonResults(json: String): List<LocalScraperResult> {
+    private fun parseJsonResults(json: String, providerHub: Boolean): List<LocalScraperResult> {
         return try {
             val listType = object : com.google.gson.reflect.TypeToken<List<Map<String, Any?>>>() {}.type
             val results: List<Map<String, Any?>>? = gson.fromJson(json, listType)
             results?.mapNotNull { item ->
                 // Handle URL - could be string or object with url property
                 val urlValue = item["url"]
-                val url = when (urlValue) {
+                val hints = item["behaviorHints"] as? Map<*, *>
+                val infoHash = (item["infoHash"] as? String)?.takeIf { it.isNotBlank() }
+                val sources = (item["sources"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+                val directUrl = when (urlValue) {
                     is String -> urlValue.takeIf { it.isNotBlank() && !it.contains("[object") }
                     is Map<*, *> -> (urlValue["url"] as? String)?.takeIf { it.isNotBlank() }
                     else -> null
-                } ?: return@mapNotNull null
+                }
+                val url = directUrl ?: if (providerHub) {
+                    (item["externalUrl"] as? String)?.takeIf { it.startsWith("https://") && item["type"] == "direct" }
+                        ?: (item["magnetUri"] as? String)?.takeIf { it.startsWith("magnet:") }
+                        ?: sources.firstOrNull { it.startsWith("magnet:") }
+                        ?: if (infoHash != null) "" else return@mapNotNull null
+                } else {
+                    return@mapNotNull null
+                }
                 
                 // Parse headers if present
-                val headersValue = item["headers"]
+                val headersValue = item["headers"] ?: hints?.get("headers")
+                    ?: (hints?.get("proxyHeaders") as? Map<*, *>)?.get("request")
                 val headers: Map<String, String>? = when (headersValue) {
                     is Map<*, *> -> headersValue.entries
                         .filter { it.key is String && it.value is String }
@@ -1443,15 +1515,18 @@ class PluginRuntime @Inject constructor() {
                     type = item["type"]?.toString()?.takeIf { !it.contains("[object") },
                     seeders = (item["seeders"] as? Number)?.toInt(),
                     peers = (item["peers"] as? Number)?.toInt(),
-                    infoHash = item["infoHash"]?.toString()?.takeIf { !it.contains("[object") },
+                    infoHash = infoHash,
                     headers = headers,
+                    fileIdx = (item["fileIdx"] as? Number)?.toInt()?.takeIf { it >= 0 },
+                    sources = sources,
+                    sourceName = (item["sourceName"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
                     subtitles = parseSubtitles(item["subtitles"]),
                     audioDelayMs = ((item["behaviorHints"] as? Map<*, *>)?.get("audioDelayMs") as? Number)
                         .toStreamAudioDelayMs(),
                     audioDelayLanguage = ((item["behaviorHints"] as? Map<*, *>)?.get("audioDelayLanguage") as? String)
                         .toStreamAudioDelayLanguage()
                 )
-            }?.filter { it.url.isNotBlank() } ?: emptyList()
+            }.orEmpty()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse results: ${e.message}")
             emptyList()

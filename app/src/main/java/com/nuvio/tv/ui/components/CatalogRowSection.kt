@@ -299,7 +299,7 @@ fun CatalogRowSection(
                     style = MaterialTheme.typography.headlineMedium.copy(
                         textDirection = catalogTitle.contentTextDirection()
                     ),
-                    color = if (catalogTitle.isBlank()) Color.Transparent else NuvioTheme.colors.TextPrimary,
+                    color = if (catalogTitle.isBlank()) Color.Transparent else contentRowTitleColor(rowHasFocusRef.value),
                     maxLines = 3,
                     overflow = TextOverflow.Clip
                 )
@@ -412,7 +412,7 @@ fun CatalogRowSection(
 
                 val isPlaceholder = item.id.startsWith("__placeholder_")
                 val isNonFirstPlaceholder = isPlaceholder && index > 0
-                val onItemClickStable = remember(item.id, catalogRow.addonBaseUrl) {
+                val onItemClickStable = remember(item.id, item.apiType, catalogRow.addonBaseUrl) {
                     { if (!isPlaceholder) latestOnItemClick(item.id, item.apiType, catalogRow.addonBaseUrl) }
                 }
                 val onItemLongPressStable = remember(item.id, catalogRow.addonBaseUrl) {

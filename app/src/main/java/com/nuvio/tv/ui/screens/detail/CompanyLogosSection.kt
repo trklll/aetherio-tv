@@ -32,9 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
@@ -45,8 +49,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +64,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.nuvio.tv.domain.model.MetaCompany
+import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -80,9 +83,14 @@ fun CompanyLogosSection(
     upFocusRequester: FocusRequester? = null,
     sectionFocusRequester: FocusRequester? = null,
     allowPageScroll: () -> Boolean = { false },
-    windowResetKey: String? = null
+    windowResetKey: String? = null,
+    modifier: Modifier = Modifier,
+    downFocusRequester: FocusRequester? = null,
+    headerAlpha: () -> Float = { 1f },
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     if (companies.isEmpty()) return
+    val layout = currentBigPictureDetailLayout()
 
     val companyWindowIds = remember(companies) { companies.map { companyWindowId(it) } }
     listState.keepDetailRowWindow(
@@ -110,6 +118,7 @@ fun CompanyLogosSection(
 
     var holdRestoreScrollSuppress by remember { mutableStateOf(false) }
     var revealOverflowPx by remember { mutableFloatStateOf(0f) }
+    var rowHasFocus by remember { mutableStateOf(false) }
     val view = LocalView.current
     val density = LocalDensity.current
     val revealPaddingPx = remember(density) { with(density) { NuvioTheme.spacing.md.toPx() } }
@@ -148,25 +157,26 @@ fun CompanyLogosSection(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp, bottom = NuvioTheme.spacing.sm)
-            .onGloballyPositioned { coords ->
-                val bounds = coords.boundsInWindow()
-                revealOverflowPx = (bounds.bottom - view.height + revealPaddingPx).coerceAtLeast(0f)
-            }
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(layout.dp(18)))
+            .heightIn(min = layout.dp(138))
+            .padding(horizontal = layout.dp(24), vertical = layout.dp(22))
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = NuvioTheme.colors.TextPrimary,
-            modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
+            title, color = contentRowTitleColor(rowHasFocus),
+            style = detailTextStyle(19, 21, androidx.compose.ui.text.font.FontWeight.Bold),
+            modifier = Modifier.padding(bottom = layout.dp(13)).graphicsLayer { alpha = headerAlpha() }
         )
 
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
+                .detailRowNavigation()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+                .onFocusChanged { state ->
+                    rowHasFocus = state.hasFocus
+                    onRowFocusChanged(state.hasFocus)
+                }
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
@@ -175,8 +185,8 @@ fun CompanyLogosSection(
                 }
                 .focusGroup(),
             state = listState,
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            contentPadding = PaddingValues(vertical = layout.dp(3)),
+            horizontalArrangement = Arrangement.spacedBy(layout.dp(14))
         ) {
             itemsIndexed(
                 items = companies,
@@ -215,6 +225,7 @@ fun CompanyLogosSection(
                         company = company,
                         focusRequester = focusRequester,
                         upFocusRequester = upFocusRequester,
+                        downFocusRequester = downFocusRequester,
                         onFocused = {
                             companyId?.let(onLastFocusedCompanyIdChange)
                             onCompanyFocused(if (suppressRestoreScroll) 0f else revealOverflowPx)
@@ -242,13 +253,15 @@ private fun CompanyLogoCard(
     company: MetaCompany,
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
     onFocused: () -> Unit = {},
     onClick: () -> Unit
 ) {
+    val layout = currentBigPictureDetailLayout()
     val context = LocalContext.current
     val density = LocalDensity.current
-    val logoWidthPx = remember(density) { with(density) { 140.dp.roundToPx() } }
-    val logoHeightPx = remember(density) { with(density) { NuvioTheme.spacing.huge.roundToPx() } }
+    val logoWidthPx = with(density) { layout.dp(146).roundToPx() }
+    val logoHeightPx = with(density) { layout.dp(60).roundToPx() }
     val logoModel = remember(context, company.logo, logoWidthPx, logoHeightPx) {
         company.logo?.let { logo ->
             ImageRequest.Builder(context)
@@ -267,11 +280,10 @@ private fun CompanyLogoCard(
             }
         },
         modifier = Modifier
-            .width(140.dp)
-            .height(NuvioTheme.spacing.huge)
-            .then(
-                if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
-            )
+            .width(layout.dp(132))
+            .height(layout.dp(60))
+            .bigPictureRailFocusTarget(focusRequester)
+            .focusProperties { if (downFocusRequester != null) down = downFocusRequester }
             .onPreviewKeyEvent { event ->
                 if (
                     upFocusRequester != null &&
@@ -286,24 +298,19 @@ private fun CompanyLogoCard(
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             },
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.sm)),
+        shape = CardDefaults.shape(shape = RoundedCornerShape(layout.dp(14))),
         colors = CardDefaults.colors(
             containerColor = Color.White,
             focusedContainerColor = Color.White
         ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = RoundedCornerShape(NuvioTheme.radii.sm)
-            )
-        ),
+        border = CardDefaults.border(focusedBorder = Border.None),
         scale = CardDefaults.scale(focusedScale = 1.03f)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(NuvioTheme.spacing.huge)
-                .clip(RoundedCornerShape(NuvioTheme.radii.sm))
+                .height(layout.dp(60))
+                .clip(RoundedCornerShape(layout.dp(14)))
                 .background(Color.White),
         contentAlignment = Alignment.Center
         ) {
@@ -314,7 +321,7 @@ private fun CompanyLogoCard(
                     onError = { logoLoadFailed = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = layout.dp(15), vertical = layout.dp(10)),
                     contentScale = ContentScale.Fit
                 )
             } else {

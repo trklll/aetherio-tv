@@ -313,6 +313,7 @@ class PlayerRuntimeController(
             currentStreamFileIdx = navigationArgs.fileIdx,
             currentStreamAddonName = navigationArgs.addonName,
             currentStreamDescription = navigationArgs.streamDescription,
+            currentStreamFormatBadges = navigationArgs.formatBadges,
             releaseYear = year,
             contentType = contentType,
             backdrop = backdrop,
@@ -424,7 +425,6 @@ class PlayerRuntimeController(
     internal var stallWatchdogJob: Job? = null
     internal var seekSourceLogJob: Job? = null
     internal var hideControlsJob: Job? = null
-    internal var hideSeekOverlayJob: Job? = null
     internal var watchProgressSaveJob: Job? = null
     internal var seekProgressSyncJob: Job? = null
     internal var frameRateProbeJob: Job? = null
@@ -493,7 +493,8 @@ class PlayerRuntimeController(
     internal var hasMarkedCurrentEpisodeCompleted: Boolean = false
     internal var lastKnownDuration: Long = 0L
 
-    internal var playbackStartedForParentalGuide = false
+    internal var parentalGuidePlaybackStartedAtMs: Long? = null
+    internal var parentalGuideFetchJob: Job? = null
     internal var hasRenderedFirstFrame = false
     // Prevent the previous stream's end from completing the new stream.
     internal var endDetectionArmed = false

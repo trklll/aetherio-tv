@@ -1,11 +1,12 @@
 package com.nuvio.tv.domain.model
 
+const val AETHERIO_TMDB_LANGUAGE = "es-ES"
+
 data class TmdbSettings(
     val enabled: Boolean = false,
     val modernHomeEnabled: Boolean = false,
     val enrichContinueWatching: Boolean = true,
-    // TMDB language preference (ISO-639-1, default English)
-    val language: String = "en",
+    val language: String = AETHERIO_TMDB_LANGUAGE,
     // Group: Artwork (logo, backdrop)
     val useArtwork: Boolean = true,
     // Group: Basic Info (description, genres, rating)

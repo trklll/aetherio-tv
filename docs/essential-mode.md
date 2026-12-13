@@ -269,7 +269,6 @@ Recommended Essential settings sections:
 5. Appearance
    - App language.
    - Theme.
-   - Font only if the UI can show it without creating a long customization section.
 
 6. Account and profiles
    - Sign in or sign out.
@@ -301,7 +300,6 @@ Advanced settings should continue to use the existing `SettingsScreen` rail.
 | Profile management | Limited | Full | Essential can manage profiles from primary profile only. |
 | Appearance: theme | Show | Show | Minimal customization. |
 | Appearance: language | Show | Show | Accessibility and localization. |
-| Appearance: font | Optional | Show | Keep if it does not clutter Essential. |
 | AMOLED options | Hide | Show | Advanced visual preference. |
 | Layout selection | Skip after Essential choice | Show | Essential sets Modern. |
 | Layout settings | Hide | Show | Advanced customization. |
@@ -484,7 +482,6 @@ Rows:
 
 - App language.
 - Theme.
-- Font if desired.
 
 Hide in Essential:
 

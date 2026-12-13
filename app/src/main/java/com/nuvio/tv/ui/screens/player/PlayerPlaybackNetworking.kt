@@ -8,12 +8,12 @@ import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.network.PlaybackSocketFactory
 import okhttp3.OkHttpClient
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HostnameVerifier
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 import javax.net.ssl.TrustManager
@@ -58,8 +58,7 @@ internal object PlayerPlaybackNetworking {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
+            .followRedirects(false)
             .retryOnConnectionFailure(true)
             .build()
     }
@@ -91,11 +90,18 @@ internal object PlayerPlaybackNetworking {
                 try {
                     chain.proceed(request)
                 } catch (e: SSLException) {
-                    // Fallback to trust-all client if standard system SSL fails (e.g. self-signed local server)
+                    if (!allowsLocalCertificateFallback(request.url.host)) throw e
                     trustAllPlaybackHttpClient.newCall(request).execute()
                 }
             }
             .build()
+    }
+
+    internal fun allowsLocalCertificateFallback(host: String): Boolean {
+        if (host.equals("localhost", ignoreCase = true) || host.endsWith(".local", ignoreCase = true)) return true
+        if (':' !in host && !host.matches(Regex("[0-9]+(\\.[0-9]+){3}"))) return false
+        val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
+        return address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress
     }
 
     fun createHttpClient(

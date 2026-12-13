@@ -17,27 +17,15 @@ import com.nuvio.tv.data.local.displayName
 internal fun PlaybackAudioSection(
     settings: PlayerSettings,
     onUpdate: PlaybackSettingsUpdate,
-    onOpenDialog: (PlaybackDialog) -> Unit
+    onOpenDialog: (PlaybackDialog) -> Unit,
+    showLanguages: Boolean = true
 ) {
     val enabled = settings.playerPreference != PlayerPreference.EXTERNAL
     val isExoEngine = settings.usesExoPlayerEngine
 
     SettingsNote(text = stringResource(R.string.audio_passthrough_info))
 
-    SettingsActionRow(
-        title = stringResource(R.string.audio_preferred_lang),
-        subtitle = null,
-        value = audioLanguageLabel(settings.preferredAudioLanguage),
-        enabled = enabled,
-        onClick = { onOpenDialog(PlaybackDialog.AUDIO_LANGUAGE) }
-    )
-    SettingsActionRow(
-        title = stringResource(R.string.sub_secondary_lang),
-        subtitle = null,
-        value = secondaryAudioLanguageLabel(settings.secondaryPreferredAudioLanguage),
-        enabled = enabled,
-        onClick = { onOpenDialog(PlaybackDialog.SECONDARY_AUDIO_LANGUAGE) }
-    )
+    if (showLanguages) PlaybackAudioLanguages(settings, onOpenDialog)
 
     if (isExoEngine) {
         SettingsToggleRow(
@@ -119,6 +107,25 @@ internal fun PlaybackAudioSection(
         checked = settings.forceOpticalPassthrough && settings.decoderPriority != 0,
         onToggle = { onUpdate { setForceOpticalPassthrough(!settings.forceOpticalPassthrough) } },
         enabled = enabled && settings.decoderPriority != 0
+    )
+}
+
+@Composable
+internal fun PlaybackAudioLanguages(settings: PlayerSettings, onOpenDialog: (PlaybackDialog) -> Unit) {
+    val enabled = settings.playerPreference != PlayerPreference.EXTERNAL
+    SettingsActionRow(
+        title = stringResource(R.string.audio_preferred_lang),
+        subtitle = null,
+        value = audioLanguageLabel(settings.preferredAudioLanguage),
+        enabled = enabled,
+        onClick = { onOpenDialog(PlaybackDialog.AUDIO_LANGUAGE) }
+    )
+    SettingsActionRow(
+        title = stringResource(if (LocalPcSettingsStyle.current != null) R.string.bp_settings_audio_secondary else R.string.sub_secondary_lang),
+        subtitle = null,
+        value = secondaryAudioLanguageLabel(settings.secondaryPreferredAudioLanguage),
+        enabled = enabled,
+        onClick = { onOpenDialog(PlaybackDialog.SECONDARY_AUDIO_LANGUAGE) }
     )
 }
 

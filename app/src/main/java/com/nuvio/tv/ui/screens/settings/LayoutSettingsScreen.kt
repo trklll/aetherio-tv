@@ -49,10 +49,12 @@ fun LayoutSettingsScreen(
 }
 
 @Composable
-fun LayoutSettingsContent(
+internal fun LayoutSettingsContent(
     viewModel: LayoutSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null,
-    essentialMode: Boolean = false
+    essentialMode: Boolean = false,
+    sectionFilter: (LayoutSection) -> Boolean = { true },
+    extraContent: (@Composable () -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamBadgeUiState by viewModel.streamBadgeUiState.collectAsStateWithLifecycle()
@@ -60,8 +62,9 @@ fun LayoutSettingsContent(
     val context = LocalContext.current
     val sections = visibleLayoutSections(
         essentialMode = essentialMode,
-        focusedPosterHasOptions = uiState.focusedPosterHasOptions()
-    )
+        focusedPosterHasOptions = focusedPosterHasOptions()
+    ).filter(sectionFilter)
+    val pcStyle = LocalPcSettingsStyle.current
     var expandedSections by rememberSaveable(essentialMode) {
         mutableStateOf(if (essentialMode) listOf(LayoutSection.HOME_LAYOUT.name) else emptyList())
     }
@@ -80,7 +83,7 @@ fun LayoutSettingsContent(
         SettingsDetailHeader(
             title = stringResource(R.string.layout_title),
             subtitle = stringResource(
-                if (essentialMode) R.string.layout_selection_subtitle else R.string.layout_subtitle
+                if (essentialMode) R.string.big_picture_layout_description else R.string.layout_subtitle
             )
         )
 
@@ -98,9 +101,25 @@ fun LayoutSettingsContent(
                         contentPadding = PaddingValues(bottom = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                     ) {
+                        if (extraContent != null) item(key = "extra") { extraContent() }
                         items(items = sections, key = { it.name }) { section ->
-                            val expanded = section.name in expandedSections
-                            SettingsCollapsibleSection(
+                            val content: @Composable () -> Unit = {
+                                LayoutSectionContent(
+                                    section = section,
+                                    uiState = uiState,
+                                    streamBadgeUiState = streamBadgeUiState,
+                                    viewModel = viewModel,
+                                    customPosterQrFocusRequester = customPosterQrFocusRequester,
+                                    streamBadgeQrFocusRequester = streamBadgeQrFocusRequester
+                                )
+                            }
+                            if (pcStyle != null) {
+                                PcSettingsBlock(title = if (sections.size > 1) stringResource(section.title) else null) {
+                                    content()
+                                }
+                            } else {
+                                val expanded = section.name in expandedSections
+                                SettingsCollapsibleSection(
                                 title = stringResource(section.title),
                                 description = stringResource(section.description),
                                 icon = section.icon,
@@ -114,15 +133,7 @@ fun LayoutSettingsContent(
                                 },
                                 focusRequester = if (section == sections.first()) initialFocusRequester else null,
                                 modifier = Modifier.testTag(LayoutSettingsTestTags.section(section))
-                            ) {
-                                LayoutSectionContent(
-                                    section = section,
-                                    uiState = uiState,
-                                    streamBadgeUiState = streamBadgeUiState,
-                                    viewModel = viewModel,
-                                    customPosterQrFocusRequester = customPosterQrFocusRequester,
-                                    streamBadgeQrFocusRequester = streamBadgeQrFocusRequester
-                                )
+                                ) { content() }
                             }
                         }
                     }
@@ -174,7 +185,6 @@ private fun LayoutSectionContent(
     when (section) {
         LayoutSection.HOME_LAYOUT -> LayoutHomeLayoutSection(uiState, onEvent)
         LayoutSection.HOME_CONTENT -> LayoutHomeContentSection(uiState, onEvent)
-        LayoutSection.SIDEBAR -> LayoutSidebarSection(uiState, onEvent)
         LayoutSection.CONTINUE_WATCHING -> LayoutContinueWatchingSection(uiState, onEvent)
         LayoutSection.FOCUSED_POSTER -> LayoutFocusedPosterSection(uiState, onEvent)
         LayoutSection.POSTER_CARD -> LayoutPosterCardSection(uiState, onEvent)

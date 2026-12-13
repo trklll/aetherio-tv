@@ -7,6 +7,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -45,7 +48,8 @@ fun SourceStatusFilterChip(
     isSelectable: Boolean = true,
     onClick: () -> Unit,
     onFocusSelect: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    count: Int? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val isError = status == SourceChipStatus.ERROR
@@ -135,13 +139,18 @@ fun SourceStatusFilterChip(
         ),
         shape = FilterChipDefaults.shape(shape = RoundedCornerShape(20.dp))
     ) {
-        Text(
-            text = name,
-            modifier = Modifier.shimmer(isLoading),
-            style = MaterialTheme.typography.labelLarge.copy(
-                textDirection = name.contentTextDirection()
-            ),
-            color = textColor
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = name,
+                modifier = Modifier.shimmer(isLoading),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    textDirection = name.contentTextDirection()
+                ),
+                color = textColor
+            )
+            count?.let {
+                Text(text = it.toString(), style = MaterialTheme.typography.labelSmall, color = textColor)
+            }
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.nuvio.tv.core.streams
 
+import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.data.local.AetherioAddonPolicy
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.Meta
@@ -19,6 +21,10 @@ internal fun Addon.resolveStreamResourceType(type: String, videoId: String): Str
             type
         } else {
             resource.types.firstOrNull { it.matchesResourceType(type) }
+                ?: resource.types.firstOrNull {
+                    videoId.isAnimeProviderId() &&
+                        setOf(it.canonicalResourceType(), type.canonicalResourceType()) == setOf("series", "anime")
+                }
         }
     }
 
@@ -47,6 +53,18 @@ private fun String.canonicalResourceType(): String = when (trim().lowercase()) {
     else -> trim().lowercase()
 }
 
+private val ANIME_PROVIDER_PREFIXES =
+    setOf("animeav1", "henaojara", "tioanime", "latanime", "anilist", "mal", "kitsu", "anidb")
+
+internal fun String.isAnimeProviderId(): Boolean =
+    substringBefore(':').lowercase() in ANIME_PROVIDER_PREFIXES && ':' in this
+
+internal fun String.supportsProviderHubScripts(): Boolean =
+    canonicalResourceType() in setOf("movie", "series", "anime")
+
+internal fun List<Addon>.hasEnabledProviderHub(): Boolean =
+    any { it.enabled && it.id == AetherioAddonPolicy.PROVIDER_HUB_ID }
+
 internal data class PlaybackAvailability(
     val addons: List<Addon> = emptyList(),
     val scrapers: List<ScraperInfo> = emptyList(),
@@ -62,6 +80,8 @@ internal data class PlaybackAvailability(
     ): Boolean = video?.takeIf { it.id == videoId }?.streams?.isNotEmpty() == true ||
         cachedMeta(type, contentId)?.videos?.any { it.id == videoId && it.streams.isNotEmpty() } == true ||
         addons.any { it.enabled && it.supportsStreamResource(type, videoId) } ||
+        (addons.hasEnabledProviderHub() && type.supportsProviderHubScripts() &&
+            (videoId.startsWith("tmdb:") || (BuildConfig.FEATURE_PLUGINS_ENABLED && videoId.isAnimeProviderId()))) ||
         scrapers.any { it.enabled && it.supportsType(type) } ||
         serverStreams(type, videoId)
 }

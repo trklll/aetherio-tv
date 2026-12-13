@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import android.os.SystemClock
 import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.AutoSkipSegmentType
@@ -11,7 +12,10 @@ import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.resolveContentLanguage
 import com.nuvio.tv.domain.model.normalizeLanguageCode
 import com.nuvio.tv.data.local.AudioLanguageOption
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -527,22 +531,48 @@ private fun SkipInterval.autoSkipKey(): String =
 
 internal fun PlayerRuntimeController.tryShowParentalGuide() {
     val state = _uiState.value
-    if (!state.parentalGuideHasShown && state.parentalWarnings.isNotEmpty() && !playbackStartedForParentalGuide) {
-        playbackStartedForParentalGuide = true
+    if (!hasRenderedFirstFrame || !state.isPlaying || state.isBuffering || state.isLive ||
+        state.error != null || state.playbackEnded || state.parentalGuideHasShown
+    ) return
+
+    val now = SystemClock.elapsedRealtime()
+    val startedAt = parentalGuidePlaybackStartedAtMs ?: now.also {
+        parentalGuidePlaybackStartedAtMs = it
+    }
+    if (parentalGuideEnabled && now - startedAt >= 3_000L &&
+        (state.playbackAgeRating != null || state.parentalWarnings.isNotEmpty())
+    ) {
         _uiState.update { it.copy(showParentalGuide = true, parentalGuideHasShown = true) }
     }
 }
 
 internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: String?, season: Int?, episode: Int?) {
-    if (!parentalGuideEnabled) return
-    if (id.isNullOrBlank()) return
+    parentalGuideFetchJob?.cancel()
+    parentalGuideFetchJob = null
+    if (!parentalGuideEnabled) {
+        _uiState.update { it.copy(playbackAgeRating = null, parentalWarnings = emptyList(), showParentalGuide = false) }
+        return
+    }
+    if (id.isNullOrBlank() || type.isNullOrBlank() || _uiState.value.isLive) return
 
-    val imdbId = id.split(":").firstOrNull()?.takeIf { it.startsWith("tt") }
-        ?: type?.let { metaRepository.getCachedMeta(it, id)?.imdbId }?.takeIf { it.startsWith("tt") }
-        ?: return
-
-    scope.launch {
-        val guide = parentalGuideRepository.getParentalGuide(imdbId) ?: return@launch
+    parentalGuideFetchJob = scope.launch {
+        val cachedMeta = metaRepository.getCachedMeta(type, id)
+        val imdbId = id.substringBefore(':').takeIf { it.startsWith("tt") }
+            ?: cachedMeta?.imdbId?.takeIf { it.startsWith("tt") }
+        val tmdbId = async {
+            tmdbService.ensureTmdbId(id, type, fallbackImdbId = imdbId)?.toIntOrNull()
+        }
+        val ageRating = async {
+            try {
+                tmdbId.await()?.let { tmdbMetadataService.fetchPlaybackAgeRating(it, type) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val guideId = imdbId ?: tmdbId.await()?.let { tmdbService.tmdbToImdb(it, type) }
+        val guide = guideId?.let { parentalGuideRepository.getParentalGuide(it) }
 
         val labels = mapOf(
             "nudity" to context.getString(R.string.parental_nudity),
@@ -556,11 +586,11 @@ internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: Strin
         )
 
         val entries = listOfNotNull(
-            guide.nudity?.let { "nudity" to it },
-            guide.violence?.let { "violence" to it },
-            guide.profanity?.let { "profanity" to it },
-            guide.alcohol?.let { "alcohol" to it },
-            guide.frightening?.let { "frightening" to it }
+            guide?.nudity?.let { "nudity" to it },
+            guide?.violence?.let { "violence" to it },
+            guide?.profanity?.let { "profanity" to it },
+            guide?.alcohol?.let { "alcohol" to it },
+            guide?.frightening?.let { "frightening" to it }
         )
 
         val warnings = entries
@@ -576,16 +606,10 @@ internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: Strin
             }
             .take(5)
 
-        _uiState.update {
-            it.copy(
-                parentalWarnings = warnings,
-                showParentalGuide = false,
-                parentalGuideHasShown = false
-            )
-        }
-
-        if (_uiState.value.isPlaying) {
-            tryShowParentalGuide()
+        val resolvedAge = ageRating.await()
+        ensureActive()
+        if (id == contentId && type == contentType && season == currentSeason && episode == currentEpisode) {
+            _uiState.update { it.copy(playbackAgeRating = resolvedAge, parentalWarnings = warnings) }
         }
     }
 }

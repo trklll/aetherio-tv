@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -52,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -77,9 +77,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -88,6 +88,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.TraktCommentReview
 import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
@@ -129,11 +130,31 @@ fun CommentsSection(
     listState: LazyListState,
     rowEntryFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
-    windowResetKey: String? = null
+    windowResetKey: String? = null,
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     val cardShape = RoundedCornerShape(NuvioTheme.radii.xl)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val firstItemFocusRequester = remember { FocusRequester() }
+    var titleModeHasFocus by remember { mutableStateOf(false) }
+    var episodeModeHasFocus by remember { mutableStateOf(false) }
+    var commentsContentHasFocus by remember { mutableStateOf(false) }
+    val rowHasFocus = titleModeHasFocus || episodeModeHasFocus || commentsContentHasFocus
+    fun reportCombinedRowFocus() {
+        onRowFocusChanged(titleModeHasFocus || episodeModeHasFocus || commentsContentHasFocus)
+    }
+    fun reportTitleModeFocus(hasFocus: Boolean) {
+        titleModeHasFocus = hasFocus
+        reportCombinedRowFocus()
+    }
+    fun reportEpisodeModeFocus(hasFocus: Boolean) {
+        episodeModeHasFocus = hasFocus
+        reportCombinedRowFocus()
+    }
+    fun reportCommentsContentFocus(hasFocus: Boolean) {
+        commentsContentHasFocus = hasFocus
+        reportCombinedRowFocus()
+    }
     val internalTitleModeFocusRequester = remember { FocusRequester() }
     val internalEpisodeModeFocusRequester = remember { FocusRequester() }
     val resolvedTitleModeFocusRequester = titleModeFocusRequester ?: internalTitleModeFocusRequester
@@ -260,7 +281,7 @@ fun CommentsSection(
             Text(
                 text = stringResource(R.string.detail_comments_title),
                 style = MaterialTheme.typography.titleLarge,
-                color = NuvioTheme.colors.TextPrimary
+                color = contentRowTitleColor(rowHasFocus)
             )
         }
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
@@ -287,6 +308,7 @@ fun CommentsSection(
                     downFocusRequester = commentsTargetFocusRequester,
                     leftFocusRequester = if (isRtl) resolvedEpisodeModeFocusRequester else FocusRequester.Cancel,
                     rightFocusRequester = if (isRtl) FocusRequester.Cancel else resolvedEpisodeModeFocusRequester,
+                    onFocusChanged = ::reportTitleModeFocus,
                     onClick = { onCommentsModeSelected(CommentsMode.TITLE) }
                 )
                 CommentModeButton(
@@ -304,6 +326,7 @@ fun CommentsSection(
                     downFocusRequester = commentsTargetFocusRequester,
                     leftFocusRequester = if (isRtl) FocusRequester.Cancel else resolvedTitleModeFocusRequester,
                     rightFocusRequester = if (isRtl) resolvedTitleModeFocusRequester else FocusRequester.Cancel,
+                    onFocusChanged = ::reportEpisodeModeFocus,
                     onClick = {
                         if (commentsMode == CommentsMode.EPISODE && allEpisodes.isNotEmpty()) {
                             showEpisodePicker = true
@@ -321,6 +344,7 @@ fun CommentsSection(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { reportCommentsContentFocus(it.hasFocus) }
                         .then(
                             commentsTargetFocusRequester?.let { Modifier.focusRestorer(it) } ?: Modifier
                         ),
@@ -368,6 +392,7 @@ fun CommentsSection(
                         onClick = onRetry,
                         modifier = Modifier
                             .focusRequester(firstItemFocusRequester)
+                            .onFocusChanged { reportCommentsContentFocus(it.hasFocus) }
                             .then(
                                 if (canToggleEpisodeComments) {
                                     Modifier.focusProperties {
@@ -400,6 +425,7 @@ fun CommentsSection(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .detailRowNavigation()
                         .onPreviewKeyEvent { event ->
                             if (
                                 event.type == KeyEventType.KeyDown &&
@@ -411,6 +437,7 @@ fun CommentsSection(
                         }
                         .onFocusChanged { state ->
                             if (!state.hasFocus) lockCommentFocusId = false
+                            reportCommentsContentFocus(state.hasFocus)
                         }
                         .focusProperties {
                             onEnter = {
@@ -435,7 +462,7 @@ fun CommentsSection(
                                         Modifier
                                     }
                                 )
-                                .focusRequester(commentFocusRequester)
+                                .bigPictureRailFocusTarget(commentFocusRequester)
                                 .then(
                                     if (canToggleEpisodeComments) {
                                         Modifier.focusProperties { up = controlsFocusRequester }
@@ -487,12 +514,14 @@ private fun CommentModeButton(
     downFocusRequester: FocusRequester? = null,
     leftFocusRequester: FocusRequester? = null,
     rightFocusRequester: FocusRequester? = null,
+    onFocusChanged: (Boolean) -> Unit = {},
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
         modifier = Modifier
-            .focusRequester(focusRequester)
+            .bigPictureRailFocusTarget(focusRequester)
+            .onFocusChanged { onFocusChanged(it.hasFocus) }
             .focusProperties {
                 if (upFocusRequester != null) {
                     up = upFocusRequester
@@ -543,12 +572,7 @@ private fun CommentCard(
             containerColor = NuvioTheme.colors.BackgroundCard,
             focusedContainerColor = NuvioTheme.colors.BackgroundCard
         ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = shape
-            )
-        ),
+        border = CardDefaults.border(focusedBorder = Border.None),
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1.02f)
     ) {

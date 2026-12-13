@@ -296,10 +296,6 @@
     <string name="appearance_language_system">Sistemsko privzeto</string>
     <string name="appearance_language_dialog_title">Izberite jezik</string>
     <string name="appearance_language_restart_hint">Ponovno zaženite aplikacijo, da uveljavite spremembo jezika.</string>
-	<!-- Font -->												
-    <string name="appearance_font">Pisava aplikacije</string>
-    <string name="appearance_font_subtitle">Izberite želeno pisavo</string>
-    <string name="appearance_font_dialog_title">Izberite pisavo</string>																			   
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Videz</string>
     <string name="appearance_subtitle">Izberite barvno temo in jezik</string>
@@ -316,8 +312,6 @@
     <string name="appearance_amoled_mode_subtitle">Uporabi čisto črno za ozadja aplikacije</string>
     <string name="appearance_amoled_surfaces_mode">Čisto črne površine</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Naredi tudi kartice, plošče in vsebnike čisto črne</string>
-    <string name="appearance_font_and_language">Pisava in jezik</string>
-    <string name="appearance_font_and_language_subtitle">Izberite pisavo in področne nastavitve, ki se uporabljajo v celotni aplikaciji</string>														  
 	<string name="cd_selected">Izbrano</string>
     <!-- AboutScreen -->
     <string name="about_title">O aplikaciji</string>
@@ -1717,8 +1711,7 @@
     <string name="collections_valid_summary">%1$d zbirk, %2$d map</string>
     <string name="collections_confirm_import">Potrdi uvoz</string>
     <string name="collections_folder_count">%1$d map(e)</string>
-	
-	
+
 	
 	<!-- Collection Editor -->						  
 	<string name="collections_editor_row_title">Naslov vrstice</string>

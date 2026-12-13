@@ -3,6 +3,7 @@
 package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.components.contentRowTitleColor
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.core.AnimationSpec
@@ -549,11 +550,7 @@ internal fun ModernRowSection(
         }
         val rowTitle = row.title
         // Aetherio: the row title stays quiet until the row owns focus.
-        val textColor = if (isActiveRow()) {
-            NuvioTheme.colors.TextPrimary
-        } else {
-            NuvioTheme.colors.TextPrimary.copy(alpha = 0.4f)
-        }
+        val textColor = contentRowTitleColor(isActiveRow())
         val textModifier = remember(rowTitleBottom) {
             Modifier.padding(start = 52.dp, bottom = rowTitleBottom)
         }
@@ -1408,16 +1405,7 @@ private fun ModernCarouselCard(
                 Box(modifier = mediaLayerModifier) {
                     val isPlaceholderItem = item.imageUrl.isPlaceholder()
                     if (isPlaceholderItem) {
-                        // Horizontal sweeping shimmer for placeholder cards
-                        val effectivePlaceholderShimmerOffsetState =
-                            placeholderShimmerOffsetState ?: rememberPlaceholderShimmerOffsetState(
-                                label = "placeholderShimmer"
-                            )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .placeholderCardShimmer(effectivePlaceholderShimmerOffsetState)
-                        )
+                        Box(Modifier.fillMaxSize().background(Color(0xFF24262B)))
                     } else if (hasImage) {
                         AsyncImage(
                             model = imageModel,

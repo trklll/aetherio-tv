@@ -17,17 +17,24 @@ import com.nuvio.tv.data.remote.api.TmdbDiscoverResponse
 import com.nuvio.tv.data.remote.api.TmdbDiscoverResult
 import com.nuvio.tv.data.remote.api.TmdbEpisode
 import com.nuvio.tv.data.remote.api.TmdbImagesResponse
+import com.nuvio.tv.data.remote.api.TmdbImage
+import com.nuvio.tv.data.remote.api.TmdbMovieReleaseDateCountry
+import com.nuvio.tv.data.remote.api.TmdbMovieReleaseDateItem
 import com.nuvio.tv.data.remote.api.TmdbMovieReleaseDatesResponse
 import com.nuvio.tv.data.remote.api.TmdbNetwork
 import com.nuvio.tv.data.remote.api.TmdbNetworkDetailsResponse
 import com.nuvio.tv.data.remote.api.TmdbPersonCreditCast
 import com.nuvio.tv.data.remote.api.TmdbPersonCreditsResponse
 import com.nuvio.tv.data.remote.api.TmdbPersonResponse
+import com.nuvio.tv.data.remote.api.TmdbRecommendationResult
+import com.nuvio.tv.data.remote.api.TmdbRecommendationsResponse
 import com.nuvio.tv.data.remote.api.TmdbSeasonResponse
 import com.nuvio.tv.data.remote.api.TmdbSeasonSummary
 import com.nuvio.tv.data.remote.api.TmdbTvContentRatingsResponse
+import com.nuvio.tv.data.remote.api.TmdbTvContentRatingItem
 import com.nuvio.tv.data.remote.api.TmdbVideosResponse
 import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.PosterShape
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -50,6 +57,138 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TmdbMetadataServiceTest {
+    @Test
+    fun `playback prefers the first numeric movie certification in the Big Picture region order`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getMovieReleaseDates(42, any()) } returns Response.success(
+            TmdbMovieReleaseDatesResponse(
+                listOf(
+                    TmdbMovieReleaseDateCountry("US", listOf(TmdbMovieReleaseDateItem("PG-13"))),
+                    TmdbMovieReleaseDateCountry("MX", listOf(TmdbMovieReleaseDateItem("15+"))),
+                    TmdbMovieReleaseDateCountry(
+                        "ES",
+                        listOf(TmdbMovieReleaseDateItem(""), TmdbMovieReleaseDateItem("12"))
+                    )
+                )
+            )
+        )
+
+        assertEquals("12+", TmdbMetadataService(api).fetchPlaybackAgeRating(42, "movie"))
+    }
+
+    @Test
+    fun `playback uses a numeric series rating outside the preferred regions if needed`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getTvContentRatings(42, any()) } returns Response.success(
+            TmdbTvContentRatingsResponse(
+                listOf(TmdbTvContentRatingItem("US", "TV-MA"), TmdbTvContentRatingItem("JP", "15"))
+            )
+        )
+
+        assertEquals("15+", TmdbMetadataService(api).fetchPlaybackAgeRating(42, "series"))
+    }
+
+    @Test
+    fun `fetchLogo chooses the localized movie logo`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getMovieImages(42, any(), any()) } returns Response.success(
+            TmdbImagesResponse(
+                logos = listOf(
+                    TmdbImage(filePath = "/logo-en.png", iso6391 = "en"),
+                    TmdbImage(filePath = "/logo-es.png", iso6391 = "es", iso31661 = "ES")
+                )
+            )
+        )
+
+        val logo = TmdbMetadataService(api).fetchLogo("42", ContentType.MOVIE, "es-ES")
+
+        assertEquals("https://image.tmdb.org/t/p/w500/logo-es.png", logo)
+        coVerify(exactly = 1) { api.getMovieImages(42, any(), "es,es-ES,en,null") }
+    }
+
+    @Test
+    fun `fetchLogo uses the tv images endpoint for series`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getTvImages(77, any(), any()) } returns Response.success(
+            TmdbImagesResponse(logos = listOf(TmdbImage(filePath = "/show-logo.png", iso6391 = "en")))
+        )
+
+        val logo = TmdbMetadataService(api).fetchLogo("77", ContentType.SERIES, "en")
+
+        assertEquals("https://image.tmdb.org/t/p/w500/show-logo.png", logo)
+        coVerify(exactly = 1) { api.getTvImages(77, any(), "en,en,en,null") }
+    }
+
+    @Test
+    fun `fetchMoreLikeThis uses TMDB posters and keeps backdrops separate`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getMovieRecommendations(10, any(), "es-ES") } returns Response.success(
+            TmdbRecommendationsResponse(
+                listOf(
+                    TmdbRecommendationResult(
+                        id = 101,
+                        title = "Película relacionada",
+                        originalLanguage = "es",
+                        posterPath = "/movie-poster.jpg",
+                        backdropPath = "/movie-backdrop.jpg",
+                        voteAverage = 8.0,
+                        voteCount = 100
+                    ),
+                    TmdbRecommendationResult(
+                        id = 102,
+                        title = "Solo tiene fondo",
+                        originalLanguage = "es",
+                        backdropPath = "/backdrop-only.jpg",
+                        voteAverage = 8.0,
+                        voteCount = 100
+                    )
+                )
+            )
+        )
+        coEvery { api.getMovieSimilar(10, any(), "es-ES") } returns Response.success(
+            TmdbRecommendationsResponse(emptyList())
+        )
+        coEvery { api.getMovieImages(101, any(), "es,es-ES,en,null") } returns Response.success(
+            TmdbImagesResponse()
+        )
+        coEvery { api.getTvRecommendations(20, any(), "es-ES") } returns Response.success(
+            TmdbRecommendationsResponse(
+                listOf(
+                    TmdbRecommendationResult(
+                        id = 202,
+                        name = "Serie relacionada",
+                        mediaType = "tv",
+                        originalLanguage = "es",
+                        posterPath = "/series-poster.jpg",
+                        backdropPath = "/series-backdrop.jpg",
+                        voteAverage = 8.0,
+                        voteCount = 100
+                    )
+                )
+            )
+        )
+        coEvery { api.getTvSimilar(20, any(), "es-ES") } returns Response.success(
+            TmdbRecommendationsResponse(emptyList())
+        )
+        coEvery { api.getTvImages(202, any(), "es,es-ES,en,null") } returns Response.success(
+            TmdbImagesResponse()
+        )
+
+        val service = TmdbMetadataService(api)
+        val movies = service.fetchMoreLikeThis("10", ContentType.MOVIE, "es-ES")
+        val series = service.fetchMoreLikeThis("20", ContentType.SERIES, "es-ES")
+
+        assertEquals(1, movies.size)
+        assertEquals("https://image.tmdb.org/t/p/w780/movie-poster.jpg", movies.single().poster)
+        assertEquals("https://image.tmdb.org/t/p/w1280/movie-backdrop.jpg", movies.single().background)
+        assertEquals(PosterShape.POSTER, movies.single().posterShape)
+        assertEquals("https://image.tmdb.org/t/p/w1280/movie-backdrop.jpg", movies.single().landscapePoster)
+        assertEquals(1, series.size)
+        assertEquals("https://image.tmdb.org/t/p/w780/series-poster.jpg", series.single().poster)
+        assertEquals("https://image.tmdb.org/t/p/w1280/series-backdrop.jpg", series.single().background)
+        assertEquals(ContentType.SERIES, series.single().type)
+        assertEquals(PosterShape.POSTER, series.single().posterShape)
+    }
 
     @Test
     fun `fetchEnrichment maps tmdb ids onto production and network companies`() = runTest {

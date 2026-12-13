@@ -316,12 +316,8 @@
     <string name="appearance_language_dialog_title">Kies taal</string>
     <string name="appearance_language_restart_hint">Herstart de app om de taalwijziging toe te passen.</string>
 
-    <string name="appearance_font">App-lettertype</string>
-    <string name="appearance_font_subtitle">Kies je gewenste lettertype</string>
-    <string name="appearance_font_dialog_title">Kies lettertype</string>
-
     <string name="appearance_title">Weergave</string>
-    <string name="appearance_subtitle">Kies je kleurenthema, lettertype en taal</string>
+    <string name="appearance_subtitle">Kies je kleurenthema en taal</string>
     <string name="appearance_color_theme">Kleurthema</string>
     <string name="appearance_color_theme_subtitle">Kies de accentkleur die in de hele app wordt gebruikt</string>
     <string name="theme_color_gold">Goud</string>
@@ -380,8 +376,6 @@
     <string name="settings_style_zen_desc">Eenvoudige, vlakke indeling</string>
     <string name="settings_style_horizon">Bovenbalk</string>
     <string name="settings_style_horizon_desc">Navigatietabbladen bovenaan</string>
-    <string name="appearance_font_and_language">Lettertype en taal</string>
-    <string name="appearance_font_and_language_subtitle">Kies het lettertype en de taal die in de hele app worden gebruikt</string>
     <string name="cd_selected">Geselecteerd</string>
 
     <string name="about_title">Over</string>
@@ -1069,7 +1063,6 @@
     <string name="layout_reset_default">Herstellen naar standaard</string>
     <string name="layout_custom">Aangepast</string>
 
-
     <string name="mdblist_title">MDBList-beoordelingen</string>
     <string name="mdblist_subtitle">Configureer externe beoordelingen in de detail-hero</string>
     <string name="mdblist_enable_title">MDBList-beoordelingen inschakelen</string>
@@ -1522,7 +1515,6 @@
     <string name="profile_pin_overlay_forgot_hint">Pincode vergeten? Stel deze opnieuw in via je Nuvio-account op de Nuvio-website.</string>
     <string name="profile_pin_overlay_back_hint">Druk op terug om te annuleren</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Add-ons instellen</string>
     <string name="essential_addon_setup_subtitle">Installeer één add-on om te beginnen met streamen. Je kunt er later meer toevoegen via Add-ons.</string>
@@ -1586,7 +1578,6 @@
     <string name="catalog_order_disabled_on_home">Uitgeschakeld op het startscherm</string>
     <string name="catalog_order_enable">Inschakelen</string>
     <string name="catalog_order_disable">Uitschakelen</string>
-
 
     <string name="stream_retry">Opnieuw proberen</string>
     <string name="stream_no_streams">Geen streams gevonden</string>
@@ -1679,7 +1670,6 @@
     <string name="player_more_aspect_ratio">Beeldverhouding</string>
     <string name="player_more_open_external">Openen in externe speler</string>
     <string name="player_error_no_stream_url">Geen stream-URL opgegeven</string>
-
 
     <string name="stream_info_section_source">BRON</string>
     <string name="stream_info_section_file">BESTAND</string>
@@ -1825,7 +1815,6 @@
     <string name="skip_generic">Overslaan</string>
     <string name="display_mode_refresh">Vernieuwen</string>
     <string name="display_mode_resolution">Resolutie</string>
-
 
     <string name="search_keyboard_hint">Druk op Gereed op het toetsenbord om te zoeken</string>
     <string name="search_placeholder">Zoek films &amp; series</string>

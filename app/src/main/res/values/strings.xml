@@ -259,6 +259,7 @@
     <string name="detail_comments_badge_rating">%1$d/10</string>
     <string name="detail_comments_likes">%1$d likes</string>
     <string name="tmdb_entity_kind_company">Production Company</string>
+    <string name="tmdb_entity_company_description_fallback">%1$s is a production company%2$s%3$s. Explore its movies and related shows available on Aetherio.</string>
     <string name="tmdb_entity_kind_network">Network</string>
     <string name="tmdb_entity_rail_popular">Popular</string>
     <string name="tmdb_entity_rail_top_rated">Top Rated</string>
@@ -319,12 +320,8 @@
     <string name="appearance_language_dialog_title">Choose Language</string>
     <string name="appearance_language_restart_hint">Restart the app to apply the language change.</string>
 
-    <string name="appearance_font">App Font</string>
-    <string name="appearance_font_subtitle">Choose your preferred font</string>
-    <string name="appearance_font_dialog_title">Choose Font</string>
-
     <string name="appearance_title">Appearance</string>
-    <string name="appearance_subtitle">Choose your color theme, font and language</string>
+    <string name="appearance_subtitle">Choose your color theme and language</string>
     <string name="appearance_color_theme">Color Theme</string>
     <string name="appearance_color_theme_subtitle">Pick the accent color used across the app</string>
     <string name="theme_color_gold">Gold</string>
@@ -403,8 +400,6 @@
     <string name="settings_style_zen_desc">Simple, flat layout</string>
     <string name="settings_style_horizon">Top Bar</string>
     <string name="settings_style_horizon_desc">Navigation tabs at the top</string>
-    <string name="appearance_font_and_language">Font and Language</string>
-    <string name="appearance_font_and_language_subtitle">Choose the typeface and locale used throughout the app</string>
     <string name="cd_selected">Selected</string>
 
     <string name="about_title">About</string>
@@ -534,6 +529,7 @@
     <string name="external_auto_next_loading">Loading next episode…</string>
     <string name="essential_p2p_streams">P2P streams</string>
     <string name="essential_p2p_streams_subtitle">Allow peer-to-peer stream sources.</string>
+    <string name="p2p_always_enabled_subtitle">Peer-to-peer sources stay enabled for torrent playback.</string>
     <string name="essential_subtitle_language_subtitle">Preferred subtitle language.</string>
     <string name="essential_audio_language_subtitle">Preferred audio language.</string>
     <!-- Account / sign-in error messages -->
@@ -1230,7 +1226,6 @@
     <string name="web_custom_poster_loading">Loading…</string>
     <string name="web_custom_poster_placeholders_info">Placeholders: {id} passes all content IDs. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} target a single ID type - if unavailable, the original poster is kept. {imdb_id|tmdb_id|kitsu_id} declares supported ID types - the matching one is used, or the original poster is kept. Add ? to make a placeholder optional, resolving to empty instead of skipping: {imdb_id?}. Other placeholders: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Sync watched history and playback progress across devices</string>
     <string name="mdblist_connected_as">Connected as %1$s</string>
@@ -1722,7 +1717,6 @@
     <string name="profile_pin_overlay_forgot_hint">Forgot PIN? Reset it from your Nuvio account on nuvio website.</string>
     <string name="profile_pin_overlay_back_hint">Press back to cancel</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Set up add-ons</string>
     <string name="essential_addon_setup_subtitle">Install one add-on to start streaming. You can add more later from Addons.</string>
@@ -1787,7 +1781,6 @@
     <string name="catalog_order_disabled_on_home">Disabled on Home</string>
     <string name="catalog_order_enable">Enable</string>
     <string name="catalog_order_disable">Disable</string>
-
 
     <string name="stream_retry">Retry</string>
     <string name="stream_no_streams">No streams found</string>
@@ -1871,7 +1864,11 @@
     <string name="subtitle_timing_captured_at">Captured at %1$s</string>
     <string name="subtitle_timing_capturing">Capturing…</string>
 
+    <string name="player_context_speed">Speed</string>
+    <string name="player_context_subtitles_off">Off</string>
+
     <!-- ParentalGuideOverlay -->
+    <string name="player_content_warning_with_severity" translatable="false">%1$s (%2$s)</string>
     <string name="parental_nudity">Nudity</string>
     <string name="parental_violence">Violence</string>
     <string name="parental_profanity">Profanity</string>
@@ -1906,7 +1903,6 @@
     <string name="player_more_open_external">Open in External Player</string>
     <string name="player_error_no_stream_url">No stream URL provided</string>
 
-
     <string name="stream_info_section_source">SOURCE</string>
     <string name="stream_info_section_file">FILE</string>
     <string name="stream_info_section_video">VIDEO</string>
@@ -1934,6 +1930,18 @@
     <string name="sources_close">Close</string>
     <string name="sources_playing">Playing</string>
     <string name="sources_no_streams">No streams found</string>
+    <string name="sources_presented_by">Presented by %1$s</string>
+    <string name="sources_priority">Priority</string>
+    <string name="sources_seeders_count">%1$d seeders</string>
+    <string name="sources_seeders_unknown">Seeders unreported</string>
+    <string name="sources_torrent">Torrent</string>
+    <string name="sources_size_detail">Size: %1$s</string>
+    <string name="sources_size_with_folder">Size: %1$s / %2$s</string>
+    <string name="sources_folder_size_detail">Folder: %1$s</string>
+    <string name="sources_indexer_detail">Indexer: %1$s</string>
+    <string name="sources_duration_detail">Duration: %1$s</string>
+    <string name="sources_languages_detail">Languages: %1$s</string>
+    <string name="sources_subtitles_detail">Subtitles: %1$s</string>
 
     <string name="episodes_panel_close">Close</string>
     <string name="episodes_panel_back">Back</string>
@@ -2022,6 +2030,7 @@
     <string name="panel_failed_load_episodes">Failed to load episodes</string>
 
     <string name="pause_you_are_watching">You\'re watching</string>
+    <string name="player_pause_summary_no_description">No description available for this content.</string>
     <string name="pause_cast_label">Cast</string>
     <string name="pause_back_to_details">Back to details</string>
     <string name="pause_as_character">as %1$s</string>
@@ -2060,7 +2069,6 @@
     <string name="skip_generic">Skip</string>
     <string name="display_mode_refresh">Refresh</string>
     <string name="display_mode_resolution">Resolution</string>
-
 
     <string name="search_keyboard_hint">Press Done on the keyboard to search</string>
     <string name="search_placeholder">Search movies &amp; series</string>
@@ -3436,4 +3444,16 @@
     <string name="autosync_label_synced">Auto synced</string>
     <string name="stream_resume_from_time">Resume from %1$s</string>
     <string name="stream_resume_from_percent">Resume from %1$d%%</string>
+    <string name="player_error_provider_dns">This device could not resolve the source’s server address (DNS). [%1$s]</string>
+    <string name="player_error_provider_tls">This device could not establish a verified HTTPS connection to the source. [%1$s]</string>
+    <string name="player_error_decoder_capabilities">The source’s video format exceeds this device’s decoder capabilities. [%1$s]</string>
+    <string name="search_discover_suggestions">Discover by theme</string>
+    <string name="bp_rail_profile">Profile</string>
+    <string name="bp_rail_party">Party</string>
+    <string name="bp_rail_switch_profile">Switch profile</string>
+    <string name="cd_seek_back_10">Seek back 10 seconds</string>
+    <string name="cd_seek_forward_10">Seek forward 10 seconds</string>
+    <string name="picker_select_source">Select source</string>
+    <string name="picker_all_sources">All</string>
+    <string name="picker_ends_at">Ends at %1$s</string>
 </resources>

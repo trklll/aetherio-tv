@@ -39,19 +39,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
@@ -92,7 +93,8 @@ fun CastSection(
     onRestoreFocusHandled: () -> Unit = {},
     onCastMemberFocused: (MetaCastMember) -> Unit = {},
     onCastMemberClick: (MetaCastMember) -> Unit = {},
-    windowResetKey: String? = null
+    windowResetKey: String? = null,
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     if (cast.isEmpty() && leadingCast.isEmpty()) return
 
@@ -197,8 +199,9 @@ fun CastSection(
         holdEnterRowScrollSuppress = false
     }
 
-    val itemWidth = 150.dp
-    val cardSize = 100.dp
+    val layout = currentBigPictureDetailLayout()
+    val itemWidth = layout.dp(194)
+    val cardSize = layout.dp(159)
     val hasTitle = title.isNotBlank()
     val currentUpFocusRequester by rememberUpdatedState(upFocusRequester)
     val currentDownFocusRequester by rememberUpdatedState(downFocusRequester)
@@ -215,7 +218,7 @@ fun CastSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = if (hasTitle) 20.dp else NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.sm)
+            .padding(top = if (hasTitle) layout.dp(16) else 0.dp)
             .onGloballyPositioned { coords ->
                 val bounds = coords.boundsInWindow()
                 val next = bounds.top >= -1f &&
@@ -239,10 +242,12 @@ fun CastSection(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
+                .detailRowNavigation()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .onFocusChanged { state ->
                     val entered = state.hasFocus && !rowHasFocus
                     rowHasFocus = state.hasFocus
+                    onRowFocusChanged(state.hasFocus)
                     if (entered && !restorePending && sectionVerticallyOnScreen) {
                         holdEnterRowScrollSuppress = true
                         enterRowHoldToken += 1
@@ -257,11 +262,10 @@ fun CastSection(
                 }
                 .focusGroup(),
             state = listState,
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(6)),
             horizontalArrangement = Arrangement.Start
         ) {
-            val standardGap = NuvioTheme.spacing.sm
-            val deadSpace = itemWidth - cardSize
+            val standardGap = layout.dp(25)
 
             if (leadingCast.isNotEmpty()) {
                 itemsIndexed(
@@ -283,7 +287,7 @@ fun CastSection(
                         CastMemberItem(
                             member = member,
                             modifier = Modifier
-                                .focusRequester(focusRequester)
+                                .bigPictureRailFocusTarget(focusRequester)
                                 .then(itemFocusPropertiesModifier),
                             itemWidth = itemWidth,
                             cardSize = cardSize,
@@ -303,15 +307,17 @@ fun CastSection(
             if (leadingCast.isNotEmpty() && cast.isNotEmpty()) {
                 item(key = CAST_ROLE_DIVIDER_ID) {
                     Box(
-                        modifier = Modifier.height(cardSize),
+                        modifier = Modifier
+                            .width(standardGap)
+                            .height(cardSize),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(NuvioTheme.spacing.hairline)
-                                .height(72.dp)
-                                .offset(x = -deadSpace / 2)
-                                .background(NuvioTheme.colors.SurfaceVariant.copy(alpha = 0.9f))
+                                .height(layout.dp(72))
+                                .clip(CircleShape)
+                                .background(NuvioTheme.colors.Border.copy(alpha = 0.8f))
                         )
                     }
                 }
@@ -334,7 +340,7 @@ fun CastSection(
                     CastMemberItem(
                         member = member,
                         modifier = Modifier
-                            .focusRequester(focusRequester)
+                                .bigPictureRailFocusTarget(focusRequester)
                             .then(itemFocusPropertiesModifier),
                         itemWidth = itemWidth,
                         cardSize = cardSize,
@@ -438,10 +444,10 @@ private fun CastMemberItem(
     val cardSizePx = remember(cardSize, density) {
         with(density) { cardSize.roundToPx() }
     }
-    val typography = MaterialTheme.typography
-    val nameStyle = remember(typography) { typography.labelMedium }
-    val characterStyle = remember(typography) { typography.labelSmall }
-    val initialsStyle = remember(typography) { typography.titleLarge }
+    val layout = currentBigPictureDetailLayout()
+    val nameStyle = detailTextStyle(14, 18, androidx.compose.ui.text.font.FontWeight.SemiBold)
+    val characterStyle = detailTextStyle(12, 16, androidx.compose.ui.text.font.FontWeight.Medium)
+    val initialsStyle = detailTextStyle(42, 44, androidx.compose.ui.text.font.FontWeight.Black)
     val photo = member.photo
     val photoModel = remember(context, photo, cardSizePx) {
         photo?.takeIf { it.isNotBlank() }?.let { url ->
@@ -465,7 +471,7 @@ private fun CastMemberItem(
 
     Column(
         modifier = Modifier.width(itemWidth),
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // The visible name/character live in the sibling Column below and the portrait carries the
         // photo's description, so the focusable card replaces all of them with one stable name:
@@ -479,7 +485,7 @@ private fun CastMemberItem(
             onClick = onClick,
             modifier = modifier
                 .size(cardSize)
-                .align(Alignment.Start)
+                .align(Alignment.CenterHorizontally)
                 .onFocusChanged { state ->
                     isFocused = state.isFocused
                     if (state.isFocused) onFocused()
@@ -495,12 +501,8 @@ private fun CastMemberItem(
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
-            border = CardDefaults.border(
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = CircleShape
-                )
-            )
+            border = CardDefaults.border(focusedBorder = Border.None),
+            scale = CardDefaults.scale(focusedScale = 1.05f)
         ) {
             Box(
                 modifier = Modifier
@@ -513,7 +515,7 @@ private fun CastMemberItem(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val currentBgColor = if (isFocused) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.SurfaceVariant
+                val currentBgColor = Color(0xFF797979)
                 val bgPainter = remember(currentBgColor) { androidx.compose.ui.graphics.painter.ColorPainter(currentBgColor) }
 
                 if (photoModel != null) {
@@ -532,7 +534,8 @@ private fun CastMemberItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = member.name.firstOrNull()?.uppercase() ?: "?",
+                            text = member.name.split(' ').filter(String::isNotBlank).take(2)
+                                .joinToString("") { it.take(1).uppercase() },
                             style = initialsStyle,
                             color = NuvioTheme.colors.TextPrimary
                         )
@@ -541,7 +544,7 @@ private fun CastMemberItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(layout.dp(9)))
 
         Column(
             modifier = Modifier
@@ -551,7 +554,9 @@ private fun CastMemberItem(
             Text(
                 text = member.name,
                 style = nameStyle,
-                color = NuvioTheme.colors.TextSecondary,
+                color = Color.White,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -570,8 +575,10 @@ private fun CastMemberItem(
                     style = characterStyle.copy(
                         textDirection = displayCharacter.contentTextDirection()
                     ),
-                    color = NuvioTheme.colors.TextTertiary,
-                    maxLines = 1,
+                    color = Color.White.copy(alpha = if (isFocused) 1f else 0.56f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

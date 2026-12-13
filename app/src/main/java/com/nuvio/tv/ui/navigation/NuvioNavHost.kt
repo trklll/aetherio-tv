@@ -25,12 +25,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.nuvio.tv.core.build.AppFeaturePolicy
-import com.nuvio.tv.core.party.PartyMedia
-import com.nuvio.tv.domain.model.ExperienceMode
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.ui.screens.CatalogSeeAllScreen
 import com.nuvio.tv.ui.screens.ExperienceModeSelectionScreen
-import com.nuvio.tv.ui.screens.LayoutSelectionScreen
 import com.nuvio.tv.ui.screens.detail.MetaDetailsScreen
 import com.nuvio.tv.ui.screens.home.HomeScreen
 import com.nuvio.tv.ui.screens.addon.AddonManagerScreen
@@ -40,15 +37,15 @@ import com.nuvio.tv.ui.screens.player.PlayerExitReason
 import com.nuvio.tv.ui.screens.player.PlayerScreen
 import com.nuvio.tv.ui.screens.player.PostPlayRecommendation
 import com.nuvio.tv.ui.screens.player.playerBackOpensCurrentEpisodeStreams
-import com.nuvio.tv.ui.screens.party.PartyScreen
 import com.nuvio.tv.ui.screens.plugin.PluginScreen
-import com.nuvio.tv.ui.screens.search.DiscoverScreen
 import com.nuvio.tv.ui.screens.search.SearchScreen
 import com.nuvio.tv.ui.screens.settings.AboutScreen
 import com.nuvio.tv.ui.screens.settings.LayoutSettingsScreen
 import com.nuvio.tv.ui.screens.settings.LicensesAttributionsScreen
 import com.nuvio.tv.ui.screens.settings.PlaybackSettingsScreen
 import com.nuvio.tv.ui.screens.settings.SettingsScreen
+import com.nuvio.tv.ui.screens.account.SyncCodeClaimScreen
+import com.nuvio.tv.ui.screens.account.SyncCodeGenerateScreen
 import com.nuvio.tv.ui.screens.settings.SupportersContributorsScreen
 import com.nuvio.tv.ui.screens.settings.ThemeSettingsScreen
 import com.nuvio.tv.ui.screens.settings.TrackingSettingsScreen
@@ -65,7 +62,9 @@ import com.nuvio.tv.ui.screens.home.HeroBackdropState
 fun NuvioNavHost(
     navController: NavHostController,
     startDestination: String = Screen.Home.route,
-    hideBuiltInHeaders: Boolean = false
+    hideBuiltInHeaders: Boolean = false,
+    activeProfileAvatarUrl: String? = null,
+    onSwitchProfile: () -> Unit = {}
 ) {
     PlaybackAvailabilityProvider {
         // The NavController keeps its back stack ViewModels in the store of the owner it is
@@ -73,7 +72,7 @@ fun NuvioNavHost(
         val navViewModelStoreOwner = LocalNavViewModelStoreOwner.current
             ?: checkNotNull(LocalViewModelStoreOwner.current)
         CompositionLocalProvider(LocalViewModelStoreOwner provides navViewModelStoreOwner) {
-            PlaybackNavHost(navController, startDestination, hideBuiltInHeaders)
+            PlaybackNavHost(navController, startDestination, hideBuiltInHeaders, activeProfileAvatarUrl, onSwitchProfile)
         }
     }
 }
@@ -82,7 +81,9 @@ fun NuvioNavHost(
 private fun PlaybackNavHost(
     navController: NavHostController,
     startDestination: String,
-    hideBuiltInHeaders: Boolean
+    hideBuiltInHeaders: Boolean,
+    activeProfileAvatarUrl: String?,
+    onSwitchProfile: () -> Unit
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val context = LocalContext.current
@@ -92,26 +93,6 @@ private fun PlaybackNavHost(
 
     fun isPlayerToStream(from: String, to: String): Boolean {
         return from.startsWith("player/") && to.startsWith("stream/")
-    }
-
-    fun openPartyMedia(media: PartyMedia) {
-        if (navController.currentDestination?.route?.startsWith("player/") == true) navController.popBackStack()
-        navController.navigate(
-            Screen.Stream.createRoute(
-                videoId = media.videoId ?: media.metaId,
-                contentType = media.type,
-                title = media.title,
-                poster = media.poster,
-                backdrop = media.background,
-                logo = media.logo,
-                season = media.season,
-                episode = media.episode,
-                episodeName = media.episodeTitle,
-                contentId = media.metaId,
-                contentName = media.title,
-                manualSelection = true
-            )
-        )
     }
 
     NavHost(
@@ -168,13 +149,8 @@ private fun PlaybackNavHost(
     ) {
         composable(Screen.ExperienceModeSelection.route) {
             ExperienceModeSelectionScreen(
-                onContinue = { mode ->
-                    val destination = if (mode == ExperienceMode.ESSENTIAL) {
-                        Screen.Home.route
-                    } else {
-                        Screen.LayoutSelection.route
-                    }
-                    navController.navigate(destination) {
+                onContinue = {
+                    navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.ExperienceModeSelection.route) { inclusive = true }
                     }
                 }
@@ -182,13 +158,11 @@ private fun PlaybackNavHost(
         }
 
         composable(Screen.LayoutSelection.route) {
-            LayoutSelectionScreen(
-                onContinue = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.LayoutSelection.route) { inclusive = true }
-                    }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.LayoutSelection.route) { inclusive = true }
                 }
-            )
+            }
         }
 
         composable(Screen.Home.route) {
@@ -283,8 +257,30 @@ private fun PlaybackNavHost(
                 onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
                     navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
                 },
+                onOpenPlatform = { platform ->
+                    navController.navigate(Screen.Platform.createRoute(platform)) { launchSingleTop = true }
+                },
                 onNavigateToFolderDetail = { collectionId, folderId ->
                     navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
+                }
+            )
+        }
+
+        composable(
+            route = Screen.Platform.route,
+            arguments = listOf(
+                navArgument("platformId") { type = NavType.StringType },
+                navArgument("sagaId") { type = NavType.IntType; defaultValue = 0 }
+            )
+        ) {
+            com.nuvio.tv.ui.screens.platform.StreamingPlatformScreen(
+                onOpenSaga = { platform, sagaId ->
+                    navController.navigate(Screen.Platform.createRoute(platform, sagaId))
+                },
+                onOpenTitle = { item ->
+                    navController.navigate(
+                        Screen.Detail.createRoute(item.id, item.apiType, heroBackdropUrl = item.background)
+                    )
                 }
             )
         }
@@ -649,7 +645,8 @@ private fun PlaybackNavHost(
                                 contentLanguage = playbackInfo.contentLanguage,
                                 profileId = playbackInfo.profileId,
                                 audioDelayMs = playbackInfo.audioDelayMs,
-                                audioDelayLanguage = playbackInfo.audioDelayLanguage
+                                audioDelayLanguage = playbackInfo.audioDelayLanguage,
+                                formatBadges = playbackInfo.formatBadges
                             )
                         )
                     }
@@ -692,7 +689,8 @@ private fun PlaybackNavHost(
                                 contentLanguage = playbackInfo.contentLanguage,
                                 profileId = playbackInfo.profileId,
                                 audioDelayMs = playbackInfo.audioDelayMs,
-                                audioDelayLanguage = playbackInfo.audioDelayLanguage
+                                audioDelayLanguage = playbackInfo.audioDelayLanguage,
+                                formatBadges = playbackInfo.formatBadges
                             )
                         ) {
                             popUpTo(Screen.Stream.route) { inclusive = true }
@@ -856,6 +854,11 @@ private fun PlaybackNavHost(
                     defaultValue = null
                 },
                 navArgument("audioDelayLanguage") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("formatBadges") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
@@ -1143,7 +1146,6 @@ private fun PlaybackNavHost(
                         playOnLoad = false
                     )
                 },
-                onOpenPartyMedia = ::openPartyMedia,
                 onPlaybackErrorBack = {
                     val returnedToStream = popBackToStream()
                     if (!returnedToStream) {
@@ -1204,103 +1206,70 @@ private fun PlaybackNavHost(
                         )
                     )
                 },
-                onNavigateToSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(
-                        Screen.CatalogSeeAll.createRoute(catalogId, addonId, type, fromSearch = true)
-                    )
-                },
-                onOpenDiscover = { navController.navigate(Screen.Discover.route) }
-            )
-        }
-
-        composable(Screen.Discover.route) {
-            DiscoverScreen(
-                showBuiltInHeader = !hideBuiltInHeaders,
-                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
-                    val heroBackdrop = HeroBackdropState.consumeAndClear()
-                    navController.navigate(
-                        Screen.Detail.createRoute(
-                            itemId = itemId,
-                            itemType = itemType,
-                            addonBaseUrl = addonBaseUrl,
-                            heroBackdropUrl = heroBackdrop
-                        )
-                    )
+                onNavigateToPerson = { id, name, preferCrew ->
+                    navController.navigate(Screen.CastDetail.createRoute(id, name, preferCrew))
                 }
             )
         }
 
         composable(Screen.Library.route) {
             LibraryScreen(
-                showBuiltInHeader = !hideBuiltInHeaders,
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     navController.navigate(Screen.Detail.createRoute(itemId, itemType, addonBaseUrl))
-                },
-                onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
-                },
-                onCloudPlaybackResolved = { info ->
-                    val filename = info.filename ?: info.file.name
-                    navController.navigate(
-                        Screen.Player.createRoute(
-                            streamUrl = info.url,
-                            title = filename,
-                            streamName = filename,
-                            contentType = "cloud",
-                            contentName = info.item.name,
-                            videoId = "${info.item.stableKey}:${info.file.stableKey}",
-                            season = 1,
-                            episode = info.sequenceIndex + 1,
-                            episodeTitle = filename,
-                            filename = filename,
-                            videoSize = info.videoSizeBytes,
-                            addonName = info.item.providerName,
-                            streamDescription = info.item.name,
-                            cloudSessionToken = info.sessionToken
-                        )
-                    )
                 }
             )
         }
 
         composable(Screen.Settings.route) {
             SettingsScreen(
-                showBuiltInHeader = !hideBuiltInHeaders,
+                activeAvatarUrl = activeProfileAvatarUrl,
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onNavigateToPlugins = { navController.navigate(Screen.Plugins.route) },
-                onNavigateToManageProfiles = { navController.navigate(Screen.ManageProfiles.route) },
+                onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
+                onManageProfile = { id -> navController.navigate(Screen.ManageProfiles.createRoute(id)) },
+                onCreateProfile = { navController.navigate(Screen.CreateProfile.route) },
+                onSwitchProfile = onSwitchProfile,
+                onClaimSyncCode = { navController.navigate(Screen.SyncCodeClaim.route) },
+                onGenerateSyncCode = { navController.navigate(Screen.SyncCodeGenerate.route) },
                 onNavigateToSupportersContributors = {
                     navController.navigate(Screen.SupportersContributors.route)
                 },
                 onNavigateToLicensesAttributions = {
                     navController.navigate(Screen.LicensesAttributions.route)
                 },
-                onNavigateToWatchParty = { navController.navigate(Screen.WatchParty.createRoute()) }
             )
         }
 
         composable(
-            route = Screen.WatchParty.route,
-            arguments = listOf(
-                navArgument("code") {
-                    type = NavType.StringType
-                    defaultValue = ""
-                }
-            )
-        ) { backStackEntry ->
-            PartyScreen(
-                initialCode = backStackEntry.arguments?.getString("code").orEmpty(),
-                onBackPress = { navController.popBackStack() },
-                onWatch = ::openPartyMedia
-            )
-        }
-
-        composable(Screen.ManageProfiles.route) {
+            Screen.ManageProfiles.route,
+            arguments = listOf(navArgument("selectedProfileId") {
+                type = NavType.IntType
+                defaultValue = 0
+            })
+        ) { entry ->
             ProfileSelectionScreen(
                 onProfileSelected = {},
                 screenMode = ProfileSelectionMode.Management,
-                onBackPress = { navController.popBackStack() }
+                onBackPress = { navController.popBackStack() },
+                initialOptionsProfileId = entry.arguments?.getInt("selectedProfileId")
             )
+        }
+
+        composable(Screen.CreateProfile.route) {
+            ProfileSelectionScreen(
+                onProfileSelected = {},
+                screenMode = ProfileSelectionMode.Management,
+                onBackPress = { navController.popBackStack() },
+                openCreateProfile = true
+            )
+        }
+
+        composable(Screen.SyncCodeClaim.route) {
+            SyncCodeClaimScreen(onBackPress = { navController.popBackStack() })
+        }
+
+        composable(Screen.SyncCodeGenerate.route) {
+            SyncCodeGenerateScreen(onBackPress = { navController.popBackStack() })
         }
 
         composable(Screen.Tracking.route) {

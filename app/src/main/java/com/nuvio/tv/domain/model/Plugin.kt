@@ -52,7 +52,7 @@ data class ScraperManifestInfo(
     val id: String,
     val name: String,
     val description: String? = null,
-    val version: String,
+    val version: String = "",
     val filename: String,
     val supportedTypes: List<String> = listOf("movie", "tv"),
     val enabled: Boolean = true,
@@ -63,7 +63,8 @@ data class ScraperManifestInfo(
     val formats: List<String>? = null,
     val supportedFormats: List<String>? = null,
     val supportsExternalPlayer: Boolean? = null,
-    val limited: Boolean? = null
+    val limited: Boolean? = null,
+    val domain: String? = null
 )
 
 /**
@@ -114,7 +115,10 @@ data class LocalScraperResult(
     val headers: Map<String, String>? = null,
     val subtitles: List<Subtitle> = emptyList(),
     val audioDelayMs: Int? = null,
-    val audioDelayLanguage: String? = null
+    val audioDelayLanguage: String? = null,
+    val fileIdx: Int? = null,
+    val sources: List<String> = emptyList(),
+    val sourceName: String? = null
 )
 
 /**

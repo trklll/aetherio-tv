@@ -11,6 +11,8 @@ import com.nuvio.tv.core.util.findCause
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 private const val MAX_STARTUP_AUTO_RETRIES = 2
 private const val MAX_AUTO_RETRIES = 2
@@ -79,6 +81,7 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
  * Decoder-init and DRM errors are considered fatal.
  */
 internal fun isRetryablePlaybackError(error: PlaybackException): Boolean {
+    if (error.isProviderConnectionFailure()) return false
     return when (error.errorCode) {
         // --- Source / IO errors (the 2xxx range) ---
         PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
@@ -168,6 +171,15 @@ internal fun PlaybackException.findInvalidResponseCodeException(): HttpDataSourc
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun PlaybackException.toDisplayMessage(context: android.content.Context): String {
+    if (findCause<UnknownHostException>() != null) {
+        return context.getString(R.string.player_error_provider_dns, errorCodeName)
+    }
+    if (findCause<SSLException>() != null) {
+        return context.getString(R.string.player_error_provider_tls, errorCodeName)
+    }
+    if (isDecoderCapabilityFailure()) {
+        return context.getString(R.string.player_error_decoder_capabilities, errorCodeName)
+    }
     val responseException = findInvalidResponseCodeException()
     if (responseException != null) {
         val code = responseException.responseCode
@@ -205,6 +217,16 @@ internal fun PlaybackException.toDisplayMessage(context: android.content.Context
         errorCodeName
     }
 }
+
+internal fun PlaybackException.isProviderConnectionFailure(): Boolean =
+    findCause<UnknownHostException>() != null || findCause<SSLException>() != null
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun PlaybackException.isDecoderCapabilityFailure(): Boolean =
+    errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+        (errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED &&
+            (this as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormatSupport ==
+            androidx.media3.common.C.FORMAT_EXCEEDS_CAPABILITIES)
 
 internal fun Throwable.toDisplayMessage(context: android.content.Context, fallback: String? = null): String {
     val meaningfulMessage = findMostRelevantCauseMessage()

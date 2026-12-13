@@ -19,20 +19,29 @@ import com.nuvio.tv.data.mediaserver.ServerStreams
 import com.nuvio.tv.data.mediaserver.messageRes
 import com.nuvio.tv.data.mediaserver.serverFailure
 import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.remote.api.ProviderHubApi
+import com.nuvio.tv.data.local.AetherioAddonPolicy
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonStreams
 import com.nuvio.tv.domain.model.DebridSettings
 import com.nuvio.tv.domain.model.LocalScraperResult
 import com.nuvio.tv.domain.model.PluginRepository
+import com.nuvio.tv.domain.model.ScraperManifestInfo
 import com.nuvio.tv.domain.model.ProxyHeaders
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBehaviorHints
 import com.nuvio.tv.core.streams.supportsStreamResource
 import com.nuvio.tv.core.streams.resolveStreamResourceType
+import com.nuvio.tv.core.streams.hasEnabledProviderHub
+import com.nuvio.tv.core.streams.isAnimeProviderId
+import com.nuvio.tv.core.streams.providerPlaybackUrl
+import com.nuvio.tv.core.streams.supportsProviderHubScripts
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
+import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.StreamRepository
+import com.nuvio.tv.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -45,15 +54,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 import java.security.MessageDigest
 import javax.inject.Inject
 
 private const val TAG = "StreamRepositoryImpl"
+private val EPISODE_ID_SUFFIX = Regex(":(\\d+):(\\d+)$")
 
 class StreamRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
+    providerHubApi: ProviderHubApi,
     private val addonRepository: AddonRepository,
     private val pluginManager: PluginManager,
     private val profileManager: ProfileManager,
@@ -61,9 +73,12 @@ class StreamRepositoryImpl @Inject constructor(
     private val tmdbService: TmdbService,
     private val debridStreamPresentation: DebridStreamPresentation,
     private val localDebridAvailabilityService: LocalDebridAvailabilityService,
-    private val serverStreams: ServerStreams
+    private val serverStreams: ServerStreams,
+    private val providerHubDirectory: ProviderHubAddonDirectory,
+    private val metaRepository: MetaRepository
 ) : StreamRepository {
     private val streamSearchSessions = StreamSearchSessionCache()
+    private val providerHubScripts = ProviderHubScripts(providerHubApi, context, tmdbService, pluginManager)
     private val localPluginSearchPaused = MutableStateFlow(false)
 
     override fun setLocalPluginSearchPaused(paused: Boolean) {
@@ -195,7 +210,12 @@ class StreamRepositoryImpl @Inject constructor(
     private suspend fun captureSourceConfiguration(): StreamSourceConfigurationSnapshot {
         while (true) {
             val profileId = profileManager.activeProfileId.value
-            val addons = addonRepository.getInstalledAddons().first().enabledAddons()
+            val installedAddons = addonRepository.getInstalledAddons().first().enabledAddons()
+            val addons = if (installedAddons.hasEnabledProviderHub()) {
+                (installedAddons + providerHubDirectory.addons()).distinctBy { it.id }
+            } else {
+                installedAddons
+            }
             val pluginsEnabled = pluginManager.pluginsEnabled.first()
             val enabledScrapers = if (pluginsEnabled) pluginManager.enabledScrapers.first() else emptyList()
             val groupPluginsByRepository = pluginsEnabled && pluginManager.groupStreamsByRepository.first()
@@ -238,12 +258,18 @@ class StreamRepositoryImpl @Inject constructor(
             val streamAddons = if (continuePluginOnly) {
                 emptyList()
             } else {
-                addons.filter { addon ->
-                    addon.supportsStreamResource(type, videoId)
+                val imdbVideoId = resolveImdbVideoId(type, videoId)
+                addons.mapNotNull { addon ->
+                    val requestId = when {
+                        addon.supportsStreamResource(type, videoId) -> videoId
+                        imdbVideoId != null && addon.supportsStreamResource(type, imdbVideoId) -> imdbVideoId
+                        else -> return@mapNotNull null
+                    }
+                    addon to requestId
                 }
             }
 
-            val attemptedAddonNames = streamAddons.map { it.displayName } + serverSources.map { it.name }
+            val attemptedAddonNames = streamAddons.map { (addon, _) -> addon.displayName } + serverSources.map { it.name }
             val attemptedFailures = java.util.Collections.synchronizedList(
                 mutableListOf<StreamAttemptFailure>()
             )
@@ -256,33 +282,30 @@ class StreamRepositoryImpl @Inject constructor(
                 val resultChannel = Channel<AddonStreams>(Channel.UNLIMITED)
                 
                 // Track number of pending jobs
-                val totalJobs = streamAddons.size + 1 + serverSources.size
+                val runHubScripts = BuildConfig.FEATURE_PLUGINS_ENABLED && !continuePluginOnly &&
+                    addons.hasEnabledProviderHub() && type.supportsProviderHubScripts()
+                val totalJobs = streamAddons.size + 1 + serverSources.size + (if (runHubScripts) 1 else 0)
                 val completedJobs = java.util.concurrent.atomic.AtomicInteger(0)
 
                 // Launch addon jobs
-                streamAddons.forEach { addon ->
+                streamAddons.forEach { (addon, requestId) ->
                     launch {
                         try {
-                            val streamsResult = getStreamsFromAddon(addon, type, videoId)
+                            val streamsResult = getStreamsFromAddon(addon, type, requestId)
                             when (streamsResult) {
                                 is NetworkResult.Success -> {
                                     if (streamsResult.data.isNotEmpty()) {
-                                        val namedStreams = streamsResult.data.map {
-                                            it.copy(addonName = addon.displayName, addonLogo = addon.logo)
+                                        streamsResult.data.groupBy { it.addonName }.forEach { (name, streams) ->
+                                            resultChannel.send(AddonStreams(name, streams.first().addonLogo, streams))
                                         }
-                                        resultChannel.send(
-                                            AddonStreams(
-                                                addonName = addon.displayName,
-                                                addonLogo = addon.logo,
-                                                streams = namedStreams
-                                            )
-                                        )
                                     } else {
                                         // Stream endpoint returned empty - try inline
                                         // streams from meta response as fallback.
-                                        val inlineStreams = fetchInlineStreamsFromMeta(
-                                            addon, type, videoId
-                                        )
+                                        val inlineStreams = if (addon.id == AetherioAddonPolicy.PROVIDER_HUB_ID) {
+                                            emptyList()
+                                        } else {
+                                            fetchInlineStreamsFromMeta(addon, type, requestId)
+                                        }
                                         if (inlineStreams.isNotEmpty()) {
                                             resultChannel.send(
                                                 AddonStreams(
@@ -314,6 +337,33 @@ class StreamRepositoryImpl @Inject constructor(
                                 resultChannel.close()
                             }
                         }
+                    }
+                }
+
+                if (runHubScripts) launch {
+                    try {
+                        val episodeIdParts = EPISODE_ID_SUFFIX.find(videoId)?.groupValues
+                        val (scriptSeason, scriptEpisode) = resolvePluginSeasonEpisode(
+                            videoId, season ?: episodeIdParts?.get(1)?.toIntOrNull(),
+                            episode ?: episodeIdParts?.get(2)?.toIntOrNull()
+                        )
+                        localPluginSearchPaused.transformLatest { paused ->
+                            if (!paused) {
+                                providerHubScripts.search(
+                                    type, videoId, scriptSeason, scriptEpisode,
+                                    lookupTitle = { lookupAnimeTitle(type, videoId) }
+                                ) { script, results ->
+                                    val source = script.toHubScraper()
+                                    results.groupBy { it.sourceName ?: script.name }.forEach { (name, streams) ->
+                                        val mapped = streams.map { it.toPluginStream(source, name) }
+                                        resultChannel.send(AddonStreams(name, source.logo, mapped))
+                                    }
+                                }
+                                emit(Unit)
+                            }
+                        }.first()
+                    } finally {
+                        if (completedJobs.incrementAndGet() >= totalJobs) resultChannel.close()
                     }
                 }
 
@@ -624,25 +674,30 @@ class StreamRepositoryImpl @Inject constructor(
         return Stream(
             name = displayName,
             title = displayTitle,
-            url = url,
+            url = url.takeIf { it.isNotBlank() },
             addonName = addonName,
-            pluginSourceName = scraper.name,
-            addonLogo = null,
+            pluginSourceName = scraper.name.takeUnless { scraper.repositoryId == AetherioAddonPolicy.PROVIDER_HUB_ID },
+            addonLogo = scraper.logo.takeIf { scraper.repositoryId == AetherioAddonPolicy.PROVIDER_HUB_ID },
             description = buildDescription(this),
             behaviorHints = StreamBehaviorHints(
                 notWebReady = null,
-                bingeGroup = pluginBingeGroup(scraperId = scraper.id, url = url, name = name, title = title, language = language, quality = quality),
+                bingeGroup = if (scraper.repositoryId == AetherioAddonPolicy.PROVIDER_HUB_ID) {
+                    scraper.id
+                } else {
+                    pluginBingeGroup(scraperId = scraper.id, url = url, name = name, title = title, language = language, quality = quality)
+                },
                 countryWhitelist = null,
                 proxyHeaders = headers?.let { ProxyHeaders(request = it, response = null) },
                 audioDelayMs = audioDelayMs,
                 audioDelayLanguage = audioDelayLanguage
             ),
             infoHash = infoHash,
-            fileIdx = null,
+            fileIdx = fileIdx,
             ytId = null,
             externalUrl = null,
             quality = quality,
             qualityValue = parseQualityValue(quality),
+            sources = sources.takeIf { it.isNotEmpty() },
             subtitles = subtitles
         )
     }
@@ -711,9 +766,27 @@ class StreamRepositoryImpl @Inject constructor(
 
         return when (val result = safeApiCall(context) { api.getStreams(streamUrl) }) {
             is NetworkResult.Success -> {
-                val streams = result.data.streams?.map { 
-                    it.toDomain(addonName, addonLogo) 
-                } ?: emptyList()
+                val streams = (result.data.streams ?: result.data.addonStreams).orEmpty().mapNotNull { dto ->
+                    val providerName = when {
+                        isCncVerseVod(addon.id) -> cncVerseStreamProvider(dto.name)
+                        addon.id == AetherioAddonPolicy.PROVIDER_HUB_ID ->
+                            dto.sourceName?.takeIf { it.isNotBlank() } ?: dto.provider?.takeIf { it.isNotBlank() }
+                        else -> null
+                    }
+                    val stream = if (addon.managedByProviderHub || addon.id == AetherioAddonPolicy.PROVIDER_HUB_ID) {
+                        val playbackUrl = providerPlaybackUrl(
+                            dto.url, dto.sources, dto.behaviorHints?.scraperPlayback == "iframe"
+                        )
+                        val magnet = (listOfNotNull(dto.url) + dto.sources.orEmpty())
+                            .firstOrNull { it.startsWith("magnet:?", ignoreCase = true) }
+                        dto.copy(url = playbackUrl ?: magnet, externalUrl = null)
+                    } else dto
+                    val mapped = stream.toDomain(providerName ?: addonName, addonLogo)
+                    mapped.takeUnless {
+                        addon.managedByProviderHub && !it.isTorrent() && it.url.isNullOrBlank() &&
+                            it.ytId.isNullOrBlank() && it.clientResolve == null
+                    }
+                }
                 Log.d(TAG, "Streams success addon=$addonName count=${streams.size} url=$streamUrl")
                 NetworkResult.Success(streams)
             }
@@ -726,6 +799,22 @@ class StreamRepositoryImpl @Inject constructor(
             }
             NetworkResult.Loading -> NetworkResult.Loading
         }
+    }
+
+    private suspend fun resolveImdbVideoId(type: String, videoId: String): String? {
+        if (!type.supportsProviderHubScripts() || !videoId.startsWith("tmdb:")) return null
+        val tmdbId = videoId.substringAfter(':').substringBefore(':').toIntOrNull() ?: return null
+        val imdbId = withTimeoutOrNull(5_000L) { tmdbService.tmdbToImdb(tmdbId, type) } ?: return null
+        return imdbId + videoId.removePrefix("tmdb:$tmdbId")
+    }
+
+    private suspend fun lookupAnimeTitle(type: String, videoId: String): String? {
+        if (!videoId.isAnimeProviderId()) return null
+        val contentId = videoId.split(':').take(2).joinToString(":")
+        val cached = metaRepository.getCachedMeta(type, contentId)
+        if (cached != null) return cached.name
+        val result = metaRepository.getMetaFromAllAddons(type, contentId).first { it !is NetworkResult.Loading }
+        return (result as? NetworkResult.Success)?.data?.name
     }
 
     /**

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="big_picture_detail_tv_show">TV Show</string>
+    <string name="big_picture_detail_more">MORE</string>
+    <string name="big_picture_detail_options">Media options</string>
+    <string name="big_picture_detail_cast">Cast</string>
+    <string name="big_picture_detail_director">Director</string>
+    <string name="big_picture_detail_season">Season %1$d</string>
+    <string name="big_picture_detail_specials">Specials</string>
+    <string name="big_picture_detail_trailers">Trailers</string>
+    <string name="big_picture_detail_resume">Resume %1$s</string>
+    <string name="big_picture_detail_rate">Rate this title</string>
+    <string name="big_picture_detail_background">Choose backdrop</string>
+    <string name="big_picture_detail_logo">Choose logo</string>
+    <string name="big_picture_detail_backdrop_title">Media backdrop</string>
+    <string name="big_picture_detail_logo_title">Media logo</string>
+    <string name="big_picture_detail_choose_backdrop">Choose the backdrop for %1$s</string>
+    <string name="big_picture_detail_choose_logo">Choose the logo for %1$s</string>
+    <string name="big_picture_detail_artwork_default">Automatic</string>
+    <string name="big_picture_detail_text_logo">Use title text</string>
+    <string name="big_picture_detail_artwork_current">Current</string>
+    <string name="big_picture_detail_artwork_option">TMDB %1$d</string>
+    <string name="big_picture_detail_reviews">TMDB reviews</string>
+    <string name="big_picture_detail_reviews_subtitle">Title reviews</string>
+    <string name="big_picture_detail_review_author">TMDB user</string>
+    <string name="big_picture_detail_review_label">Review</string>
+    <string name="big_picture_detail_oscar">Academy Award</string>
+    <string name="big_picture_detail_golden_globes">Golden Globe</string>
+    <string name="big_picture_detail_bafta">BAFTA Award</string>
+    <string name="big_picture_detail_emmy">Emmy Award</string>
+    <string name="big_picture_detail_cannes">Cannes Film Festival</string>
+    <string name="big_picture_detail_venice">Venice Film Festival</string>
+    <string name="big_picture_detail_japan_academy">Japan Academy Film Prize</string>
+    <string name="big_picture_detail_mar_del_plata">Mar del Plata Film Festival</string>
+    <string name="big_picture_detail_goya">Goya Award</string>
+    <string name="big_picture_detail_crunchyroll">Crunchyroll Anime Award</string>
+    <string name="big_picture_detail_award_winner">Winner of the %1$s</string>
+    <string name="big_picture_detail_award_nominee">Nominated for the %1$s</string>
+    <string name="big_picture_detail_award_selection">Official selection at the %1$s</string>
+    <string name="big_picture_detail_series_watch">Mark show as watched</string>
+    <string name="big_picture_detail_series_unwatch">Mark show as unwatched</string>
+    <string name="big_picture_detail_previous_unwatched">Mark previous episodes as unwatched</string>
+</resources>

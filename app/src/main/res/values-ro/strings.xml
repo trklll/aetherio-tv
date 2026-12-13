@@ -352,7 +352,6 @@
     <string name="layout_reset_default">Resetează la implicit</string>
     <string name="layout_custom">Personalizat</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">Evaluări MDBList</string>
     <string name="mdblist_subtitle">Configurează ratingurile externe afișate în pagina de detaliu</string>
@@ -486,7 +485,6 @@
     <string name="profile_addons">complementuri</string>
     <string name="profile_plugins">pluginuri</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">Complementuri</string>
     <string name="addon_readonly_notice">Folosește complementurile profilului principal și nu pot fi modificate</string>
@@ -521,7 +519,6 @@
     <string name="catalog_order_disabled_on_home">Dezactivat pe Acasă</string>
     <string name="catalog_order_enable">Activează</string>
     <string name="catalog_order_disable">Dezactivează</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Reîncearcă</string>
@@ -626,7 +623,6 @@
     <string name="skip_generic">Omite</string>
     <string name="display_mode_refresh">Actualizează</string>
     <string name="display_mode_resolution">Rezoluție</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Apăsați Gata pe tastatură pentru a căuta</string>

@@ -28,18 +28,8 @@ internal fun PlayerRuntimeController.filterEpisodeStreamsByAddon(addonName: Stri
 }
 
 internal fun PlayerRuntimeController.showControlsTemporarily() {
-    hideSeekOverlayJob?.cancel()
-    _uiState.update { it.copy(showControls = true, showSeekOverlay = false) }
+    _uiState.update { it.copy(showControls = true) }
     scheduleHideControls()
-}
-
-internal fun PlayerRuntimeController.showSeekOverlayTemporarily() {
-    hideSeekOverlayJob?.cancel()
-    _uiState.update { it.copy(showSeekOverlay = true) }
-    hideSeekOverlayJob = scope.launch {
-        delay(1500)
-        _uiState.update { it.copy(showSeekOverlay = false) }
-    }
 }
 
 internal fun PlayerRuntimeController.selectAudioTrack(trackIndex: Int) {

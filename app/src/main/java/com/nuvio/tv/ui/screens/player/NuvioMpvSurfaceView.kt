@@ -784,12 +784,22 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
     }
 
     private fun applyHeaders(headers: Map<String, String>) {
-        if (headers.isEmpty()) {
-            mpv.setPropertyString("http-header-fields", "")
-            return
-        }
-        val raw = headers.entries
-            .filter { it.key.isNotBlank() && it.value.isNotBlank() }
+        val normalized = PlayerMediaSourceFactory.sanitizeHeaders(headers)
+        val userAgent = normalized.entries.lastOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+        val referrer = normalized.entries.lastOrNull {
+            it.key.equals("Referer", ignoreCase = true) || it.key.equals("Referrer", ignoreCase = true)
+        }?.value
+        mpv.setPropertyString("user-agent", userAgent ?: PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
+        mpv.setPropertyString("referrer", referrer.orEmpty())
+
+        // MPV applies these dedicated options to the HLS playlist and its
+        // segments. Duplicating them as raw headers can cause a CDN to reject it.
+        val raw = normalized.entries
+            .filterNot {
+                it.key.equals("User-Agent", ignoreCase = true) ||
+                    it.key.equals("Referer", ignoreCase = true) ||
+                    it.key.equals("Referrer", ignoreCase = true)
+            }
             .sortedWith(compareBy({ it.key.lowercase(Locale.ROOT) }, { it.value }))
             .joinToString(separator = ",") { (key, value) ->
                 val escapedHeader = "$key: $value"

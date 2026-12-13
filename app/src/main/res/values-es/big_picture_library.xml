@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_library_title">Mi biblioteca</string>
+    <string name="bp_library_discover">Descubrir</string>
+    <string name="bp_library_total">En tu biblioteca</string>
+    <string name="bp_library_movies">Películas</string>
+    <string name="bp_library_series">Series</string>
+    <string name="bp_library_series_and_anime">Series y anime</string>
+    <string name="bp_library_all">Todos</string>
+    <string name="bp_library_list">Lista</string>
+    <string name="bp_library_type">Tipo</string>
+    <string name="bp_library_genre">Género</string>
+    <string name="bp_library_to_watch">Por ver</string>
+    <string name="bp_library_watched">Vistas</string>
+    <string name="bp_library_order">Orden</string>
+    <string name="bp_library_recent">Añadidos recientemente</string>
+    <string name="bp_library_oldest">Añadidos primero</string>
+    <string name="bp_library_title_asc">Título A–Z</string>
+    <string name="bp_library_title_desc">Título Z–A</string>
+    <string name="bp_library_rating">Por puntuación</string>
+    <string name="bp_library_empty">Tu biblioteca se llenará automáticamente.</string>
+    <string name="bp_library_empty_hint">Reproduce, guarda o marca contenido como visto para verlo aquí.</string>
+    <string name="bp_library_empty_filter">No hay títulos con estos filtros.</string>
+    <string name="bp_library_empty_filter_hint">Cambia la lista, el tipo o el género.</string>
+    <string name="bp_library_catalog">Catálogo</string>
+    <string name="bp_library_catalog_error">No se pudo mostrar este catálogo.</string>
+    <string name="bp_library_catalog_empty">Este catálogo no devolvió contenido.</string>
+    <string name="bp_library_loading">Cargando…</string>
+    <string name="bp_library_show_more">Mostrar más</string>
+    <string name="bp_library_retry">Reintentar</string>
+    <string name="bp_library_popular_movies">Películas populares</string>
+    <string name="bp_library_top_movies">Películas mejor valoradas</string>
+    <string name="bp_library_popular_series">Series populares</string>
+    <string name="bp_library_top_series">Series mejor valoradas</string>
+    <string name="bp_library_popular_anime">Anime popular</string>
+    <string name="bp_library_trending_anime">Anime en tendencia</string>
+    <string name="bp_library_top_anime">Anime mejor valorado</string>
+    <string name="bp_library_favorite_anime">Anime con más favoritos</string>
+    <string name="bp_library_everything">Todo</string>
+    <string name="bp_library_all_genres">Todos los géneros</string>
+</resources>

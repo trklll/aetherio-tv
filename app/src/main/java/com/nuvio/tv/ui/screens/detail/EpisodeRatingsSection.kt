@@ -16,9 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
@@ -45,6 +48,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.ui.components.contentRowTitleColor
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -58,8 +62,16 @@ fun EpisodeRatingsSection(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     firstItemFocusRequester: FocusRequester? = null,
-    ratingsGridFocusRequester: FocusRequester? = null
+    ratingsGridFocusRequester: FocusRequester? = null,
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
+    var seasonTabsHaveFocus by remember { mutableStateOf(false) }
+    var episodeRatingsHaveFocus by remember { mutableStateOf(false) }
+    val rowHasFocus = seasonTabsHaveFocus || episodeRatingsHaveFocus
+    fun updateRowFocus(isSeasonTabs: Boolean, hasFocus: Boolean) {
+        if (isSeasonTabs) seasonTabsHaveFocus = hasFocus else episodeRatingsHaveFocus = hasFocus
+        onRowFocusChanged(seasonTabsHaveFocus || episodeRatingsHaveFocus)
+    }
     val seasonNumbers = remember(episodes) {
         episodes
             .mapNotNull { it.season }
@@ -129,7 +141,7 @@ fun EpisodeRatingsSection(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = NuvioTheme.colors.TextPrimary,
+                color = contentRowTitleColor(rowHasFocus),
                 modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
             )
         }
@@ -163,6 +175,10 @@ fun EpisodeRatingsSection(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .detailRowNavigation()
+                        .onFocusChanged {
+                            updateRowFocus(isSeasonTabs = true, hasFocus = it.hasFocus)
+                        }
                         .focusRestorer { selectedSeasonRequester }
                         .focusGroup(),
                     contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
@@ -179,7 +195,7 @@ fun EpisodeRatingsSection(
                         Card(
                             onClick = { selectedSeason = season },
                             modifier = Modifier
-                                .focusRequester(focusRequester)
+                                .bigPictureRailFocusTarget(focusRequester)
                                 .focusProperties {
                                     val upRequester = currentUpFocusRequester
                                     if (upRequester != null) up = upRequester
@@ -231,6 +247,10 @@ fun EpisodeRatingsSection(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .detailRowNavigation()
+                        .onFocusChanged {
+                            updateRowFocus(isSeasonTabs = false, hasFocus = it.hasFocus)
+                        }
                         .focusRequester(effectiveRatingsGridFocusRequester)
                         .focusRestorer(firstEpisodeRatingFocusRequester)
                         .focusGroup(),
@@ -255,9 +275,7 @@ fun EpisodeRatingsSection(
                                     val downRequester = currentDownFocusRequester
                                     if (downRequester != null) down = downRequester
                                 }
-                                .then(
-                                    if (isFirstEpisode) Modifier.focusRequester(firstEpisodeRatingFocusRequester) else Modifier
-                                )
+                                .bigPictureRailFocusTarget(firstEpisodeRatingFocusRequester.takeIf { isFirstEpisode })
                                 // (tv-material3's Card only has the clickable overload, so the
                                 // empty onClick stays; clearAndSetSemantics replaces the chip's two
                                 // Texts with one name that carries both the episode and its rating.)

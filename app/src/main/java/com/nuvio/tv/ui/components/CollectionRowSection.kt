@@ -93,6 +93,7 @@ fun CollectionRowSection(
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var lastRequestedFocusKey by remember { mutableStateOf<String?>(null) }
     var lastFocusedItemIndex by remember { mutableIntStateOf(-1) }
+    var rowHasFocus by remember(collection.id) { mutableStateOf(false) }
 
     fun folderFocusKey(index: Int, folder: CollectionFolder): String {
         return "collection_${collection.id}_folder_${folder.id}"
@@ -139,7 +140,7 @@ fun CollectionRowSection(
                 style = MaterialTheme.typography.headlineMedium.copy(
                     textDirection = collection.title.contentTextDirection()
                 ),
-                color = NuvioTheme.colors.TextPrimary,
+                color = contentRowTitleColor(rowHasFocus),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -182,6 +183,7 @@ fun CollectionRowSection(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { rowHasFocus = it.hasFocus }
                     .focusRequester(rowFocusRequester)
                     .focusRestorer {
                         val visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index }

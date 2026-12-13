@@ -259,6 +259,7 @@
     <string name="detail_comments_badge_rating">%1$d/10</string>
     <string name="detail_comments_likes">%1$d me gusta</string>
     <string name="tmdb_entity_kind_company">Compañía de producción</string>
+    <string name="tmdb_entity_company_description_fallback">%1$s es una compañía de producción%2$s%3$s. Explora sus películas y programas relacionados disponibles en Aetherio.</string>
     <string name="tmdb_entity_kind_network">Cadena</string>
     <string name="tmdb_entity_rail_popular">Populares</string>
     <string name="tmdb_entity_rail_top_rated">Mejor valorados</string>
@@ -318,10 +319,6 @@
     <string name="appearance_language_system">Predeterminado del sistema</string>
     <string name="appearance_language_dialog_title">Elegir Idioma</string>
     <string name="appearance_language_restart_hint">Reinicia la app para aplicar el cambio de idioma.</string>
-
-    <string name="appearance_font">Fuente de la App</string>
-    <string name="appearance_font_subtitle">Elige tu fuente preferida</string>
-    <string name="appearance_font_dialog_title">Elegir Fuente</string>
 
     <string name="appearance_title">Apariencia</string>
     <string name="appearance_subtitle">Elige tu tema de color e idioma</string>
@@ -403,8 +400,6 @@
     <string name="settings_style_zen_desc">Diseño simple y plano</string>
     <string name="settings_style_horizon">Barra superior</string>
     <string name="settings_style_horizon_desc">Pestañas de navegación en la parte superior</string>
-    <string name="appearance_font_and_language">Fuente y idioma</string>
-    <string name="appearance_font_and_language_subtitle">Elige la tipografía y región usadas en toda la app</string>
     <string name="cd_selected">Seleccionado</string>
 
     <string name="about_title">Acerca de</string>
@@ -1226,7 +1221,6 @@
     <string name="web_custom_poster_loading">Cargando…</string>
     <string name="web_custom_poster_placeholders_info">Marcadores: {id} incluye todos los ID de contenido. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} apuntan a un solo tipo de ID; si no está disponible, se conserva el póster original. {imdb_id|tmdb_id|kitsu_id} declara los tipos de ID compatibles; se utilizará el que corresponda o se conservará el póster original. Agrega ? para hacer que un marcador sea opcional, resolviéndolo como vacío en lugar de omitirlo: {imdb_id?}. Otros marcadores: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Sincroniza el historial de reproducción y el progreso de reproducción entre dispositivos</string>
     <string name="mdblist_connected_as">Conectado como %1$s</string>
@@ -1718,7 +1712,6 @@
     <string name="profile_pin_overlay_forgot_hint">¿Olvidaste el PIN? Restablécelo desde tu cuenta de Nuvio en el sitio web de Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Presiona atrás para cancelar</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Configurar addons</string>
     <string name="essential_addon_setup_subtitle">Instala un addon para comenzar a ver contenido. Puedes agregar más después desde Addons.</string>
@@ -1782,7 +1775,6 @@
     <string name="catalog_order_disabled_on_home">Deshabilitados en Inicio</string>
     <string name="catalog_order_enable">Habilitar</string>
     <string name="catalog_order_disable">Deshabilitar</string>
-
 
     <string name="stream_retry">Reintentar</string>
     <string name="stream_no_streams">No se encontraron enlaces</string>
@@ -1866,6 +1858,9 @@
     <string name="subtitle_timing_captured_at">Capturado en %1$s</string>
     <string name="subtitle_timing_capturing">Capturando…</string>
 
+    <string name="player_context_speed">Velocidad</string>
+    <string name="player_context_subtitles_off">Apagado</string>
+
     <!-- ParentalGuideOverlay -->
     <string name="parental_nudity">Desnudez</string>
     <string name="parental_violence">Violencia</string>
@@ -1900,7 +1895,6 @@
     <string name="player_more_aspect_ratio">Relación de Aspecto</string>
     <string name="player_more_open_external">Abrir en reproductor externo</string>
     <string name="player_error_no_stream_url">No se proporcionó una URL de stream</string>
-    
 
     <string name="stream_info_section_source">ORIGEN</string>
     <string name="stream_info_section_file">ARCHIVO</string>
@@ -1929,6 +1923,18 @@
     <string name="sources_close">Cerrar</string>
     <string name="sources_playing">Reproduciendo</string>
     <string name="sources_no_streams">No se encontraron fuentes</string>
+    <string name="sources_presented_by">Presentado por %1$s</string>
+    <string name="sources_priority">Prioritaria</string>
+    <string name="sources_seeders_count">%1$d seeders</string>
+    <string name="sources_seeders_unknown">Seeders sin reportar</string>
+    <string name="sources_torrent">Torrente</string>
+    <string name="sources_size_detail">Tamaño: %1$s</string>
+    <string name="sources_size_with_folder">Tamaño: %1$s / %2$s</string>
+    <string name="sources_folder_size_detail">Carpeta: %1$s</string>
+    <string name="sources_indexer_detail">Fuente: %1$s</string>
+    <string name="sources_duration_detail">Duración: %1$s</string>
+    <string name="sources_languages_detail">Idiomas: %1$s</string>
+    <string name="sources_subtitles_detail">Subtítulos: %1$s</string>
 
     <string name="episodes_panel_close">Cerrar</string>
     <string name="episodes_panel_back">Atrás</string>
@@ -2055,7 +2061,6 @@
     <string name="skip_generic">Omitir</string>
     <string name="display_mode_refresh">Refrescar</string>
     <string name="display_mode_resolution">Resolución</string>
-
 
     <string name="search_keyboard_hint">Presiona Listo en el teclado para buscar</string>
     <string name="search_placeholder">Buscar películas y series</string>
@@ -3431,4 +3436,14 @@
     <string name="autosync_label_synced">Sincronizado automáticamente</string>
     <string name="stream_resume_from_time">Reanudar desde %1$s</string>
     <string name="stream_resume_from_percent">Reanudar desde el %1$d%%</string>
-    </resources>
+    <string name="player_error_provider_dns">El dispositivo no pudo resolver la dirección del servidor de esta fuente (DNS). [%1$s]</string>
+    <string name="player_error_provider_tls">El dispositivo no pudo establecer una conexión HTTPS verificada con esta fuente. [%1$s]</string>
+    <string name="player_error_decoder_capabilities">El formato de video de esta fuente supera la capacidad del decodificador del dispositivo. [%1$s]</string>
+    <string name="search_discover_suggestions">Descubrir por tema</string>
+    <string name="bp_rail_profile">Perfil</string>
+    <string name="bp_rail_party">Party</string>
+    <string name="bp_rail_switch_profile">Cambiar perfil</string>
+    <string name="picker_select_source">Seleccionar fuente</string>
+    <string name="picker_all_sources">Todas</string>
+    <string name="picker_ends_at">Termina a %1$s</string>
+</resources>

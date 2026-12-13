@@ -1,10 +1,13 @@
 package com.nuvio.tv.domain.repository
 
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogRow
 import kotlinx.coroutines.flow.Flow
 
 interface CatalogRepository {
+    fun builtInSearchAddons(): List<Addon> = emptyList()
+
     fun getCatalog(
         addonBaseUrl: String,
         addonId: String,

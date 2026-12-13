@@ -86,6 +86,7 @@ class DirectDebridStreamPreparer @Inject constructor(
         if (candidates.isEmpty()) return emptyList()
 
         val prioritized = mutableListOf<Stream>()
+        val preferredLanguages = StreamAutoPlaySelector.resolvePreferredLanguages(playerSettings)
         val autoPlaySelection = StreamAutoPlaySelector.selectAutoPlayStream(
             streams = streams,
             mode = playerSettings.streamAutoPlayMode,
@@ -93,7 +94,9 @@ class DirectDebridStreamPreparer @Inject constructor(
             source = playerSettings.streamAutoPlaySource,
             installedAddonNames = installedAddonNames,
             selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
-            selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins
+            selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
+            preferredAudioLanguages = preferredLanguages.audio,
+            preferredSubtitleLanguages = preferredLanguages.subtitles
         )
         if (autoPlaySelection?.let { it.isDirectDebrid() || it.isCachedLocalDebridTorrent() } == true) {
             candidates.firstOrNull { it.preparationKey() == autoPlaySelection.preparationKey() }

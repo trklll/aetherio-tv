@@ -243,14 +243,9 @@
     <string name="appearance_language_dialog_title">Odaberite Jezik</string>
     <string name="appearance_language_restart_hint">Ponovo pokrenite aplikaciju da primijenite promjenu jezika.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">Font Aplikacije</string>
-    <string name="appearance_font_subtitle">Odaberite željeni font</string>
-    <string name="appearance_font_dialog_title">Odaberite Font</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Izgled</string>
-    <string name="appearance_subtitle">Odaberite temu boja, font i jezik</string>
+    <string name="appearance_subtitle">Odaberite temu boja i jezik</string>
     <string name="cd_selected">Odabrano</string>
 
     <!-- AboutScreen -->

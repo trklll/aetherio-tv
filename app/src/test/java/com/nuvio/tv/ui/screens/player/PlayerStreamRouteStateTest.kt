@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import androidx.lifecycle.SavedStateHandle
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.domain.model.StreamBehaviorHints
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -76,7 +77,10 @@ class PlayerStreamRouteStateTest {
                 videoId = "tt1234567:1:6",
                 season = 1,
                 episode = 6,
-                episodeTitle = "Six + Seven: 100% Done"
+                episodeTitle = "Six + Seven: 100% Done",
+                formatBadges = listOf(
+                    StreamBadge("REMUX T1", "file:///android_asset/stream-tags/remux-tier-1.png")
+                )
             )
         )
 
@@ -95,6 +99,10 @@ class PlayerStreamRouteStateTest {
         assertEquals(1_288_490_188L, args.videoSize)
         assertEquals("Addon & Co", args.addonName)
         assertEquals("Size 1.2 GB", args.streamDescription)
+        assertEquals(
+            listOf(StreamBadge("REMUX T1", "file:///android_asset/stream-tags/remux-tier-1.png")),
+            args.formatBadges
+        )
         assertNull(args.infoHash)
         assertNull(args.fileIdx)
         // Content identity comes from the original launch and stays untouched.

@@ -649,7 +649,7 @@ private fun SupporterCard(
                 shape = RoundedCornerShape(22.dp)
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(22.dp)
             )
         ),
@@ -737,7 +737,7 @@ private fun SponsorCard(
                 shape = RoundedCornerShape(22.dp)
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(22.dp)
             )
         ),
@@ -806,7 +806,7 @@ private fun ContributorCard(
                 shape = RoundedCornerShape(22.dp)
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(22.dp)
             )
         ),
@@ -973,14 +973,14 @@ private fun RowScope.SupportersTabButton(
         border = CardDefaults.border(
             border = if (selected) {
                 Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.hairline, alpha = 0.8f),
+                    border = settingsFocusRingBorder(NuvioTheme.spacing.hairline, alpha = 0.8f),
                     shape = RoundedCornerShape(999.dp)
                 )
             } else {
                 Border.None
             },
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(999.dp)
             )
         ),

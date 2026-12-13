@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="big_picture_detail_tv_show">Programa de TV</string>
+    <string name="big_picture_detail_more">MÁS</string>
+    <string name="big_picture_detail_options">Opciones del medio</string>
+    <string name="big_picture_detail_cast">Reparto</string>
+    <string name="big_picture_detail_director">Director</string>
+    <string name="big_picture_detail_season">Temporada %1$d</string>
+    <string name="big_picture_detail_specials">Especiales</string>
+    <string name="big_picture_detail_trailers">Tráilers</string>
+    <string name="big_picture_detail_resume">Continuar %1$s</string>
+    <string name="big_picture_detail_rate">Valorar este medio</string>
+    <string name="big_picture_detail_background">Elegir fondo del medio</string>
+    <string name="big_picture_detail_logo">Elegir logo del medio</string>
+    <string name="big_picture_detail_backdrop_title">Fondo del medio</string>
+    <string name="big_picture_detail_logo_title">Logo del medio</string>
+    <string name="big_picture_detail_choose_backdrop">Escoge el fondo para %1$s</string>
+    <string name="big_picture_detail_choose_logo">Escoge el logo para %1$s</string>
+    <string name="big_picture_detail_artwork_default">Automático</string>
+    <string name="big_picture_detail_text_logo">Usar texto (sin logo)</string>
+    <string name="big_picture_detail_artwork_current">Actual</string>
+    <string name="big_picture_detail_artwork_option">TMDB %1$d</string>
+    <string name="big_picture_detail_reviews">Comentarios de TMDB</string>
+    <string name="big_picture_detail_reviews_subtitle">Comentarios del título</string>
+    <string name="big_picture_detail_review_author">Usuario de TMDB</string>
+    <string name="big_picture_detail_review_label">Review</string>
+    <string name="big_picture_detail_oscar">Premio Oscar</string>
+    <string name="big_picture_detail_golden_globes">Globo de Oro</string>
+    <string name="big_picture_detail_bafta">Premio BAFTA</string>
+    <string name="big_picture_detail_emmy">Premio Emmy</string>
+    <string name="big_picture_detail_cannes">Festival de Cannes</string>
+    <string name="big_picture_detail_venice">Festival de Venecia</string>
+    <string name="big_picture_detail_japan_academy">Premio de la Academia Japonesa</string>
+    <string name="big_picture_detail_mar_del_plata">Festival de Mar del Plata</string>
+    <string name="big_picture_detail_goya">Premio Goya</string>
+    <string name="big_picture_detail_crunchyroll">Premio Crunchyroll</string>
+    <string name="big_picture_detail_award_winner">Ganadora del %1$s</string>
+    <string name="big_picture_detail_award_nominee">Nominada al %1$s</string>
+    <string name="big_picture_detail_award_selection">Selección oficial en %1$s</string>
+    <string name="big_picture_detail_series_watch">Marcar serie como vista</string>
+    <string name="big_picture_detail_series_unwatch">Marcar serie como no vista</string>
+    <string name="big_picture_detail_previous_unwatched">Marcar episodios anteriores como no vistos</string>
+</resources>

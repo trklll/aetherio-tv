@@ -305,14 +305,9 @@
     <string name="appearance_language_dialog_title">மொழியை தேர்ந்தெடுக்கவும்</string>
     <string name="appearance_language_restart_hint">மொழி மாற்றத்தை செயல்படுத்த செயலியை மீண்டும் தொடங்கவும்.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">செயலி எழுத்துரு</string>
-    <string name="appearance_font_subtitle">விருப்பமான எழுத்துருவை தேர்ந்தெடுக்கவும்</string>
-    <string name="appearance_font_dialog_title">எழுத்துருவை தேர்ந்தெடுக்கவும்</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">தோற்றம்</string>
-    <string name="appearance_subtitle">நிறத் தீம், எழுத்துரு மற்றும் மொழியை தேர்ந்தெடுக்கவும்</string>
+    <string name="appearance_subtitle">நிறத் தீம் மற்றும் மொழியைத் தேர்ந்தெடுக்கவும்</string>
     <string name="appearance_color_theme">நிறத் தீம்</string>
     <string name="appearance_color_theme_subtitle">செயலி முழுவதும் பயன்படுத்தப்படும் முக்கிய நிறத்தை தேர்ந்தெடுக்கவும்</string>
     <string name="theme_color_crimson">கருஞ்சிவப்பு</string>
@@ -326,8 +321,6 @@
     <string name="appearance_amoled_mode_subtitle">செயலி பின்னணிக்கு முழுக் கருப்பை பயன்படுத்து</string>
     <string name="appearance_amoled_surfaces_mode">முழுக் கருப்பு மேற்பரப்புகள்</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">அட்டைகள், பலகைகள் மற்றும் பெட்டிகளையும் முழுக் கருப்பாக மாற்று</string>
-    <string name="appearance_font_and_language">எழுத்துரு மற்றும் மொழி</string>
-    <string name="appearance_font_and_language_subtitle">செயலி முழுவதும் பயன்படுத்தப்படும் எழுத்துரு மற்றும் மொழியை தேர்ந்தெடுக்கவும்</string>
     <string name="cd_selected">தேர்ந்தெடுக்கப்பட்டது</string>
 
     <!-- AboutScreen -->
@@ -817,7 +810,6 @@
     <string name="layout_reset_default">இயல்புநிலைக்கு மீட்டமை</string>
     <string name="layout_custom">தனிப்பயன்</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">எம்டிபிலிஸ்ட் மதிப்பீடுகள்</string>
     <string name="mdblist_subtitle">விவர முக்கியப்பகுதியில் காட்டப்படும் வெளிப்புற மதிப்பீடுகளை அமை</string>
@@ -1069,7 +1061,6 @@
     <string name="profile_pin_overlay_forgot_hint">பின் மறந்துவிட்டதா? நுவியோ இணையதளத்தில் உங்கள் நுவியோ கணக்கிலிருந்து மீட்டமைக்கவும்.</string>
     <string name="profile_pin_overlay_back_hint">ரத்து செய்ய பின் பொத்தானை அழுத்தவும்</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">அட்ஆன்களை அமைக்கவும்</string>
     <string name="essential_addon_setup_subtitle">ஸ்ட்ரீமிங் தொடங்க ஒரு அட்ஆனை நிறுவவும். மேலும் பின்னர் அட்ஆன்களில் இருந்து சேர்க்கலாம்.</string>
@@ -1126,7 +1117,6 @@
     <string name="catalog_order_disabled_on_home">முகப்பில் முடக்கப்பட்டது</string>
     <string name="catalog_order_enable">இயக்கு</string>
     <string name="catalog_order_disable">முடக்கு</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">மீண்டும் முயற்சி</string>
@@ -1333,7 +1323,6 @@
     <string name="skip_generic">தவிர்</string>
     <string name="display_mode_refresh">புதுப்பிப்பு</string>
     <string name="display_mode_resolution">தெளிவுத்திறன்</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">தேட விசைப்பலகையில் முடிந்தது என்பதை அழுத்தவும்</string>

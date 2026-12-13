@@ -157,14 +157,9 @@
     <string name="appearance_language_dialog_title">Pasirinkite kalbą</string>
     <string name="appearance_language_restart_hint">Iš naujo paleiskite programą, kad pritaikytumėte kalbos pakeitimą.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">Programos šriftas</string>
-    <string name="appearance_font_subtitle">Pasirinkite pageidaujamą šriftą</string>
-    <string name="appearance_font_dialog_title">Pasirinkite šriftą</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Išvaizda</string>
-    <string name="appearance_subtitle">Pasirinkite spalvų temą, šriftą ir kalbą</string>
+    <string name="appearance_subtitle">Pasirinkite spalvų temą ir kalbą</string>
     <string name="cd_selected">Pasirinkta</string>
 
     <!-- AboutScreen -->
@@ -446,7 +441,6 @@
     <string name="layout_reset_default">Atkurti numatytuosius</string>
     <string name="layout_custom">Pasirinktinis</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList įvertinimai</string>
     <string name="mdblist_subtitle">Konfigūruoti išorinius įvertinimus, rodomus pagrindinėje informacijos dalyje</string>
@@ -624,7 +618,6 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="profile_cancel">Atšaukti</string>
     <string name="profile_save">Išsaugoti</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">Priedai</string>
     <string name="addon_readonly_notice">Naudojami pagrindinio profilio priedai, jų keisti negalima</string>
@@ -659,7 +652,6 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="catalog_order_disabled_on_home">Išjungta pradiniame ekrane</string>
     <string name="catalog_order_enable">Įjungti</string>
     <string name="catalog_order_disable">Išjungti</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Bandyti dar kartą</string>
@@ -777,7 +769,6 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="skip_generic">Praleisti</string>
     <string name="display_mode_refresh">Atnaujinimas (Refresh)</string>
     <string name="display_mode_resolution">Skiriamoji geba</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Naudokite klaviatūrą paieškai</string>

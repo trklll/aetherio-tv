@@ -318,10 +318,6 @@
     <string name="appearance_language_dialog_title">Nyelv kiválasztása</string>
     <string name="appearance_language_restart_hint">Indítsd újra az alkalmazást a nyelvi beállítások érvényesítéséhez.</string>
 
-    <string name="appearance_font">Alkalmazás betűtípusa</string>
-    <string name="appearance_font_subtitle">Válaszd ki a kívánt betűtípust</string>
-    <string name="appearance_font_dialog_title">Betűtípus kiválasztása</string>
-
     <string name="appearance_title">Megjelenés</string>
     <string name="appearance_subtitle">Válaszd ki a színtémát és a nyelvet</string>
     <string name="appearance_color_theme">Színtéma</string>
@@ -402,8 +398,6 @@
     <string name="settings_style_zen_desc">Egyszerű, lapos elrendezés</string>
     <string name="settings_style_horizon">Felső sáv</string>
     <string name="settings_style_horizon_desc">Navigációs fülek felül</string>
-    <string name="appearance_font_and_language">Betűtípus és nyelv</string>
-    <string name="appearance_font_and_language_subtitle">Válaszd ki az alkalmazásban használt betűtípust és nyelvet</string>
     <string name="cd_selected">Kiválasztva</string>
 
     <string name="about_title">Névjegy</string>
@@ -1242,7 +1236,6 @@
     <string name="mdblist_rate_limited">Az MDBList kérési korlátját elértük. A szinkronizálás a korlát feloldása után folytatódik.</string>
     <string name="mdblist_revoke_failed">A fiókot leválasztottuk erről az eszközről. A hozzáférés teljes visszavonásához távolítsd el az alkalmazást az MDBList-fiókod beállításaiban.</string>
 
-
     <string name="mdblist_title">MDBList értékelések</string>
     <string name="mdblist_subtitle">Külső értékelések beállítása a részletek oldalon</string>
     <string name="mdblist_enable_title">MDBList értékelések engedélyezése</string>
@@ -1714,7 +1707,6 @@
     <string name="profile_pin_overlay_forgot_hint">Elfelejtetted a PIN-t? Állítsd alaphelyzetbe a Nuvio fiókodból a weboldalon.</string>
     <string name="profile_pin_overlay_back_hint">Nyomd meg a vissza gombot a kilépéshez</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Bővítmények beállítása</string>
     <string name="essential_addon_setup_subtitle">Telepíts egy bővítményt a streaming megkezdéséhez. Később továbbiakat is hozzáadhatsz a Bővítmények menüből.</string>
@@ -1778,7 +1770,6 @@
     <string name="catalog_order_disabled_on_home">Letiltva a kezdőlapon</string>
     <string name="catalog_order_enable">Engedélyezés</string>
     <string name="catalog_order_disable">Letiltás</string>
-
 
     <string name="stream_retry">Újra</string>
     <string name="stream_no_streams">Nem találhatók források</string>
@@ -1896,7 +1887,6 @@
     <string name="player_more_aspect_ratio">Képarány</string>
     <string name="player_more_open_external">Megnyitás külső lejátszóban</string>
     <string name="player_error_no_stream_url">Nincs megadva stream URL</string>
-
 
     <string name="stream_info_section_source">FORRÁS</string>
     <string name="stream_info_section_file">FÁJL</string>
@@ -2051,7 +2041,6 @@
     <string name="skip_generic">Átugrás</string>
     <string name="display_mode_refresh">Frissítés</string>
     <string name="display_mode_resolution">Felbontás</string>
-
 
     <string name="search_keyboard_hint">A kereséshez nyomd meg az OK gombot</string>
     <string name="search_placeholder">Filmek és sorozatok keresése</string>

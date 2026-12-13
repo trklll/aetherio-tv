@@ -3,7 +3,6 @@ package com.nuvio.tv.ui.screens.detail
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,14 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +27,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -48,6 +41,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.TrailerPlayer
+import com.nuvio.tv.ui.screens.player.BigPictureSeekOverlay
 import kotlinx.coroutines.delay
 import android.view.KeyEvent
 import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
@@ -56,12 +50,12 @@ import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
 class TrailerSeekOverlayState {
     var positionMs by mutableLongStateOf(0L)
     var durationMs by mutableLongStateOf(0L)
+    var bufferedPositionMs by mutableLongStateOf(0L)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SharedTrailerOverlay(
-    title: String,
     trailerUrl: String?,
     trailerAudioUrl: String?,
     isLoading: Boolean,
@@ -104,10 +98,7 @@ fun SharedTrailerOverlay(
                 .background(Color.Black)
                 .focusRequester(overlayFocusRequester)
                 .focusable()
-                // This surface exists only to capture remote keys (back/play/pause/seek) and has no
-                // label of its own, so merge the overlay's own text (title + "press back" hint)
-                // into it. Merging leaves exactly one named node on the overlay; a bare
-                // contentDescription here would leave those texts as separate named siblings.
+                // This surface captures remote keys and groups any recovery text shown inside it.
                 .semantics(mergeDescendants = true) { }
                 .onPreviewKeyEvent { keyEvent ->
                     if (keyEvent.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) {
@@ -202,26 +193,9 @@ fun SharedTrailerOverlay(
                         seekOverlayState.positionMs = position
                         seekOverlayState.durationMs = duration
                     },
+                    onBufferedPositionChanged = { seekOverlayState.bufferedPositionMs = it },
                     onEnded = onDismiss,
                     modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White
-                )
-                Text(
-                    text = stringResource(R.string.hero_press_back_trailer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.82f)
                 )
             }
 
@@ -276,7 +250,8 @@ fun TrailerSeekOverlayHost(
     ) {
         TrailerSeekOverlay(
             currentPosition = overlayState.positionMs,
-            duration = overlayState.durationMs
+            duration = overlayState.durationMs,
+            bufferedPosition = overlayState.bufferedPositionMs
         )
     }
 }
@@ -284,58 +259,14 @@ fun TrailerSeekOverlayHost(
 @Composable
 fun TrailerSeekOverlay(
     currentPosition: Long,
-    duration: Long
+    duration: Long,
+    bufferedPosition: Long = 0L
 ) {
-    val progress = if (duration > 0) {
-        (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(100),
-        label = "trailerSeekProgress"
+    BigPictureSeekOverlay(
+        currentPosition = currentPosition,
+        duration = duration,
+        bufferedPosition = bufferedPosition
     )
-
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color.White.copy(alpha = 0.3f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(animatedProgress)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(NuvioTheme.colors.Secondary)
-                )
-            }
-    
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-    
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${formatPlaybackTime(currentPosition)} / ${formatPlaybackTime(duration)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.9f)
-                )
-            }
-        }
-    }  
 }
 
 fun formatPlaybackTime(milliseconds: Long): String {

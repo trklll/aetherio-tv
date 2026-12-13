@@ -1,24 +1,71 @@
 package com.nuvio.tv.core.player
 
 import com.nuvio.tv.core.build.AppFeaturePolicy
+import com.nuvio.tv.core.debrid.DirectDebridStreamFilter
+import com.nuvio.tv.data.local.AudioLanguageOption
+import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
+import com.nuvio.tv.data.local.SUBTITLE_LANGUAGE_FORCED
 import com.nuvio.tv.domain.model.AddonStreams
+import com.nuvio.tv.domain.model.DebridSettings
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamDebridCacheState
+import java.util.Locale
 import com.nuvio.tv.domain.model.indexOfPluginBingeMatch
 import com.nuvio.tv.domain.model.scraperIdFromPluginBingeGroup
 
 object StreamAutoPlaySelector {
+    data class PreferredLanguages(
+        val audio: List<String>,
+        val subtitles: List<String>
+    )
+
+    fun resolvePreferredLanguages(
+        settings: PlayerSettings,
+        contentLanguage: String? = null,
+        deviceLanguages: List<String> = listOf(Locale.getDefault().toLanguageTag())
+    ): PreferredLanguages {
+        val device = deviceLanguages.mapNotNull(::normalizeLanguageCode).distinct()
+        val primaryAudio = when (settings.preferredAudioLanguage.trim().lowercase()) {
+            AudioLanguageOption.DEFAULT -> emptyList()
+            AudioLanguageOption.DEVICE -> device
+            AudioLanguageOption.ORIGINAL -> listOfNotNull(normalizeLanguageCode(contentLanguage)).ifEmpty { device }
+            else -> listOfNotNull(normalizeLanguageCode(settings.preferredAudioLanguage))
+        }
+        val audio = (primaryAudio + listOfNotNull(normalizeLanguageCode(settings.secondaryPreferredAudioLanguage)))
+            .distinct()
+
+        val preferredSubtitle = normalizeLanguageCode(settings.subtitleStyle.preferredLanguage)
+        val subtitlePrimary = if (settings.subtitleStyle.isPreferredLanguageSystemDefault) {
+            (device + listOfNotNull(preferredSubtitle)).distinct()
+        } else {
+            listOfNotNull(preferredSubtitle)
+        }
+        val subtitles = (subtitlePrimary + listOfNotNull(
+            normalizeLanguageCode(settings.subtitleStyle.secondaryPreferredLanguage)
+        )).distinct()
+
+        return PreferredLanguages(audio = audio, subtitles = subtitles)
+    }
+
     fun orderAddonStreams(
         streams: List<AddonStreams>,
         installedOrder: List<String>,
-        preferredNames: Set<String> = emptySet()
+        preferredNames: Set<String> = emptySet(),
+        preferAnimeAv1: Boolean = false
     ): List<AddonStreams> {
         if (streams.isEmpty()) return streams
         if (preferredNames.isNotEmpty()) {
             val (preferred, rest) = streams.partition { it.addonName in preferredNames }
-            return preferred + orderAddonStreams(rest, installedOrder)
+            val orderedPreferred = if (preferAnimeAv1) {
+                preferred.map { group ->
+                    group.copy(streams = AnimeSourceOrder.orderStreams(group.streams, group.addonName))
+                }
+            } else {
+                preferred
+            }
+            return orderedPreferred + orderAddonStreams(rest, installedOrder, preferAnimeAv1 = preferAnimeAv1)
         }
 
         val addonRankByName = HashMap<String, Int>(installedOrder.size)
@@ -28,13 +75,31 @@ object StreamAutoPlaySelector {
             }
         }
 
-        val (directDebridEntries, remainingEntries) = streams.partition {
+        val sourceOrderedStreams = if (preferAnimeAv1) {
+            streams.map { group ->
+                group.copy(streams = AnimeSourceOrder.orderStreams(group.streams, group.addonName))
+            }
+        } else {
+            streams
+        }
+        val animePriorityEntries = if (preferAnimeAv1) {
+            sourceOrderedStreams.filter(AnimeSourceOrder::isKnownAnimeSource)
+                .sortedBy { group -> AnimeSourceOrder.sourcePriority(group) }
+        } else {
+            emptyList()
+        }
+        val otherEntries = if (preferAnimeAv1) {
+            sourceOrderedStreams.filterNot(AnimeSourceOrder::isKnownAnimeSource)
+        } else {
+            streams
+        }
+        val (directDebridEntries, remainingEntries) = otherEntries.partition {
             it.streams.any { stream -> stream.isDirectDebrid() }
         }
-        if (installedOrder.isEmpty()) return directDebridEntries + remainingEntries
+        if (installedOrder.isEmpty()) return animePriorityEntries + directDebridEntries + remainingEntries
         val (addonEntries, pluginEntries) = remainingEntries.partition { it.addonName in addonRankByName }
         val orderedAddons = addonEntries.sortedBy { addonRankByName.getValue(it.addonName) }
-        return directDebridEntries + orderedAddons + pluginEntries
+        return animePriorityEntries + directDebridEntries + orderedAddons + pluginEntries
     }
 
     private fun isPlayable(stream: Stream): Boolean {
@@ -103,7 +168,9 @@ object StreamAutoPlaySelector {
         selectedPlugins: Set<String>,
         preferredBingeGroup: String? = null,
         preferBingeGroupInSelection: Boolean = false,
-        bingeGroupOnly: Boolean = false
+        bingeGroupOnly: Boolean = false,
+        preferredAudioLanguages: List<String> = emptyList(),
+        preferredSubtitleLanguages: List<String> = emptyList()
     ): Stream? {
         if (streams.isEmpty()) return null
 
@@ -151,7 +218,10 @@ object StreamAutoPlaySelector {
 
         return when (mode) {
             StreamAutoPlayMode.MANUAL -> null
-            StreamAutoPlayMode.FIRST_STREAM -> candidateStreams.firstOrNull { isPlayable(it) }
+            StreamAutoPlayMode.FIRST_STREAM -> candidateStreams
+                .filter(::isPlayable)
+                .preferredLanguageFirst(preferredAudioLanguages, preferredSubtitleLanguages)
+                .firstOrNull()
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
 
@@ -197,9 +267,117 @@ object StreamAutoPlaySelector {
                 }
 
                 if (matchingStreams.isEmpty()) return null
-                matchingStreams.firstOrNull { isPlayable(it) }
+                matchingStreams.preferredLanguageFirst(preferredAudioLanguages, preferredSubtitleLanguages)
+                    .firstOrNull()
             }
 
         }
+    }
+
+    private fun List<Stream>.preferredLanguageFirst(
+        preferredAudioLanguages: List<String>,
+        preferredSubtitleLanguages: List<String>
+    ): List<Stream> {
+        if (preferredAudioLanguages.isEmpty() && preferredSubtitleLanguages.isEmpty()) return this
+        val audioPreferences = preferredAudioLanguages.mapNotNull(::normalizeLanguageCode)
+        val subtitlePreferences = preferredSubtitleLanguages.mapNotNull(::normalizeLanguageCode)
+        if (audioPreferences.isEmpty() && subtitlePreferences.isEmpty()) return this
+
+        return map { it to preferredLanguageScore(it, audioPreferences, subtitlePreferences) }
+            .sortedWith(compareBy { it.second })
+            .map { it.first }
+    }
+
+    private data class LanguageScore(
+        val matchTier: Int,
+        val preferenceIndex: Int,
+        val mediaTypeOrder: Int
+    ) : Comparable<LanguageScore> {
+        override fun compareTo(other: LanguageScore): Int =
+            compareValuesBy(this, other, LanguageScore::matchTier, LanguageScore::preferenceIndex, LanguageScore::mediaTypeOrder)
+    }
+
+    private fun preferredLanguageScore(
+        stream: Stream,
+        preferredAudioLanguages: List<String>,
+        preferredSubtitleLanguages: List<String>
+    ): LanguageScore {
+        val parsedLanguages = stream.clientResolve?.stream?.raw?.parsed?.languages.orEmpty()
+        val declaredAudioLanguages = (stream.languages.orEmpty() + parsedLanguages)
+            .mapNotNull(::normalizeLanguageCode)
+            .distinct()
+        // Structured language metadata may preserve a region (e.g. es-419). The release-name
+        // classifier intentionally reduces that to a base language, so only use it when the
+        // stream has no usable structured language metadata.
+        val audioLanguages = if (declaredAudioLanguages.isNotEmpty()) {
+            declaredAudioLanguages
+        } else {
+            DirectDebridStreamFilter.facts(stream, DebridSettings()).languages
+                .mapNotNull { normalizeLanguageCode(it.code) }
+                .distinct()
+        }
+        val subtitleLanguages = stream.subtitles.mapNotNull { normalizeLanguageCode(it.lang) }.distinct()
+        val scores = buildList {
+            addLanguageScores(audioLanguages, preferredAudioLanguages, mediaTypeOrder = 0)
+            addLanguageScores(subtitleLanguages, preferredSubtitleLanguages, mediaTypeOrder = 1)
+        }
+        return scores.minOrNull() ?: LanguageScore(
+            matchTier = 2,
+            preferenceIndex = Int.MAX_VALUE,
+            mediaTypeOrder = Int.MAX_VALUE
+        )
+    }
+
+    private fun MutableList<LanguageScore>.addLanguageScores(
+        availableLanguages: List<String>,
+        preferredLanguages: List<String>,
+        mediaTypeOrder: Int
+    ) {
+        if (availableLanguages.isEmpty() || preferredLanguages.isEmpty()) return
+        availableLanguages.forEach { available ->
+            preferredLanguages.forEachIndexed { index, preferred ->
+                val tier = when {
+                    available == preferred -> 0
+                    available.substringBefore('-') == preferred.substringBefore('-') -> 1
+                    else -> null
+                }
+                if (tier != null) add(LanguageScore(tier, index, mediaTypeOrder))
+            }
+        }
+    }
+
+    private val languageAliases = mapOf(
+        "eng" to "en", "english" to "en",
+        "spa" to "es", "esp" to "es", "spanish" to "es", "espanol" to "es", "español" to "es", "castellano" to "es",
+        "latino" to "es-419", "latam" to "es-419", "la" to "es-419",
+        "fre" to "fr", "fra" to "fr", "french" to "fr",
+        "ger" to "de", "deu" to "de", "german" to "de", "deutsch" to "de",
+        "ita" to "it", "italian" to "it", "italiano" to "it",
+        "por" to "pt", "portuguese" to "pt", "portugues" to "pt",
+        "pob" to "pt-br", "hin" to "hi", "hindi" to "hi",
+        "jpn" to "ja", "japanese" to "ja", "kor" to "ko", "korean" to "ko",
+        "chi" to "zh", "zho" to "zh", "chinese" to "zh", "heb" to "he", "hebrew" to "he"
+    )
+    private val iso3ToIso2 by lazy {
+        Locale.getAvailableLocales().mapNotNull { locale ->
+            val language = locale.language.takeIf { it.length == 2 } ?: return@mapNotNull null
+            val iso3 = runCatching { locale.isO3Language.lowercase() }.getOrNull()
+                ?.takeIf { it.length == 3 } ?: return@mapNotNull null
+            iso3 to language
+        }.toMap()
+    }
+
+    private fun normalizeLanguageCode(language: String?): String? {
+        val normalized = language?.trim()?.lowercase(Locale.ROOT)
+            ?.replace('_', '-')
+            ?.takeIf { it.isNotBlank() && it != SUBTITLE_LANGUAGE_FORCED }
+            ?: return null
+        languageAliases[normalized]?.let { return it }
+        val parts = normalized.split('-').filter(String::isNotBlank)
+        val rawBase = parts.firstOrNull() ?: return null
+        val base = languageAliases[rawBase] ?: iso3ToIso2[rawBase] ?: rawBase
+        if (base == "es" && parts.any { it == "419" || it == "la" || it == "latam" }) return "es-419"
+        val region = parts.drop(1).firstOrNull { it.length == 2 || it == "419" }
+        return if (region == null) base else "$base-$region"
     }
 }

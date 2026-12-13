@@ -320,12 +320,8 @@
     <string name="appearance_language_dialog_title">Izaberite jezik</string>
     <string name="appearance_language_restart_hint">Ponovo pokrenite aplikaciju da primenite promenu jezika.</string>
 
-    <string name="appearance_font">Font aplikacije</string>
-    <string name="appearance_font_subtitle">Izaberite željeni font</string>
-    <string name="appearance_font_dialog_title">Izaberite font</string>
-
     <string name="appearance_title">Izgled</string>
-    <string name="appearance_subtitle">Izaberite temu boja, font i jezik</string>
+    <string name="appearance_subtitle">Izaberite temu boja i jezik</string>
     <string name="appearance_color_theme">Tema boja</string>
     <string name="appearance_color_theme_subtitle">Izaberite akcentnu boju koja se koristi u aplikaciji</string>
     <string name="theme_color_gold">Zlatna</string>
@@ -390,8 +386,6 @@
     <string name="settings_style_zen_desc">Jednostavan, ravan raspored</string>
     <string name="settings_style_horizon">Gornja traka</string>
     <string name="settings_style_horizon_desc">Navigacioni jezičci pri vrhu</string>
-    <string name="appearance_font_and_language">Font i jezik</string>
-    <string name="appearance_font_and_language_subtitle">Izaberite pismo i lokalitet koji se koriste u aplikaciji</string>
     <string name="cd_selected">Izabrano</string>
 
     <string name="about_title">O aplikaciji</string>
@@ -1094,7 +1088,6 @@
     <string name="layout_reset_default">Vrati na podrazumevano</string>
     <string name="layout_custom">Prilagođeno</string>
 
-
     <string name="mdblist_title">MDBList ocene</string>
     <string name="mdblist_subtitle">Konfigurišite eksterne ocene prikazane u glavnoj sekciji detalja</string>
     <string name="mdblist_enable_title">Omogući MDBList ocene</string>
@@ -1547,7 +1540,6 @@
     <string name="profile_pin_overlay_forgot_hint">Zaboravili ste PIN? Resetujte ga sa svog Nuvio naloga na nuvio veb-sajtu.</string>
     <string name="profile_pin_overlay_back_hint">Pritisnite nazad za otkazivanje</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Podesite dodatke</string>
     <string name="essential_addon_setup_subtitle">Instalirajte jedan dodatak da biste započeli strimovanje. Kasnije možete dodati još iz odeljka Dodaci.</string>
@@ -1611,7 +1603,6 @@
     <string name="catalog_order_disabled_on_home">Onemogućeno na Početnoj</string>
     <string name="catalog_order_enable">Omogući</string>
     <string name="catalog_order_disable">Onemogući</string>
-
 
     <string name="stream_retry">Pokušaj ponovo</string>
     <string name="stream_no_streams">Nisu pronađeni strimovi</string>
@@ -1706,7 +1697,6 @@
     <string name="player_more_aspect_ratio">Odnos stranica (Aspect Ratio)</string>
     <string name="player_more_open_external">Otvori u spoljnom plejeru</string>
     <string name="player_error_no_stream_url">Nije naveden URL strima</string>
-
 
     <string name="stream_info_section_source">IZVOR</string>
     <string name="stream_info_section_file">FAJL</string>
@@ -1852,7 +1842,6 @@
     <string name="skip_generic">Preskoči</string>
     <string name="display_mode_refresh">Osvežavanje</string>
     <string name="display_mode_resolution">Rezolucija</string>
-
 
     <string name="search_keyboard_hint">Pritisnite Gotovo na tastaturi za pretragu</string>
     <string name="search_placeholder">Pretraži filmove i serije</string>

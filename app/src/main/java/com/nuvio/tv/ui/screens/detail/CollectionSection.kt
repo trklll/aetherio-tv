@@ -22,13 +22,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.ui.components.LocalLandscapePosterMode
+import com.nuvio.tv.domain.model.PosterShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -57,7 +60,8 @@ fun CollectionSection(
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
     isItemWatched: (MetaPreview) -> Boolean = { false },
-    windowResetKey: String? = null
+    windowResetKey: String? = null,
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     if (items.isEmpty()) return
 
@@ -106,20 +110,20 @@ fun CollectionSection(
         itemFocusRequesters.keys.retainAll(validIds)
     }
 
-    val landscapeStyle = remember(posterCardCornerRadius) {
+    val layout = currentBigPictureDetailLayout()
+    val cardStyle = remember(posterCardCornerRadius, layout) {
         PosterCardStyle(
-            width = 260.dp,
-            height = 146.dp,
+            width = layout.dp(340),
+            height = layout.dp(192),
             cornerRadius = posterCardCornerRadius,
-            focusedBorderWidth = NuvioTheme.spacing.xxs,
-            focusedScale = 1.02f
+            focusedBorderWidth = 0.dp,
+            focusedScale = 1.05f
         )
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (title.isNullOrBlank()) NuvioTheme.spacing.sm else 20.dp, bottom = NuvioTheme.spacing.sm)
     ) {
         if (!title.isNullOrBlank()) {
             Text(
@@ -134,7 +138,9 @@ fun CollectionSection(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
+                .detailRowNavigation()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+                .onFocusChanged { onRowFocusChanged(it.hasFocus) }
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
@@ -143,8 +149,8 @@ fun CollectionSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(4)),
+            horizontalArrangement = Arrangement.spacedBy(layout.dp(20))
         ) {
             itemsIndexed(
                 items = items,
@@ -171,39 +177,33 @@ fun CollectionSection(
                         }
                     )
                 ) {
-                    GridContentCard(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        onLongPress = { onItemLongPress(item) },
-                        posterCardStyle = landscapeStyle,
-                        showLabel = true,
-                        imageCrossfade = true,
-                        isWatched = isItemWatched(item),
-                        focusRequester = focusRequester,
-                        upFocusRequester = upFocusRequester,
-                        downFocusRequester = downFocusRequester,
-                        onFocused = {
-                            onLastFocusedItemIdChange(item.id)
-                            onItemFocused(item)
-                            if (isRestoreTarget && !restoreItemId.isNullOrBlank()) {
-                                restorePending = false
-                                onRestoreFocusHandled()
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalLandscapePosterMode provides true,
+                        com.nuvio.tv.ui.components.LocalAlwaysBackdropWithLogo provides true
+                    ) {
+                        GridContentCard(
+                            item = item.copy(posterShape = PosterShape.LANDSCAPE),
+                            onClick = { onItemClick(item) },
+                            onLongPress = { onItemLongPress(item) },
+                            posterCardStyle = cardStyle,
+                            showLogo = true,
+                            showLabel = false,
+                            imageCrossfade = true,
+                            isWatched = isItemWatched(item),
+                            modifier = Modifier.bigPictureRailFocusTarget(focusRequester),
+                            upFocusRequester = upFocusRequester,
+                            downFocusRequester = downFocusRequester,
+                            onFocused = {
+                                onLastFocusedItemIdChange(item.id)
+                                onItemFocused(item)
+                                if (isRestoreTarget && !restoreItemId.isNullOrBlank()) {
+                                    restorePending = false
+                                    onRestoreFocusHandled()
+                                }
                             }
-                        }
-                    )
-                    val year = item.releaseInfo
-                    if (!year.isNullOrBlank()) {
-                        Text(
-                            text = year,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NuvioTheme.colors.TextTertiary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .width(landscapeStyle.width)
-                                .padding(start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs, top = NuvioTheme.spacing.xxs)
                         )
                     }
+
                 }
             }
         }

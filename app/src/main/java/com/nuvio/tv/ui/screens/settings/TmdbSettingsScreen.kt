@@ -48,6 +48,18 @@ fun TmdbSettingsScreen(
 }
 
 @Composable
+internal fun TmdbArtworkSettingsRow(viewModel: TmdbSettingsViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    SettingsToggleRow(
+        title = stringResource(R.string.tmdb_artwork_title),
+        subtitle = stringResource(R.string.tmdb_artwork_subtitle),
+        enabled = uiState.enabled,
+        checked = uiState.useArtwork,
+        onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleArtwork(!uiState.useArtwork)) }
+    )
+}
+
+@Composable
 fun TmdbSettingsContent(
     viewModel: TmdbSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null

@@ -9,6 +9,7 @@ import com.nuvio.tv.domain.model.pluginBingeGroup
 import com.nuvio.tv.domain.model.StreamBehaviorHints
 import com.nuvio.tv.domain.model.StreamDebridCacheState
 import com.nuvio.tv.domain.model.StreamDebridCacheStatus
+import com.nuvio.tv.domain.model.Subtitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,6 +29,49 @@ class StreamAutoPlaySelectorTest {
         )
 
         assertEquals(listOf(addonA, addonB, plugin, unknown), ordered)
+    }
+
+    @Test
+    fun `AnimeAV1 addon streams are first only when anime priority is enabled`() {
+        val animeAv1 = addonStreams("AnimeAV1")
+        val animeAddon = addonStreams("AnimES")
+        val animeFlv = addonStreams("AnimeFLV")
+        val torrentio = addonStreams("Torrentio")
+        val installedAddon = addonStreams("Installed Addon")
+        val results = listOf(torrentio, animeFlv, animeAddon, animeAv1, installedAddon)
+        val installedOrder = listOf("Installed Addon", "Torrentio")
+
+        val animeOrdered = StreamAutoPlaySelector.orderAddonStreams(
+            streams = results,
+            installedOrder = installedOrder,
+            preferAnimeAv1 = true
+        )
+        val regularOrdered = StreamAutoPlaySelector.orderAddonStreams(
+            streams = results,
+            installedOrder = installedOrder
+        )
+
+        assertEquals(listOf(animeAv1, animeAddon, animeFlv, torrentio, installedAddon), animeOrdered)
+        assertEquals(listOf(installedAddon, torrentio, animeFlv, animeAddon, animeAv1), regularOrdered)
+    }
+
+    @Test
+    fun `AnimeAV1 subgroup is prioritized even when its addon group has another name`() {
+        val animEs = addonStreams(
+            "AnimES",
+            stream("AnimES", url = "https://example.com/nyaa.m3u8").copy(pluginSourceName = "Nyaa.si"),
+            stream("AnimES", url = "https://example.com/anime.m3u8").copy(pluginSourceName = "AnimeAV1")
+        )
+        val installedAddon = addonStreams("Installed Addon")
+
+        val ordered = StreamAutoPlaySelector.orderAddonStreams(
+            streams = listOf(installedAddon, animEs),
+            installedOrder = listOf("Installed Addon", "AnimES"),
+            preferAnimeAv1 = true
+        )
+
+        assertEquals(listOf("AnimES", "Installed Addon"), ordered.map { it.addonName })
+        assertEquals(listOf("AnimeAV1", "Nyaa.si"), ordered.first().streams.map { it.pluginSourceName })
     }
 
     @Test
@@ -478,6 +522,89 @@ class StreamAutoPlaySelectorTest {
     }
 
     @Test
+    fun `first stream prefers exact audio language and falls back to same base language`() {
+        val english = stream("AddonA", url = "https://example.com/en.mkv", languages = listOf("eng"))
+        val latinoSpanish = stream("AddonA", url = "https://example.com/es-419.mkv", languages = listOf("es-419"))
+        val spanish = stream("AddonA", url = "https://example.com/es.mkv", languages = listOf("spa"))
+
+        val exact = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(english, latinoSpanish, spanish),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredAudioLanguages = listOf("es")
+        )
+        val nearest = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(english, latinoSpanish),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredAudioLanguages = listOf("es")
+        )
+
+        assertEquals(spanish, exact)
+        assertEquals(latinoSpanish, nearest)
+    }
+
+    @Test
+    fun `first stream considers preferred subtitles and keeps source order when no language matches`() {
+        val first = stream("AddonA", url = "https://example.com/first.mkv", subtitleLanguages = listOf("en"))
+        val spanishSubtitle = stream("AddonA", url = "https://example.com/spanish.mkv", subtitleLanguages = listOf("es-419"))
+        val unmatched = stream("AddonA", url = "https://example.com/unmatched.mkv", languages = listOf("fr"))
+
+        val selectedSubtitle = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(first, spanishSubtitle),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredSubtitleLanguages = listOf("es")
+        )
+        val stableFallback = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(first, unmatched),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredAudioLanguages = listOf("es"),
+            preferredSubtitleLanguages = listOf("es")
+        )
+
+        assertEquals(spanishSubtitle, selectedSubtitle)
+        assertEquals(first, stableFallback)
+    }
+
+    @Test
+    fun `regex mode ranks preferred languages only among regex matches`() {
+        val nonMatch = stream("AddonA", url = "https://example.com/non-match.mkv", name = "720p Spanish", languages = listOf("spa"))
+        val englishMatch = stream("AddonA", url = "https://example.com/en.mkv", name = "1080p", languages = listOf("eng"))
+        val spanishMatch = stream("AddonA", url = "https://example.com/es.mkv", name = "1080p", languages = listOf("spa"))
+
+        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(nonMatch, englishMatch, spanishMatch),
+            mode = StreamAutoPlayMode.REGEX_MATCH,
+            regexPattern = "1080p",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredAudioLanguages = listOf("es")
+        )
+
+        assertEquals(spanishMatch, selected)
+    }
+
+    @Test
     fun `regex mode selects a matching stream that only has a YouTube id`() {
         val direct = stream(addonName = "AddonA", url = "https://example.com/direct.m3u8", name = "Mirror")
         val youTube = stream(addonName = "AddonA", name = "YouTube", ytId = "dQw4w9WgXcQ")
@@ -534,7 +661,9 @@ class StreamAutoPlaySelectorTest {
         cacheState: StreamDebridCacheState? = null,
         ytId: String? = null,
         externalUrl: String? = null,
-        filename: String? = null
+        filename: String? = null,
+        languages: List<String>? = null,
+        subtitleLanguages: List<String> = emptyList()
     ): Stream = Stream(
         name = name,
         title = null,
@@ -553,6 +682,16 @@ class StreamAutoPlaySelectorTest {
         ),
         addonName = addonName,
         addonLogo = null,
+        languages = languages,
+        subtitles = subtitleLanguages.mapIndexed { index, language ->
+            Subtitle(
+                id = "subtitle-$index-$language",
+                url = "https://example.com/subtitle-$index.vtt",
+                lang = language,
+                addonName = addonName,
+                addonLogo = null
+            )
+        },
         debridCacheStatus = cacheState?.let {
             StreamDebridCacheStatus(
                 providerId = "torbox",

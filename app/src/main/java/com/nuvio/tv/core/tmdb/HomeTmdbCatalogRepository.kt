@@ -19,7 +19,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import retrofit2.Response
 
-private const val HOME_LANGUAGE = "es-ES"
+private const val HOME_LANGUAGE = com.nuvio.tv.domain.model.AETHERIO_TMDB_LANGUAGE
 private const val HOME_ROW_LIMIT = 20
 private const val TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p"
 private const val STARTER_ADDON_ID = "aetherio-starter"
@@ -99,7 +99,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                         it.genreIds.orEmpty().contains(16) &&
                         it.originalLanguage.equals("ja", ignoreCase = true)
                 }
-                .mapNotNull { it.toHomePreview(definition.type) }
+                .mapNotNull { it.toTmdbPreview(definition.type, requireArtwork = true) }
                 .filter { seen.add("${it.apiType}:${it.id}") }
                 .take(HOME_ROW_LIMIT)
                 .toList()
@@ -400,7 +400,8 @@ class HomeTmdbCatalogRepository @Inject constructor(
     }
 }
 
-private fun TmdbDiscoverResult.toHomePreview(rawType: String): MetaPreview? {
+internal fun TmdbDiscoverResult.toTmdbPreview(rawType: String, requireArtwork: Boolean = false): MetaPreview? {
+    if (id <= 0) return null
     val title = title?.takeIf { it.isNotBlank() }
         ?: name?.takeIf { it.isNotBlank() }
         ?: originalTitle?.takeIf { it.isNotBlank() }
@@ -408,7 +409,7 @@ private fun TmdbDiscoverResult.toHomePreview(rawType: String): MetaPreview? {
         ?: return null
     val posterUrl = tmdbImage(posterPath, "w500") ?: tmdbImage(backdropPath, "w780")
     val backgroundUrl = tmdbImage(backdropPath, "w1280") ?: posterUrl
-    if (posterUrl == null && backgroundUrl == null) return null
+    if (requireArtwork && posterUrl == null && backgroundUrl == null) return null
     val releaseDate = if (rawType == "movie") releaseDate else firstAirDate
     return MetaPreview(
         id = "tmdb:$id",

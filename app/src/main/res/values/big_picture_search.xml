@@ -1,0 +1,32 @@
+<resources>
+    <string name="bp_search_top">Top results</string>
+    <string name="bp_search_movies">Movies</string>
+    <string name="bp_search_series">Series</string>
+    <string name="bp_search_cast">Cast &amp; Crew</string>
+    <string name="bp_search_hint">Type to search for movies, series and people.</string>
+    <string name="bp_search_error">Network error. Check your connection.</string>
+    <string name="bp_search_empty">No results for \"%1$s\".</string>
+    <string name="bp_search_empty_movies">No movies for \"%1$s\".</string>
+    <string name="bp_search_empty_series">No series for \"%1$s\".</string>
+    <string name="bp_search_no_credits">No cast for these results.</string>
+    <string name="bp_search_no_people">No results in cast &amp; crew.</string>
+    <string name="bp_search_space">SPACE</string>
+    <string name="bp_search_delete">Delete last character</string>
+    <string name="bp_search_clear">CLEAR</string>
+    <string name="bp_search_series_one">Series</string>
+    <string name="bp_search_movie">Movie</string>
+    <string name="bp_search_anime">Anime</string>
+    <string name="bp_search_person">Person</string>
+    <string name="bp_search_acting">Acting</string>
+    <string name="bp_search_directing">Directing</string>
+    <string name="bp_search_writing">Writing</string>
+    <string name="bp_search_production">Production</string>
+    <string name="bp_search_sound">Sound</string>
+    <string name="bp_search_camera">Camera</string>
+    <string name="bp_search_editing">Editing</string>
+    <string name="bp_search_crew">Crew</string>
+    <string name="bp_search_art">Art</string>
+    <string name="bp_search_costume">Costume &amp; Make-Up</string>
+    <string name="bp_search_effects">Visual Effects</string>
+    <string name="bp_search_lighting">Lighting</string>
+</resources>

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.data.local.ThemeDataStore
 import com.nuvio.tv.data.repository.MemberAccessRepository
-import com.nuvio.tv.domain.model.AppFont
 import com.nuvio.tv.domain.model.AppIconOption
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CosmeticEntitlements
@@ -31,8 +30,6 @@ data class ThemeSettingsUiState(
     val customThemeColors: CustomThemeColors = CustomThemeColors.solid(CustomThemeColors.Default.second),
     val customThemeGradientEnabled: Boolean = false,
     val availableThemes: List<AppTheme> = availableAppThemes(CosmeticEntitlements.None),
-    val selectedFont: AppFont = AppFont.INTER,
-    val availableFonts: List<AppFont> = AppFont.entries.toList(),
     val amoledMode: Boolean = false,
     val amoledSurfacesMode: Boolean = false,
     val settingsUiStyle: SettingsUiStyle = SettingsUiStyle.CLASSIC,
@@ -42,7 +39,6 @@ data class ThemeSettingsUiState(
 sealed class ThemeSettingsEvent {
     data class SelectTheme(val theme: AppTheme) : ThemeSettingsEvent()
     data class SaveCustomTheme(val colors: CustomThemeColors) : ThemeSettingsEvent()
-    data class SelectFont(val font: AppFont) : ThemeSettingsEvent()
     data class ToggleAmoledMode(val enabled: Boolean) : ThemeSettingsEvent()
     data class ToggleAmoledSurfacesMode(val enabled: Boolean) : ThemeSettingsEvent()
     data class SelectSettingsUiStyle(val style: SettingsUiStyle) : ThemeSettingsEvent()
@@ -98,15 +94,6 @@ class ThemeSettingsViewModel @Inject constructor(
                 }
         }
         viewModelScope.launch {
-            themeDataStore.selectedFont
-                .distinctUntilChanged()
-                .collectLatest { font ->
-                    _uiState.update { state ->
-                        if (state.selectedFont == font) state else state.copy(selectedFont = font)
-                    }
-                }
-        }
-        viewModelScope.launch {
             themeDataStore.amoledMode
                 .distinctUntilChanged()
                 .collectLatest { enabled ->
@@ -143,7 +130,6 @@ class ThemeSettingsViewModel @Inject constructor(
         when (event) {
             is ThemeSettingsEvent.SelectTheme -> selectTheme(event.theme)
             is ThemeSettingsEvent.SaveCustomTheme -> saveCustomTheme(event.colors)
-            is ThemeSettingsEvent.SelectFont -> selectFont(event.font)
             is ThemeSettingsEvent.ToggleAmoledMode -> setAmoledMode(event.enabled)
             is ThemeSettingsEvent.ToggleAmoledSurfacesMode -> setAmoledSurfacesMode(event.enabled)
             is ThemeSettingsEvent.SelectSettingsUiStyle -> selectSettingsUiStyle(event.style)
@@ -166,13 +152,6 @@ class ThemeSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val access = memberAccessRepository.access.value
             themeDataStore.setCustomTheme(resolveCustomThemeColors(colors, access.tier))
-        }
-    }
-
-    private fun selectFont(font: AppFont) {
-        if (_uiState.value.selectedFont == font) return
-        viewModelScope.launch {
-            themeDataStore.setFont(font)
         }
     }
 

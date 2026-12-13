@@ -48,7 +48,9 @@ fun PlaybackSettingsScreen(
 @Composable
 fun PlaybackSettingsContent(
     viewModel: PlaybackSettingsViewModel = hiltViewModel(),
-    initialFocusRequester: FocusRequester? = null
+    initialFocusRequester: FocusRequester? = null,
+    streamDesignContent: (@Composable () -> Unit)? = null,
+    networkContent: (@Composable () -> Unit)? = null
 ) {
     val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = PlayerSettings())
     val transparentLetterbox by viewModel.transparentLetterbox.collectAsStateWithLifecycle(initialValue = false)
@@ -62,7 +64,6 @@ fun PlaybackSettingsContent(
         torrentState !is TorrentState.Streaming &&
         !torrentCacheState.isClearing
     val p2p = P2pSettingsUi(
-        enabled = torrentSettings.p2pEnabled,
         hideStats = torrentSettings.hideTorrentStats,
         profile = torrentSettings.torrentProfile,
         cacheSize = torrentSettings.cacheSize,
@@ -122,7 +123,9 @@ fun PlaybackSettingsContent(
                             .onFailure { torrentCacheClearFailed = true }
                     }
                 },
-                initialFocusRequester = initialFocusRequester
+                initialFocusRequester = initialFocusRequester,
+                streamDesignContent = streamDesignContent,
+                networkContent = networkContent
             )
         }
 

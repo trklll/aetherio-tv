@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.profile
 
 import androidx.tv.material3.MaterialTheme
+import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.theme.NuvioMotion
@@ -66,6 +67,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -211,7 +213,9 @@ fun ProfileSelectionScreen(
     onProfileThemeFocused: ((com.nuvio.tv.domain.model.AppTheme?) -> Unit)? = null,
     screenMode: ProfileSelectionMode = ProfileSelectionMode.Selection,
     onBackPress: (() -> Unit)? = null,
-    viewModel: ProfileSelectionViewModel = hiltViewModel()
+    viewModel: ProfileSelectionViewModel = hiltViewModel(),
+    openCreateProfile: Boolean = false,
+    initialOptionsProfileId: Int? = null
 ) {
     val context = LocalContext.current
     val profiles by viewModel.profiles.collectAsState()
@@ -238,9 +242,22 @@ fun ProfileSelectionScreen(
     val memberAccess = Membership.access
     var focusedAvatarColor by remember { mutableStateOf(NuvioPrimitives.blue500) }
     var focusedProfileId by remember { mutableStateOf<Int?>(null) }
-    var showCreateProfile by remember { mutableStateOf(false) }
+    var showCreateProfile by rememberSaveable { mutableStateOf(openCreateProfile && viewModel.canAddProfile) }
     var longPressedProfile by remember { mutableStateOf<UserProfile?>(null) }
     var suppressOptionsDialogFirstKeyUp by remember { mutableStateOf(true) }
+    var initialOptionsPending by rememberSaveable(initialOptionsProfileId) {
+        mutableStateOf(initialOptionsProfileId != null)
+    }
+    LaunchedEffect(initialOptionsPending, profiles) {
+        if (screenMode == ProfileSelectionMode.Management && initialOptionsPending) {
+            val initialProfile = profiles.firstOrNull { it.id == initialOptionsProfileId }
+            if (initialProfile != null) {
+                initialOptionsPending = false
+                suppressOptionsDialogFirstKeyUp = false
+                longPressedProfile = initialProfile
+            }
+        }
+    }
     var profileToDelete by remember { mutableStateOf<UserProfile?>(null) }
     var profileToEdit by remember { mutableStateOf<UserProfile?>(null) }
     var settingsCopyTarget by remember { mutableStateOf<UserProfile?>(null) }
@@ -1828,7 +1845,7 @@ private fun EditProfileOverlay(
                         ),
                         color = Color.White,
                         fontSize = 30.sp,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
                 OverlayButton(
@@ -2358,7 +2375,7 @@ private fun ProfilePinOverlay(
                     isInputFocused = state.isFocused
                 },
             singleLine = true,
-            textStyle = TextStyle(color = Color.Transparent),
+            textStyle = TextStyle(fontFamily = InterFamily, color = Color.Transparent),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.NumberPassword,
                 imeAction = ImeAction.Done,
@@ -2539,6 +2556,7 @@ private fun ProfileNameField(
                 .focusRequester(focusRequester)
                 .onFocusChanged { isFocused = it.isFocused },
             textStyle = TextStyle(
+                fontFamily = InterFamily,
                 color = Color.White,
                 fontSize = 16.sp,
                 textDirection = TextDirection.Content

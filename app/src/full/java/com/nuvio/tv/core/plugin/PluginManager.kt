@@ -982,6 +982,21 @@ class PluginManager @Inject constructor(
     /**
      * Test a scraper with sample data, returning results along with diagnostic steps.
      */
+    internal suspend fun executeProviderHubScript(
+        code: String,
+        mediaId: Int?,
+        title: String?,
+        mediaType: String,
+        season: Int?,
+        episode: Int?,
+        id: String
+    ): List<LocalScraperResult> = withContext(pluginDispatcher) {
+        runtime.executePlugin(
+            code, mediaId?.toString().orEmpty(), mediaType, season, episode, "hub:$id",
+            providerHubMedia = ProviderHubMedia(mediaId, title)
+        )
+    }
+
     suspend fun testScraper(scraperId: String): Result<Pair<List<LocalScraperResult>, TestDiagnostics>> {
         val diagnostics = TestDiagnostics()
         val scraper = dataStore.scrapers.first().find { it.id == scraperId }

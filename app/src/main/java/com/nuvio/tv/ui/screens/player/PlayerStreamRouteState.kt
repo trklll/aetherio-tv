@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.domain.model.StreamBadge
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,7 +19,8 @@ internal fun playerStreamRouteValues(
     videoId: String?,
     season: Int?,
     episode: Int?,
-    episodeTitle: String?
+    episodeTitle: String?,
+    formatBadges: List<StreamBadge> = emptyList()
 ): Map<String, String> {
     fun encoded(value: String?): String =
         value?.let { URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: ""
@@ -47,6 +49,16 @@ internal fun playerStreamRouteValues(
         "sources" to encoded(
             stream.sources?.let { sources -> JsonArray(sources.map(::JsonPrimitive)).toString() }
         ),
+        "formatBadges" to encoded(
+            JsonArray(formatBadges.take(48).map { badge ->
+                JsonObject(
+                    mapOf(
+                        "name" to JsonPrimitive(badge.name),
+                        "imageURL" to JsonPrimitive(badge.imageURL)
+                    )
+                )
+            }).toString()
+        ),
         "audioDelayMs" to hints?.audioDelayMs?.toString().orEmpty(),
         "audioDelayLanguage" to encoded(hints?.audioDelayLanguage),
         // The new stream resumes from its saved progress, whatever the first one was opened with.
@@ -68,7 +80,8 @@ internal fun PlayerRuntimeController.persistStreamRouteState(stream: Stream, isT
         videoId = currentVideoId,
         season = currentSeason,
         episode = currentEpisode,
-        episodeTitle = currentEpisodeTitle
+        episodeTitle = currentEpisodeTitle,
+        formatBadges = _uiState.value.currentStreamFormatBadges
     )
     values.forEach { (key, value) -> savedStateHandle[key] = value }
 }

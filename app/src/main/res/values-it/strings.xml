@@ -316,12 +316,8 @@
 <string name="appearance_language_dialog_title">Scegli lingua</string>
 <string name="appearance_language_restart_hint">Riavvia l\'app per applicare il cambio di lingua.</string>
 
-<string name="appearance_font">Font App</string>
-<string name="appearance_font_subtitle">Scegli il tuo font preferito</string>
-<string name="appearance_font_dialog_title">Scegli Font</string>
-
 <string name="appearance_title">Aspetto</string>
-<string name="appearance_subtitle">Scegli tema colori, font e lingua</string>
+<string name="appearance_subtitle">Scegli tema colori e lingua</string>
 <string name="appearance_color_theme">Tema Colore</string>
 <string name="appearance_color_theme_subtitle">Scegli il colore d\'accento usato nell\'app</string>
 <string name="theme_color_gold">Oro</string>
@@ -363,8 +359,6 @@
 <string name="settings_style_zen_desc">Layout semplice e piatto</string>
 <string name="settings_style_horizon">Barra superiore</string>
 <string name="settings_style_horizon_desc">Schede di navigazione in alto</string>
-<string name="appearance_font_and_language">Carattere e Lingua</string>
-<string name="appearance_font_and_language_subtitle">Scegli il font e la lingua locale usati nell\'app</string>
 <string name="cd_selected">Selezionato</string>
 
 <string name="about_title">Informazioni</string>
@@ -1063,7 +1057,6 @@
 <string name="layout_reset_default">Ripristina Predefiniti</string>
 <string name="layout_custom">Personalizzato</string>
 
-
 <string name="mdblist_title">Valutazioni MDBList</string>
 <string name="mdblist_subtitle">Configura le valutazioni esterne mostrate nella sezione hero dei dettagli</string>
 <string name="mdblist_enable_title">Abilita valutazioni MDBList</string>
@@ -1516,7 +1509,6 @@
 <string name="profile_pin_overlay_forgot_hint">PIN dimenticato? Reimpostalo dall\'account Nuvio sul sito.</string>
 <string name="profile_pin_overlay_back_hint">Premi indietro per annullare</string>
 
-
     <!-- Essential addon setup wizard -->
 <string name="essential_addon_setup_title">Configura gli add-on</string>
 <string name="essential_addon_setup_subtitle">Installa un add-on per iniziare lo streaming. Puoi aggiungerne altri in seguito dalla sezione Add-on.</string>
@@ -1580,7 +1572,6 @@
 <string name="catalog_order_disabled_on_home">Disabilitati nella Home</string>
 <string name="catalog_order_enable">Abilita</string>
 <string name="catalog_order_disable">Disabilita</string>
-
 
 <string name="stream_retry">Riprova</string>
 <string name="stream_no_streams">Nessuno stream trovato</string>
@@ -1673,7 +1664,6 @@
 <string name="player_more_aspect_ratio">Proporzioni</string>
 <string name="player_more_open_external">Apri in un player esterno</string>
 <string name="player_error_no_stream_url">Nessun URL dello stream fornito</string>
-
 
 <string name="stream_info_section_source">SORGENTE</string>
 <string name="stream_info_section_file">FILE</string>
@@ -1819,7 +1809,6 @@
 <string name="skip_generic">Salta</string>
 <string name="display_mode_refresh">Frequenza di aggiornamento</string>
 <string name="display_mode_resolution">Risoluzione</string>
-
 
 <string name="search_keyboard_hint">Premi Invio sulla tastiera per cercare</string>
 <string name="search_placeholder">Cerca film &amp; serie</string>
@@ -3130,7 +3119,6 @@
 <string name="stream_test_error_prefix">Errore: %1$s</string>
 <string name="stream_test_video_bitrate">Bitrate video medio: %1$s</string>
 <string name="stream_test_error_connection">Connessione fallita. Il link dell\'ultimo stream riprodotto potrebbe essere scaduto o non raggiungibile. Riproduci di nuovo il video e riprova.</string>
-
 
     <string name="playback_unavailable">Riproduzione non disponibile</string>
     <string name="playback_unavailable_message">La riproduzione non è disponibile per questo titolo con la configurazione attuale.</string>

@@ -274,8 +274,13 @@ internal fun ListEditorDialog(
                     keyboardController?.hide()
                 }
             ),
-            label = { androidx.compose.material3.Text(stringResource(R.string.library_list_name_label)) },
-            textStyle = androidx.compose.material3.LocalTextStyle.current.copy(
+            label = {
+                Text(
+                    text = stringResource(R.string.library_list_name_label),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
                 textDirection = TextDirection.Content
             ),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -316,8 +321,13 @@ internal fun ListEditorDialog(
                 readOnly = !descriptionEditing,
                 minLines = 3,
                 maxLines = 5,
-                label = { androidx.compose.material3.Text(stringResource(R.string.library_list_description_label)) },
-                textStyle = androidx.compose.material3.LocalTextStyle.current.copy(
+                label = {
+                    Text(
+                        text = stringResource(R.string.library_list_description_label),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
                     textDirection = TextDirection.Content
                 ),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(

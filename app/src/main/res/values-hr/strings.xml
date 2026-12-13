@@ -322,12 +322,8 @@
     <string name="appearance_language_dialog_title">Odaberi jezik</string>
     <string name="appearance_language_restart_hint">Ponovno pokreni aplikaciju za primjenu promjene jezika.</string>
 
-    <string name="appearance_font">Font aplikacije</string>
-    <string name="appearance_font_subtitle">Odaberi željeni font</string>
-    <string name="appearance_font_dialog_title">Odaberi font</string>
-
     <string name="appearance_title">Izgled</string>
-    <string name="appearance_subtitle">Odaberi temu boja, font i jezik</string>
+    <string name="appearance_subtitle">Odaberi temu boja i jezik</string>
     <string name="appearance_color_theme">Tema boja</string>
     <string name="appearance_color_theme_subtitle">Odaberi naglasnu boju koja se koristi u aplikaciji</string>
     <string name="theme_color_gold">Zlatna</string>
@@ -392,8 +388,6 @@
     <string name="settings_style_zen_desc">Jednostavan, ravan raspored</string>
     <string name="settings_style_horizon">Gornja traka</string>
     <string name="settings_style_horizon_desc">Kartice za navigaciju na vrhu</string>
-    <string name="appearance_font_and_language">Font i jezik</string>
-    <string name="appearance_font_and_language_subtitle">Odaberi pismo i jezik koji se koriste u aplikaciji</string>
     <string name="cd_selected">Odabrano</string>
 
     <string name="about_title">O aplikaciji</string>
@@ -1154,7 +1148,6 @@
     <string name="web_custom_poster_loading">Učitavanje…</string>
     <string name="web_custom_poster_placeholders_info">Rezervirana mjesta: {id} prosljeđuje sve ID-ove sadržaja. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} ciljaju jednu vrstu ID-a – ako nije dostupan, zadržava se izvorni poster. {imdb_id|tmdb_id|kitsu_id} navodi podržane vrste ID-a – koristi se odgovarajući ili se zadržava izvorni poster. Dodaj ? kako bi rezervirano mjesto bilo neobavezno, tj. postalo prazno umjesto preskakanja: {imdb_id?}. Ostala rezervirana mjesta: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Sinkroniziraj povijest gledanja i napredak reprodukcije na svim uređajima</string>
     <string name="mdblist_connected_as">Povezano kao %1$s</string>
@@ -1635,7 +1628,6 @@
     <string name="profile_pin_overlay_forgot_hint">Zaboravljen PIN? Poništi ga putem svog Nuvio računa na Nuvio web stranici.</string>
     <string name="profile_pin_overlay_back_hint">Pritisni natrag za odustajanje</string>
 
-
     <!-- Čarobnjak za osnovno postavljanje dodataka -->
     <string name="essential_addon_setup_title">Postavi dodatke</string>
     <string name="essential_addon_setup_subtitle">Instaliraj jedan dodatak za početak streamanja. Više ih možeš dodati kasnije u Dodacima.</string>
@@ -1699,7 +1691,6 @@
     <string name="catalog_order_disabled_on_home">Onemogućeno na početnom zaslonu</string>
     <string name="catalog_order_enable">Omogući</string>
     <string name="catalog_order_disable">Onemogući</string>
-
 
     <string name="stream_retry">Pokušaj ponovno</string>
     <string name="stream_no_streams">Nisu pronađeni streamovi</string>
@@ -1816,7 +1807,6 @@
     <string name="player_more_aspect_ratio">Omjer slike</string>
     <string name="player_more_open_external">Otvori u vanjskom playeru</string>
     <string name="player_error_no_stream_url">Nije naveden URL streama</string>
-
 
     <string name="stream_info_section_source">IZVOR</string>
     <string name="stream_info_section_file">DATOTEKA</string>
@@ -1962,7 +1952,6 @@
     <string name="skip_generic">Preskoči</string>
     <string name="display_mode_refresh">Osvježavanje</string>
     <string name="display_mode_resolution">Rezolucija</string>
-
 
     <string name="search_keyboard_hint">Pritisni Gotovo na tipkovnici za pretraživanje</string>
     <string name="search_placeholder">Pretraži filmove i serije</string>

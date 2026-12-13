@@ -2,9 +2,11 @@ package com.nuvio.tv.data.repository
 
 import android.content.Context
 import android.util.Log
+import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.network.safeApiCall
 import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.core.tmdb.TmdbTitleSearch
 import com.nuvio.tv.data.mapper.toDomainOrNull
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.data.mediaserver.messageRes
@@ -19,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,11 +31,14 @@ class CatalogRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
-    private val serverCatalog: ServerCatalog
+    private val serverCatalog: ServerCatalog,
+    private val tmdbTitleSearch: TmdbTitleSearch
 ) : CatalogRepository {
     companion object {
         private const val TAG = "CatalogRepository"
     }
+
+    override fun builtInSearchAddons() = aetherioSearchCatalogs(context.getString(R.string.search_discover_suggestions))
 
     override fun getCatalog(
         addonBaseUrl: String,
@@ -48,6 +54,24 @@ class CatalogRepositoryImpl @Inject constructor(
         posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen
     ): Flow<NetworkResult<CatalogRow>> = flow {
         emit(NetworkResult.Loading)
+
+        if (addonId == TMDB_SEARCH_ADDON_ID) {
+            val query = extraArgs["search"].orEmpty()
+            val items = if (catalogId == "discover") tmdbTitleSearch.discover(query) else tmdbTitleSearch.search(query)
+            emit(NetworkResult.Success(CatalogRow(
+                addonId = addonId,
+                addonName = addonName,
+                addonBaseUrl = addonBaseUrl,
+                catalogId = catalogId,
+                catalogName = catalogName,
+                type = ContentType.UNKNOWN,
+                rawType = "other",
+                items = items,
+                hasMore = false,
+                supportsSkip = false
+            )))
+            return@flow
+        }
 
         if (ServerCatalog.isServerAddon(addonBaseUrl)) {
             val row = try {
@@ -68,7 +92,13 @@ class CatalogRepositoryImpl @Inject constructor(
             "Fetching catalog addonId=$addonId addonName=$addonName type=$type catalogId=$catalogId skip=$skip skipStep=$skipStep supportsSkip=$supportsSkip url=$url"
         )
 
-        when (val result = safeApiCall(context) { api.getCatalog(url) }) {
+        val result = if (addonId == CINEMETA_SEARCH_ADDON_ID) {
+            withTimeoutOrNull(4_000L) { safeApiCall(context) { api.getCatalog(url) } }
+                ?: NetworkResult.Error(context.getString(R.string.search_error_failed))
+        } else {
+            safeApiCall(context) { api.getCatalog(url) }
+        }
+        when (result) {
             is NetworkResult.Success -> {
                 val rawItemCount = result.data.metas.size
                 val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern

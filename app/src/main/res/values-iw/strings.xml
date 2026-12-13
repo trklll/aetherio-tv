@@ -322,12 +322,8 @@
     <string name="appearance_language_dialog_title">בחירת שפה</string>
     <string name="appearance_language_restart_hint">יש להפעיל מחדש את האפליקציה כדי להחיל את שינוי השפה.</string>
 
-    <string name="appearance_font">גופן האפליקציה</string>
-    <string name="appearance_font_subtitle">בחירת הגופן המועדף</string>
-    <string name="appearance_font_dialog_title">בחירת גופן</string>
-
     <string name="appearance_title">מראה</string>
-    <string name="appearance_subtitle">בחירת ערכת הצבעים, הגופן והשפה</string>
+    <string name="appearance_subtitle">בחירת ערכת הצבעים והשפה</string>
     <string name="appearance_color_theme">ערכת צבעים</string>
     <string name="appearance_color_theme_subtitle">בחירת צבע ההדגשה שישמש בכל האפליקציה</string>
     <string name="theme_color_gold">זהב</string>
@@ -407,8 +403,6 @@
     <string name="settings_style_zen_desc">פריסה פשוטה ושטוחה</string>
     <string name="settings_style_horizon">סרגל עליון</string>
     <string name="settings_style_horizon_desc">לשוניות ניווט בחלק העליון</string>
-    <string name="appearance_font_and_language">גופן ושפה</string>
-    <string name="appearance_font_and_language_subtitle">בחירת הגופן והשפה המשמשים בכל האפליקציה</string>
     <string name="cd_selected">נבחר</string>
 
     <string name="about_title">אודות</string>
@@ -1229,7 +1223,6 @@
     <string name="web_custom_poster_none">לא הוגדרה תבנית</string>
     <string name="web_custom_poster_loading">טוען…</string>
     <string name="web_custom_poster_placeholders_info">מציינים: {id} מעביר את כל מזהי התוכן. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} מיועדים לסוג מזהה בודד - אם הוא לא זמין, הפוסטר המקורי נשמר. {imdb_id|tmdb_id|kitsu_id} מציין סוגי מזהים נתמכים - נעשה שימוש בסוג המתאים, או שהפוסטר המקורי נשמר. הוספת ? הופכת מציין לאופציונלי, כך שיוחלף בערך ריק במקום לדלג: {imdb_id?}. מציינים נוספים: {id_type}, {typed_id}, {type}, {shape}.</string>
-    
 
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">סנכרון היסטוריית צפייה והתקדמות הפעלה בין מכשירים</string>
@@ -1722,7 +1715,6 @@
     <string name="profile_pin_overlay_forgot_hint">שכחת את הסיסמה? אפשר לאפס אותה באתר של Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">יש ללחוץ חזרה כדי לבטל</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">הגדרת תוספים</string>
     <string name="essential_addon_setup_subtitle">התקנת תוסף אחד תאפשר צפייה. ניתן להוסיף עוד מאוחר יותר מתוך תוספים.</string>
@@ -1786,7 +1778,6 @@
     <string name="catalog_order_disabled_on_home">מושבת בבית</string>
     <string name="catalog_order_enable">הפעלה</string>
     <string name="catalog_order_disable">השבתה</string>
-
 
     <string name="stream_retry">ניסיון נוסף</string>
     <string name="stream_no_streams">לא נמצאו מקורות. לכו לקולנוע.</string>
@@ -1905,7 +1896,6 @@
     <string name="player_more_aspect_ratio">יחס גובה-רוחב</string>
     <string name="player_more_open_external">פתיחה בנגן חיצוני</string>
     <string name="player_error_no_stream_url">לא סופקה כתובת URL למקור</string>
-
 
     <string name="stream_info_section_source">מקור</string>
     <string name="stream_info_section_file">קובץ</string>
@@ -2054,7 +2044,6 @@
     <string name="skip_generic">דילוג</string>
     <string name="display_mode_refresh">ריענון</string>
     <string name="display_mode_resolution">רזולוציה</string>
-
 
     <string name="search_keyboard_hint">יש ללחוץ על סיום במקלדת לחיפוש</string>
     <string name="search_placeholder">חיפוש סרט או סדרה</string>

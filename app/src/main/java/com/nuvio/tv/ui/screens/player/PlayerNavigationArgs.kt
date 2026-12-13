@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import androidx.lifecycle.SavedStateHandle
+import com.nuvio.tv.domain.model.StreamBadge
 import org.json.JSONArray
 import java.net.URLDecoder
 
@@ -38,7 +39,8 @@ internal data class PlayerNavigationArgs(
     val launchStartedAtMs: Long?,
     val profileId: Int?,
     val audioDelayMs: Int? = null,
-    val audioDelayLanguage: String? = null
+    val audioDelayLanguage: String? = null,
+    val formatBadges: List<StreamBadge> = emptyList()
 ) {
     val torrentTrackers: List<String>
         get() {
@@ -100,8 +102,26 @@ internal data class PlayerNavigationArgs(
                 launchStartedAtMs = savedStateHandle.get<String>("launchStartedAtMs")?.toLongOrNull(),
                 profileId = savedStateHandle.get<String>("profileId")?.toIntOrNull(),
                 audioDelayMs = savedStateHandle.get<String>("audioDelayMs")?.toIntOrNull(),
-                audioDelayLanguage = decodedOrNull("audioDelayLanguage")
+                audioDelayLanguage = decodedOrNull("audioDelayLanguage"),
+                formatBadges = parseFormatBadges(decodedOrNull("formatBadges"))
             )
+        }
+
+        private fun parseFormatBadges(json: String?): List<StreamBadge> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val array = JSONArray(json)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.optJSONObject(index) ?: continue
+                        val name = item.optString("name").trim()
+                        val imageUrl = item.optString("imageURL").trim()
+                        if (name.isNotBlank() && imageUrl.isNotBlank()) {
+                            add(StreamBadge(name = name, imageURL = imageUrl))
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
         }
     }
 }

@@ -311,12 +311,8 @@
     <string name="appearance_language_dialog_title">Vælg sprog</string>
     <string name="appearance_language_restart_hint">Genstart appen for at anvende sprogændringen.</string>
 
-    <string name="appearance_font">App-skrifttype</string>
-    <string name="appearance_font_subtitle">Vælg din foretrukne skrifttype</string>
-    <string name="appearance_font_dialog_title">Vælg skrifttype</string>
-
     <string name="appearance_title">Udseende</string>
-    <string name="appearance_subtitle">Vælg farvetema, skrifttype og sprog</string>
+    <string name="appearance_subtitle">Vælg farvetema og sprog</string>
     <string name="appearance_color_theme">Farvetema</string>
     <string name="appearance_color_theme_subtitle">Vælg accentfarven der bruges i hele appen</string>
     <string name="theme_color_crimson">Crimson</string>
@@ -330,8 +326,6 @@
     <string name="appearance_amoled_mode_subtitle">Brug rent sort til app-baggrunde</string>
     <string name="appearance_amoled_surfaces_mode">Rent sorte overflader</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Gør også kort, paneler og containere rent sorte</string>
-    <string name="appearance_font_and_language">Skrifttype og sprog</string>
-    <string name="appearance_font_and_language_subtitle">Vælg skrifttype og lokalitet der bruges i hele appen</string>
     <string name="cd_selected">Valgt</string>
 
     <string name="about_title">Om</string>
@@ -869,7 +863,6 @@
     <string name="layout_reset_default">Nulstil til standard</string>
     <string name="layout_custom">Brugerdefineret</string>
 
-
     <string name="mdblist_title">MDBList-bedømmelser</string>
     <string name="mdblist_subtitle">Konfigurér eksterne bedømmelser vist i detalje-hero</string>
     <string name="mdblist_enable_title">Aktivér MDBList-bedømmelser</string>
@@ -1280,7 +1273,6 @@
     <string name="profile_pin_overlay_forgot_hint">Glemt PIN? Nulstil den fra din Nuvio-konto på Nuvio-webstedet.</string>
     <string name="profile_pin_overlay_back_hint">Tryk tilbage for at annullere</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Opsæt add-ons</string>
     <string name="essential_addon_setup_subtitle">Installér ét add-on for at begynde at streame. Du kan tilføje flere senere under Addons.</string>
@@ -1340,7 +1332,6 @@
     <string name="catalog_order_disabled_on_home">Deaktiveret på Hjem</string>
     <string name="catalog_order_enable">Aktivér</string>
     <string name="catalog_order_disable">Deaktivér</string>
-
 
     <string name="stream_retry">Prøv igen</string>
     <string name="stream_no_streams">Ingen streams fundet</string>
@@ -1420,7 +1411,6 @@
     <string name="player_more_aspect_ratio">Billedformat</string>
     <string name="player_more_open_external">Åbn i ekstern afspiller</string>
     <string name="player_error_no_stream_url">Ingen stream-URL angivet</string>
-
 
     <string name="stream_info_section_source">KILDE</string>
     <string name="stream_info_section_file">FIL</string>
@@ -1554,7 +1544,6 @@
     <string name="skip_generic">Spring over</string>
     <string name="display_mode_refresh">Opdater</string>
     <string name="display_mode_resolution">Opløsning</string>
-
 
     <string name="search_keyboard_hint">Tryk Udført på tastaturet for at søge</string>
     <string name="search_placeholder">Søg efter film &amp; serier</string>

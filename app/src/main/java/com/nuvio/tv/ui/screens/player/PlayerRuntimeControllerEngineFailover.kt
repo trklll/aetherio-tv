@@ -10,10 +10,11 @@ import kotlinx.coroutines.launch
 
 internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError(
     detailedError: String,
-    allowEngineFailover: Boolean
+    allowEngineFailover: Boolean,
+    decoderCapabilityFailure: Boolean = false
 ): Boolean {
     if (!allowEngineFailover) return false
-    if (!autoSwitchInternalPlayerOnErrorEnabled) return false
+    if (!autoSwitchInternalPlayerOnErrorEnabled && !decoderCapabilityFailure) return false
     if (startupEngineFailoverTriggered) return false
     if (!isStartupPhaseForEngineFailover()) return false
 
@@ -104,7 +105,7 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(
             showSubtitleOverlay = false,
             showSubtitleStylePanel = false,
             showSubtitleDelayOverlay = false,
-            showSpeedDialog = false,
+            contextMenu = null,
             showMoreDialog = false,
             chapters = emptyList(),
             showChaptersPanel = false,

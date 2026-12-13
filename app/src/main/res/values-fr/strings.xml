@@ -319,12 +319,8 @@
     <string name="appearance_language_dialog_title">Choisir la langue</string>
     <string name="appearance_language_restart_hint">Redémarrez l’application pour appliquer le changement de langue.</string>
 
-    <string name="appearance_font">Police de l’application</string>
-    <string name="appearance_font_subtitle">Choisissez votre police préférée</string>
-    <string name="appearance_font_dialog_title">Choisir la police</string>
-
     <string name="appearance_title">Apparence</string>
-    <string name="appearance_subtitle">Choisissez votre thème de couleurs, votre police et votre langue</string>
+    <string name="appearance_subtitle">Choisissez votre thème de couleurs et votre langue</string>
     <string name="appearance_color_theme">Thème de couleurs</string>
     <string name="appearance_color_theme_subtitle">Choisissez la couleur d’accentuation utilisée dans toute l’application</string>
     <string name="theme_color_gold">Or</string>
@@ -403,8 +399,6 @@
     <string name="settings_style_zen_desc">Disposition simple et épurée</string>
     <string name="settings_style_horizon">Barre supérieure</string>
     <string name="settings_style_horizon_desc">Onglets de navigation en haut</string>
-    <string name="appearance_font_and_language">Police et langue</string>
-    <string name="appearance_font_and_language_subtitle">Choisissez la police et la langue utilisées dans toute l’application</string>
     <string name="cd_selected">Sélectionné</string>
 
     <string name="about_title">À propos</string>
@@ -1230,7 +1224,6 @@
     <string name="web_custom_poster_loading">Chargement…</string>
     <string name="web_custom_poster_placeholders_info">Espaces réservés&#160;: {id} transmet tous les ID de contenu. {imdb_id}, {tmdb_id}, {tvdb_id} et {kitsu_id} ciblent un seul type d’ID&#160;; s’il n’est pas disponible, l’affiche d’origine est conservée. {imdb_id|tmdb_id|kitsu_id} déclare les types d’ID pris en charge&#160;: celui qui correspond est utilisé, sinon l’affiche d’origine est conservée. Ajoutez ? pour rendre un espace réservé facultatif, qui devient alors vide au lieu d’être ignoré&#160;: {imdb_id?}. Autres espaces réservés&#160;: {id_type}, {typed_id}, {type}, {shape}.</string>
 
-
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Synchroniser l’historique de visionnage et la progression de lecture entre vos appareils</string>
     <string name="mdblist_connected_as">Connecté en tant que %1$s</string>
@@ -1722,7 +1715,6 @@
     <string name="profile_pin_overlay_forgot_hint">Code PIN oublié&#160;? Réinitialisez-le depuis votre compte Nuvio sur le site web de Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Appuyez sur «&#160;Retour&#160;» pour annuler</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Configurer les addons</string>
     <string name="essential_addon_setup_subtitle">Installez un addon pour commencer à regarder du contenu. Vous pourrez en ajouter d’autres plus tard depuis la section Addons.</string>
@@ -1786,7 +1778,6 @@
     <string name="catalog_order_disabled_on_home">Désactivé sur l’accueil</string>
     <string name="catalog_order_enable">Activer</string>
     <string name="catalog_order_disable">Désactiver</string>
-
 
     <string name="stream_retry">Réessayer</string>
     <string name="stream_no_streams">Aucun flux trouvé</string>
@@ -1904,7 +1895,6 @@
     <string name="player_more_aspect_ratio">Format d’image</string>
     <string name="player_more_open_external">Ouvrir dans un lecteur externe</string>
     <string name="player_error_no_stream_url">Aucune URL de flux fournie</string>
-
 
     <string name="stream_info_section_source">SOURCE</string>
     <string name="stream_info_section_file">FICHIER</string>
@@ -2059,7 +2049,6 @@
     <string name="skip_generic">Passer</string>
     <string name="display_mode_refresh">Rafraîchissement</string>
     <string name="display_mode_resolution">Résolution</string>
-
 
     <string name="search_keyboard_hint">Appuyez sur «&#160;OK&#160;» sur le clavier pour lancer la recherche</string>
     <string name="search_placeholder">Rechercher des films et des séries</string>

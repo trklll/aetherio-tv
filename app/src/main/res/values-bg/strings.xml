@@ -317,13 +317,9 @@
     <string name="appearance_language_system">Системна настройка по подразбиране</string>
     <string name="appearance_language_dialog_title">Избор на език</string>
     <string name="appearance_language_restart_hint">Рестартирайте приложението, за да приложите промяната на езика.</string>
-    
-    <string name="appearance_font">Шрифт на приложението</string>
-    <string name="appearance_font_subtitle">Изберете предпочитания от вас шрифт</string>
-    <string name="appearance_font_dialog_title">Избор на шрифт</string>
-    
+
     <string name="appearance_title">Външен вид</string>
-    <string name="appearance_subtitle">Изберете цветова тема, шрифт и език</string>
+    <string name="appearance_subtitle">Изберете цветова тема и език</string>
     <string name="appearance_color_theme">Цветна тема</string>
     <string name="appearance_color_theme_subtitle">Изберете акцентния цвят, използван в цялото приложение</string>
     <string name="theme_color_gold">Златно</string>
@@ -402,8 +398,6 @@
     <string name="settings_style_zen_desc">Просто, плоско оформление</string>
     <string name="settings_style_horizon">Горна лента</string>
     <string name="settings_style_horizon_desc">Навигационни раздели в горната част</string>
-    <string name="appearance_font_and_language">Шрифт и език</string>
-    <string name="appearance_font_and_language_subtitle">Изберете шрифта и езиковата променлива, използвани в цялото приложение</string>
     <string name="cd_selected">Избрано</string>
     
     <string name="about_title">Относно</string>
@@ -1204,8 +1198,7 @@
     <string name="web_custom_poster_none">Няма зададен шаблон</string>
     <string name="web_custom_poster_loading">Зареждане…</string>
     <string name="web_custom_poster_placeholders_info">Заместители: {id} предава всички идентификатори на съдържание. {imdb_id}, {tmdb_id}, {tvdb_id}, {kitsu_id} са насочени към един тип идентификатор - ако не е наличен, се запазва оригиналният постер. {imdb_id|tmdb_id|kitsu_id} декларира поддържани типове идентификатори - използва се съответстващият или се запазва оригиналният постер. Добавете ?, за да направите заместителя по избор, като го разрешите да бъде празен, вместо да го пропуснете: {imdb_id?}. Други заместители: {id_type}, {typed_id}, {type}, {shape}.</string>
-    
-    
+
     <string name="mdblist_name">MDBList</string>
     <string name="mdblist_tracking_description">Синхронизиране на историята на гледанията и напредъка на възпроизвеждането на всички устройства</string>
     <string name="mdblist_connected_as">Свързан като %1$s</string>
@@ -1697,7 +1690,6 @@
     <string name="profile_pin_overlay_forgot_hint">Забравили сте ПИН кода? Нулирайте го от вашия Nuvio акаунт на уебсайта на Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Натиснете назад за отмяна</string>
 
-
 <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Настройване на добавки</string>
     <string name="essential_addon_setup_subtitle">Инсталирайте едно допълнение, за да започнете стрийминг. Можете да добавите още по-късно от „Добавки“.</string>
@@ -1761,8 +1753,7 @@
     <string name="catalog_order_disabled_on_home">Деактивирано на началната страница</string>
     <string name="catalog_order_enable">Активиране</string>
     <string name="catalog_order_disable">Деактивиране</string>
-    
-    
+
     <string name="stream_retry">Повторен опит</string>
     <string name="stream_no_streams">Няма намерени потоци</string>
     <string name="stream_no_streams_hint">Опитайте да инсталирате още добавки, за да намерите потоци</string>
@@ -1879,8 +1870,7 @@
     <string name="player_more_aspect_ratio">Съотношение на страните</string>
     <string name="player_more_open_external">Отваряне във външен плейър</string>
     <string name="player_error_no_stream_url">Не е предоставен URL адрес на източника</string>
-    
-    
+
     <string name="stream_info_section_source">ИЗТОЧНИК</string>
     <string name="stream_info_section_file">ФАЙЛ</string>
     <string name="stream_info_section_video">ВИДЕО</string>
@@ -2028,8 +2018,7 @@
     <string name="skip_generic">Пропускане</string>
     <string name="display_mode_refresh">Обновяване</string>
     <string name="display_mode_resolution">Разделителна способност</string>
-    
-    
+
     <string name="search_keyboard_hint">Натиснете „Готово“ на клавиатурата, за да търсите</string>
     <string name="search_placeholder">Търсене на филми и сериали</string>
     <string name="search_start_title">Започнете търсенето</string>

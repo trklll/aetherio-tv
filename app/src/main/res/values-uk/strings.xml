@@ -316,12 +316,8 @@
     <string name="appearance_language_dialog_title">Оберіть мову</string>
     <string name="appearance_language_restart_hint">Перезапустіть застосунок, щоб застосувати зміну мови.</string>
 
-    <string name="appearance_font">Шрифт застосунку</string>
-    <string name="appearance_font_subtitle">Оберіть бажаний шрифт</string>
-    <string name="appearance_font_dialog_title">Оберіть шрифт</string>
-
     <string name="appearance_title">Зовнішній вигляд</string>
-    <string name="appearance_subtitle">Оберіть колірну тему, шрифт та мову</string>
+    <string name="appearance_subtitle">Оберіть колірну тему та мову</string>
     <string name="appearance_color_theme">Колірна тема</string>
     <string name="appearance_color_theme_subtitle">Оберіть акцентний колір застосунку</string>
     <string name="theme_color_crimson">Малиновий</string>
@@ -335,8 +331,6 @@
     <string name="appearance_amoled_mode_subtitle">Використовувати чисто чорний фон у застосунку</string>
     <string name="appearance_amoled_surfaces_mode">Чисто чорні поверхні</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Також робити картки, панелі та контейнери чисто чорними</string>
-    <string name="appearance_font_and_language">Шрифт та мова</string>
-    <string name="appearance_font_and_language_subtitle">Оберіть шрифт та локаль для всього застосунку</string>
     <string name="cd_selected">Вибрано</string>
 
     <string name="about_title">Про застосунок</string>
@@ -866,7 +860,6 @@
     <string name="layout_reset_default">Скинути за замовчуванням</string>
     <string name="layout_custom">Користувацький</string>
 
-
     <string name="mdblist_title">Рейтинги MDBList</string>
     <string name="mdblist_subtitle">Налаштування зовнішніх рейтингів, що відображаються в головному блоці деталей</string>
     <string name="mdblist_enable_title">Увімкнути рейтинги MDBList</string>
@@ -1274,7 +1267,6 @@
     <string name="profile_pin_overlay_forgot_hint">Забули PIN? Скиньте його у вашому акаунті Nuvio на веб-сайті Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Натисніть «Назад» для скасування</string>
 
-
     <!-- Essential addon setup wizard -->
     <string name="essential_addon_setup_title">Налаштуйте адони</string>
     <string name="essential_addon_setup_subtitle">Встановіть один адон для початку стримінгу. Пізніше можна додати ще з розділу Адони.</string>
@@ -1334,7 +1326,6 @@
     <string name="catalog_order_disabled_on_home">Вимкнено на головному екрані</string>
     <string name="catalog_order_enable">Увімкнути</string>
     <string name="catalog_order_disable">Вимкнути</string>
-
 
     <string name="stream_retry">Повторити</string>
     <string name="stream_no_streams">Потоки не знайдено</string>
@@ -1414,7 +1405,6 @@
     <string name="player_more_aspect_ratio">Співвідношення сторін</string>
     <string name="player_more_open_external">Відкрити у зовнішньому плеєрі</string>
     <string name="player_error_no_stream_url">URL потоку не надано</string>
-
 
     <string name="stream_info_section_source">ДЖЕРЕЛО</string>
     <string name="stream_info_section_file">ФАЙЛ</string>
@@ -1548,7 +1538,6 @@
     <string name="skip_generic">Пропустити</string>
     <string name="display_mode_refresh">Оновлення</string>
     <string name="display_mode_resolution">Роздільна здатність</string>
-
 
     <string name="search_keyboard_hint">Натисніть «Готово» на клавіатурі для пошуку</string>
     <string name="search_placeholder">Пошук фільмів та серіалів</string>

@@ -1,0 +1,359 @@
+@file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+
+package com.nuvio.tv.ui.screens.detail
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.nuvio.tv.ui.components.contentRowTitleColor
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import com.nuvio.tv.R
+import com.nuvio.tv.data.remote.api.FeaturedDetailAward
+import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.ui.util.localizedGenreLabel
+
+/** Responsive detail layout; popup surfaces share the same app-wide UI scale. */
+@Immutable
+internal data class BigPictureDetailLayout(val scale: Float) {
+    fun dp(cssPx: Number) = (cssPx.toFloat() * scale).dp
+    fun sp(cssPx: Number) = (cssPx.toFloat() * scale).sp
+
+    val gutter get() = dp(32)
+    val rowGap get() = dp(75)
+    fun heroHeight(viewportHeight: Dp): Dp =
+        (viewportHeight * 0.84f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
+}
+
+internal class DetailMenuPosition(private val margin: Int, private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
+        val maxY = (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)
+        val right = anchorBounds.right + gap
+        val left = anchorBounds.left - popupContentSize.width - gap
+        val side = if (layoutDirection == LayoutDirection.Rtl) {
+            listOf(left, right).firstOrNull { it in margin..maxX }
+        } else {
+            listOf(right, left).firstOrNull { it in margin..maxX }
+        }
+        val x = side ?: anchorBounds.right - popupContentSize.width
+        val y = if (side == null) anchorBounds.bottom + gap else anchorBounds.top - gap
+        return IntOffset(x.coerceIn(margin, maxX), y.coerceIn(margin, maxY))
+    }
+}
+
+@Composable
+internal fun detailMenuPosition(): DetailMenuPosition {
+    val layout = currentBigPictureDetailLayout()
+    return with(LocalDensity.current) {
+        DetailMenuPosition(layout.dp(10).roundToPx(), layout.dp(8).roundToPx())
+    }
+}
+
+internal val LocalBigPictureDetailLayout = staticCompositionLocalOf<BigPictureDetailLayout?> { null }
+
+@Composable
+internal fun currentBigPictureDetailLayout(): BigPictureDetailLayout =
+    LocalBigPictureDetailLayout.current
+        ?: BigPictureDetailLayout(LocalConfiguration.current.screenWidthDp / 1600f)
+
+@Composable
+internal fun detailTextStyle(size: Number, lineHeight: Number, weight: FontWeight = FontWeight.Normal): TextStyle {
+    val layout = currentBigPictureDetailLayout()
+    val density = LocalDensity.current
+    val shadow = with(density) { layout.dp(2).toPx() }
+    return MaterialTheme.typography.bodyMedium.copy(
+        fontSize = layout.sp(size),
+        lineHeight = layout.sp(lineHeight),
+        fontWeight = weight,
+        letterSpacing = 0.sp,
+        shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, shadow / 2f), shadow * 2f)
+    )
+}
+
+@Composable
+internal fun detailMediaType(type: ContentType, rawType: String): String =
+    when {
+        type == ContentType.MOVIE -> stringResource(R.string.type_movie)
+        rawType.equals("anime", ignoreCase = true) -> "Anime"
+        else -> stringResource(R.string.big_picture_detail_tv_show)
+    }
+
+@Composable
+internal fun DetailHeroArtworkTitle(
+    title: String,
+    logo: String?,
+    modifier: Modifier = Modifier,
+    contentHeader: Boolean = false
+) {
+    val layout = currentBigPictureDetailLayout()
+    var failed by remember(logo) { mutableStateOf(false) }
+    if (!logo.isNullOrBlank() && !failed) {
+        val alignment = if (contentHeader) Alignment.Center else Alignment.CenterStart
+        Box(
+            modifier.height(layout.dp(if (contentHeader) 81 else 100))
+                .widthIn(max = layout.dp(if (contentHeader) 504 else 300)),
+            contentAlignment = alignment
+        ) {
+            AsyncImage(
+                model = logo,
+                modifier = Modifier.fillMaxWidth(),
+                contentDescription = if (contentHeader) null else title,
+                onError = { failed = true },
+                contentScale = ContentScale.Fit,
+                alignment = alignment
+            )
+        }
+    } else {
+        Text(
+            title, modifier = modifier, color = Color.White,
+            style = if (contentHeader) detailTextStyle(22, 24, FontWeight.ExtraBold)
+            else detailTextStyle(41.6, 44, FontWeight.Black),
+            maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+internal fun DetailHeroCopy(
+    title: String,
+    logo: String?,
+    typeLabel: String,
+    genres: List<String>,
+    description: String?,
+    year: String?,
+    runtime: String?,
+    modifier: Modifier = Modifier,
+    synopsis: (@Composable (String) -> Unit)? = null,
+    ratings: @Composable () -> Unit = {},
+    reveal: @Composable (Int) -> Modifier = { Modifier },
+    actions: @Composable () -> Unit
+) {
+    val layout = currentBigPictureDetailLayout()
+    Column(modifier.widthIn(max = layout.dp(456))) {
+        DetailHeroArtworkTitle(title, logo, modifier = reveal(0))
+        Spacer(Modifier.height(layout.dp(17)))
+        val metadata = listOf(typeLabel) + genres.take(2).map { localizedGenreLabel(it) }
+        Text(
+            metadata.joinToString(" · "), modifier = reveal(0), color = Color.White.copy(alpha = 0.8f),
+            style = detailTextStyle(15, 22, FontWeight.Medium),
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        if (!description.isNullOrBlank()) {
+            Spacer(Modifier.height(layout.dp(19)))
+            Box(reveal(120)) {
+                if (synopsis == null) DetailHeroSynopsis(description) else synopsis(description)
+            }
+            Spacer(Modifier.height(layout.dp(12)))
+        }
+        Box(reveal(120)) { ratings() }
+        val timing = listOfNotNull(year?.takeIf(String::isNotBlank), runtime).joinToString(" · ")
+        Spacer(Modifier.height(layout.dp(8)))
+        if (timing.isNotEmpty()) {
+            Text(
+                timing, modifier = reveal(120), color = Color.White.copy(alpha = 0.7f),
+                style = detailTextStyle(13, 19)
+            )
+        }
+        Spacer(Modifier.height(layout.dp(18)))
+        Box(reveal(240)) { actions() }
+    }
+}
+
+@Composable
+internal fun DetailHeroSynopsis(
+    description: String,
+    modifier: Modifier = Modifier,
+    moreLabel: String? = null
+) {
+    val shortened = description.length > 180
+    val synopsis = if (shortened) "${description.take(180)}..." else description
+    val moreStyle = detailTextStyle(11, 24, FontWeight.Bold).toSpanStyle()
+    val text = if (shortened && moreLabel != null) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(synopsis)
+            append("  ")
+            pushStyle(moreStyle)
+            append(moreLabel)
+            pop()
+        }
+    } else androidx.compose.ui.text.AnnotatedString(synopsis)
+    Text(
+        text, modifier = modifier, color = Color.White.copy(alpha = 0.8f),
+        style = detailTextStyle(15, 24), maxLines = 4, overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+internal fun DetailHeroCredits(
+    cast: List<String>,
+    directors: List<String>,
+    awards: String?,
+    modifier: Modifier = Modifier,
+    featuredAward: FeaturedDetailAward? = null
+) {
+    val layout = currentBigPictureDetailLayout()
+    Column(modifier.widthIn(max = layout.dp(236)), horizontalAlignment = Alignment.End) {
+        if (featuredAward != null) {
+            DetailAwardBadge(featuredAward)
+        } else if (!awards.isNullOrBlank()) {
+            Text(
+                awards, modifier = Modifier.padding(bottom = layout.dp(9)),
+                color = Color.White, style = detailTextStyle(15, 17, FontWeight.Bold),
+                textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (cast.isNotEmpty()) {
+            DetailCreditText(stringResource(R.string.big_picture_detail_cast), cast.take(3).joinToString(", "))
+        }
+        if (directors.isNotEmpty()) {
+            Spacer(Modifier.height(layout.dp(5)))
+            DetailCreditText(stringResource(R.string.big_picture_detail_director), directors.joinToString(", "))
+        }
+    }
+}
+
+@Composable
+private fun DetailAwardBadge(award: FeaturedDetailAward) {
+    val layout = currentBigPictureDetailLayout()
+    val (ceremony, icon) = when (award.ceremony) {
+        "oscar" -> R.string.big_picture_detail_oscar to R.drawable.bp_award_oscar
+        "golden_globes" -> R.string.big_picture_detail_golden_globes to R.drawable.bp_award_golden_globes
+        "bafta" -> R.string.big_picture_detail_bafta to R.drawable.bp_award_bafta
+        "emmy" -> R.string.big_picture_detail_emmy to R.drawable.bp_award_emmy
+        "cannes" -> R.string.big_picture_detail_cannes to R.drawable.bp_award_cannes
+        "venice" -> R.string.big_picture_detail_venice to R.drawable.bp_award_venice
+        "japan_academy" -> R.string.big_picture_detail_japan_academy to R.drawable.bp_award_japan_academy
+        "mar_del_plata" -> R.string.big_picture_detail_mar_del_plata to R.drawable.bp_award_mar_del_plata
+        "goya" -> R.string.big_picture_detail_goya to R.drawable.bp_award_goya
+        "crunchyroll" -> R.string.big_picture_detail_crunchyroll to R.drawable.bp_award_crunchyroll
+        else -> return
+    }
+    val label = stringResource(
+        when (award.status) {
+            "winner" -> R.string.big_picture_detail_award_winner
+            "nominee" -> R.string.big_picture_detail_award_nominee
+            else -> R.string.big_picture_detail_award_selection
+        },
+        listOfNotNull(stringResource(ceremony), award.awardYear).joinToString(" ")
+    )
+    Row(
+        Modifier.padding(bottom = layout.dp(9)),
+        horizontalArrangement = Arrangement.spacedBy(layout.dp(10)),
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Text(label, color = Color.White, style = detailTextStyle(15, 17, FontWeight.Bold), textAlign = TextAlign.End)
+            val category = detailAwardCategoryLabel(award.categoryEs, award.categoryOriginal)
+            if (!category.isNullOrBlank()) {
+                Text(
+                    category, style = detailTextStyle(12, 16, FontWeight.Medium),
+                    color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.End,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Image(
+            painterResource(icon), contentDescription = null,
+            modifier = Modifier.height(layout.dp(50)).widthIn(max = layout.dp(75)),
+            contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(Color.White)
+        )
+    }
+}
+
+@Composable
+private fun DetailCreditText(label: String, value: String) {
+    val credit = androidx.compose.ui.text.buildAnnotatedString {
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = Color.White.copy(alpha = 0.42f)))
+        append(label)
+        append(" ")
+        pop()
+        append(value)
+    }
+    Text(
+        credit, color = Color.White.copy(alpha = 0.8f), style = detailTextStyle(13, 19),
+        textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+internal fun DetailRowTitle(title: String, modifier: Modifier = Modifier, focused: Boolean = false) {
+    val layout = currentBigPictureDetailLayout()
+    Text(
+        title, modifier = modifier.fillMaxWidth().padding(horizontal = layout.gutter),
+        style = detailTextStyle(20, 22, FontWeight.Bold),
+        color = contentRowTitleColor(focused)
+    )
+}
+
+internal fun DrawScope.drawDetailVignette(alpha: Float = 1f) {
+    if (alpha <= 0f) return
+    val radius = size.width * 0.55f
+    val scaleY = size.height * 0.85f / radius
+    val center = this.center
+    withTransform({
+        scale(scaleX = 1f, scaleY = scaleY, pivot = center)
+    }) {
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                0.44f to Color.Transparent,
+                0.68f to Color.Black.copy(alpha = 0.28f),
+                1f to Color.Black.copy(alpha = 0.9f),
+                center = center, radius = radius
+            ),
+            topLeft = Offset(0f, center.y - center.y / scaleY),
+            size = androidx.compose.ui.geometry.Size(size.width, size.height / scaleY),
+            alpha = alpha
+        )
+    }
+}
+
+private val detailYearPattern = Regex("\\b[12]\\d{3}\\b")
+
+internal fun detailReleaseYear(release: String?): String? =
+    detailYearPattern.find(release.orEmpty())?.value

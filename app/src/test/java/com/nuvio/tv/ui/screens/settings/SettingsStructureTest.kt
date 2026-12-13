@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.PlayerSettings
 import org.junit.Assert.assertEquals
@@ -48,7 +49,6 @@ class SettingsStructureTest {
             listOf(
                 LayoutSection.HOME_LAYOUT,
                 LayoutSection.HOME_CONTENT,
-                LayoutSection.SIDEBAR,
                 LayoutSection.CONTINUE_WATCHING,
                 LayoutSection.FOCUSED_POSTER,
                 LayoutSection.POSTER_CARD,
@@ -62,7 +62,7 @@ class SettingsStructureTest {
     }
 
     @Test
-    fun `essential layout only offers the home layout`() {
+    fun `essential layout only offers Home settings`() {
         assertEquals(
             listOf(LayoutSection.HOME_LAYOUT),
             visibleLayoutSections(essentialMode = true, focusedPosterHasOptions = true)
@@ -77,8 +77,7 @@ class SettingsStructureTest {
     }
 
     @Test
-    fun `focused poster has no options on the grid layout`() {
-        assertFalse(LayoutSettingsUiState(selectedLayout = com.nuvio.tv.domain.model.HomeLayout.GRID).focusedPosterHasOptions())
-        assertTrue(LayoutSettingsUiState(selectedLayout = com.nuvio.tv.domain.model.HomeLayout.CLASSIC).focusedPosterHasOptions())
+    fun `Home trailer settings follow the build feature policy`() {
+        assertEquals(AppFeaturePolicy.inAppTrailerPlaybackEnabled, focusedPosterHasOptions())
     }
 }

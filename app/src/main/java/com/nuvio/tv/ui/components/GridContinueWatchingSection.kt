@@ -74,6 +74,7 @@ fun GridContinueWatchingSection(
     var optionsItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastRequestedFocusIndex by remember { mutableIntStateOf(-1) }
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
+    var rowHasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(focusedItemIndex) {
         if (focusedItemIndex >= 0 && focusedItemIndex < items.size) {
@@ -103,7 +104,7 @@ fun GridContinueWatchingSection(
                 Text(
                     text = title ?: stringResource(R.string.continue_watching),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = NuvioTheme.colors.TextPrimary
+                    color = contentRowTitleColor(rowHasFocus)
                 )
             }
         }
@@ -117,6 +118,7 @@ fun GridContinueWatchingSection(
                     else
                         Modifier.fillMaxWidth()
                 )
+                .onFocusChanged { rowHasFocus = it.hasFocus }
                 .focusRequester(rowFocusRequester)
                 .focusRestorer {
                     // Take the remembered card when it is on screen, otherwise the nearest one

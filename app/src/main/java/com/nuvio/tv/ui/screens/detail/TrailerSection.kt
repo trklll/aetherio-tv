@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,7 +20,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
@@ -29,11 +30,8 @@ import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.CardDepthSurface
@@ -64,7 +62,8 @@ fun TrailerSection(
     onRestoreFocusHandled: () -> Unit = {},
     onTrailerFocused: (MetaTrailer) -> Unit = {},
     onTrailerClick: (MetaTrailer) -> Unit,
-    windowResetKey: String? = null
+    windowResetKey: String? = null,
+    onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     if (trailers.isEmpty()) return
 
@@ -87,7 +86,8 @@ fun TrailerSection(
                     id = ytId,
                     type = ContentType.MOVIE,
                     name = title,
-                    poster = "https://img.youtube.com/vi/$ytId/hqdefault.jpg",
+                    poster = "https://img.youtube.com/vi/$ytId/maxresdefault.jpg",
+                    rawPosterUrl = "https://img.youtube.com/vi/$ytId/hqdefault.jpg",
                     posterShape = PosterShape.LANDSCAPE,
                     background = null,
                     logo = null,
@@ -152,26 +152,28 @@ fun TrailerSection(
         Modifier
     }
 
-    val landscapeStyle = remember(posterCardCornerRadius) {
+    val layout = currentBigPictureDetailLayout()
+    val cardStyle = remember(posterCardCornerRadius, layout) {
         PosterCardStyle(
-            width = 260.dp,
-            height = 146.dp,
+            width = layout.dp(399),
+            height = layout.dp(224),
             cornerRadius = posterCardCornerRadius,
-            focusedBorderWidth = NuvioTheme.spacing.xxs,
-            focusedScale = 1.02f
+            focusedBorderWidth = 0.dp,
+            focusedScale = 1.05f
         )
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.sm)
     ) {
         LazyRow(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
+                .detailRowNavigation()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+                .onFocusChanged { onRowFocusChanged(it.hasFocus) }
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
@@ -179,8 +181,8 @@ fun TrailerSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(4)),
+            horizontalArrangement = Arrangement.spacedBy(layout.dp(22))
         ) {
             itemsIndexed(
                 items = trailerItems,
@@ -212,10 +214,10 @@ fun TrailerSection(
                     GridContentCard(
                         item = item.preview,
                         onClick = { onTrailerClick(item.trailer) },
-                        posterCardStyle = landscapeStyle,
-                        showLabel = true,
+                        posterCardStyle = cardStyle,
+                        showLabel = false,
                         imageCrossfade = true,
-                        focusRequester = focusRequester,
+                        modifier = Modifier.bigPictureRailFocusTarget(focusRequester),
                         upFocusRequester = upFocusRequester,
                         downFocusRequester = downFocusRequester,
                         depthSurface = CardDepthSurface.TRAILERS,
@@ -229,19 +231,7 @@ fun TrailerSection(
                         }
                     )
 
-                    val subtitle = item.preview.releaseInfo
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NuvioTheme.colors.TextTertiary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .width(landscapeStyle.width)
-                                .padding(start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs, top = NuvioTheme.spacing.xxs)
-                        )
-                    }
+
                 }
             }
         }

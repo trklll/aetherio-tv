@@ -173,15 +173,23 @@ private fun StreamFileSizeBadge(bytes: Long) {
 }
 
 @Composable
-internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = false) {
+internal fun StreamImportedBadgeChip(
+    badge: StreamBadge,
+    crossfade: Boolean = false,
+    compact: Boolean = false
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val backgroundColor = remember(badge.tagColor, badge.tagStyle) {
-        badge.tagColor.toBadgeColorOrNull()
-            ?.takeIf { badge.tagStyle.equals("filled", ignoreCase = true) }
+    val backgroundColor = remember(badge.tagColor, badge.tagStyle, compact) {
+        if (compact) {
+            null
+        } else {
+            badge.tagColor.toBadgeColorOrNull()
+                ?.takeIf { badge.tagStyle.equals("filled", ignoreCase = true) }
+        }
     }
-    val outlineColor = remember(badge.borderColor) {
-        badge.borderColor.toBadgeColorOrNull()
+    val outlineColor = remember(badge.borderColor, compact) {
+        if (compact) null else badge.borderColor.toBadgeColorOrNull()
     }
     // Pre-upscale: decode at 2× target pixels so the hardware compositor
     // has enough pixel data for smooth edges inside Card RenderNodes.
@@ -211,13 +219,16 @@ internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = fa
         }
     }
     val chipModifier = Modifier
-        .height(20.dp)
+        .height(if (compact) 14.dp else 20.dp)
         .then(if (backgroundColor != null) Modifier.background(backgroundColor, BadgeChipShape) else Modifier)
         .then(if (outlineColor != null) Modifier.border(NuvioTheme.spacing.hairline, outlineColor, BadgeChipShape) else Modifier)
 
     Box(
         modifier = chipModifier
-            .padding(horizontal = 3.dp, vertical = NuvioTheme.spacing.xxs),
+            .padding(
+                horizontal = if (compact) 0.dp else 3.dp,
+                vertical = if (compact) 0.dp else NuvioTheme.spacing.xxs
+            ),
         contentAlignment = Alignment.Center
     ) {
         AsyncImage(
@@ -225,8 +236,8 @@ internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = fa
             imageLoader = getBadgeImageLoader(context),
             contentDescription = badge.name,
             modifier = Modifier
-                .height(NuvioTheme.spacing.lg)
-                .widthIn(min = 34.dp, max = 92.dp)
+                .height(if (compact) 12.dp else NuvioTheme.spacing.lg)
+                .widthIn(min = if (compact) 0.dp else 34.dp, max = if (compact) 56.dp else 92.dp)
                 .clip(BadgeChipShape),
             contentScale = ContentScale.Fit
         )

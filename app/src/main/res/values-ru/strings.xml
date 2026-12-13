@@ -257,14 +257,9 @@
     <string name="appearance_language_dialog_title">Выберите язык</string>
     <string name="appearance_language_restart_hint">Перезапустите приложение, чтобы применить смену языка.</string>
 
-    <!-- Font -->
-    <string name="appearance_font">Шрифт приложения</string>
-    <string name="appearance_font_subtitle">Выберите предпочитаемый шрифт</string>
-    <string name="appearance_font_dialog_title">Выберите шрифт</string>
-
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Внешний вид</string>
-    <string name="appearance_subtitle">Выберите цветовую тему, шрифт и язык</string>
+    <string name="appearance_subtitle">Выберите цветовую тему и язык</string>
     <string name="cd_selected">Выбрано</string>
 
     <!-- AboutScreen -->
@@ -977,7 +972,6 @@
     <string name="profile_pin_overlay_mismatch">PIN-коды не совпали. Введите новый PIN-код еще раз.</string>
     <string name="profile_pin_overlay_forgot_hint">Забыли PIN? Сбросьте его в вашем аккаунте Nuvio на веб-сайте Nuvio.</string>
     <string name="profile_pin_overlay_back_hint">Нажмите \"Назад\" для отмены</string>
-
 
     <!-- AddonManagerScreen -->
     <string name="addon_title">Аддоны</string>
@@ -1870,8 +1864,6 @@
     <string name="settings_style_zen_desc">Простой, плоский макет</string>
     <string name="settings_style_horizon">Верхняя панель</string>
     <string name="settings_style_horizon_desc">Вкладки навигации сверху</string>
-    <string name="appearance_font_and_language">Шрифт и язык</string>
-    <string name="appearance_font_and_language_subtitle">Выберите шрифт и локаль для всего приложения</string>
     <string name="about_licenses_attributions">Лицензии и указание авторства</string>
     <string name="about_licenses_attributions_subtitle">Источники данных, благодарности и лицензии Android</string>
     <string name="licenses_attributions_title">Лицензии и указание авторства</string>

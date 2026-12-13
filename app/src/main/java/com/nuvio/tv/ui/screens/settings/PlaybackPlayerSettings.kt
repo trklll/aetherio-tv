@@ -67,7 +67,8 @@ internal fun PlaybackPlayerSection(
 @Composable
 internal fun PlaybackSkipSegmentsSection(
     settings: PlayerSettings,
-    onUpdate: PlaybackSettingsUpdate
+    onUpdate: PlaybackSettingsUpdate,
+    additionalProviders: (@Composable () -> Unit)? = null
 ) {
     val internalPlayer = settings.playerPreference != PlayerPreference.EXTERNAL
     val autoSkipEnabled = internalPlayer && settings.skipIntroEnabled
@@ -84,6 +85,8 @@ internal fun PlaybackSkipSegmentsSection(
         text = stringResource(R.string.playback_auto_skip_segments),
         description = stringResource(R.string.playback_auto_skip_segments_sub)
     )
+    additionalProviders?.invoke()
+
     AutoSkipToggle(
         segment = AutoSkipSegmentType.INTRO,
         title = stringResource(R.string.auto_skip_intro),
@@ -140,11 +143,12 @@ private fun AutoSkipToggle(
 @Composable
 internal fun PlaybackPlayerInterfaceSection(
     settings: PlayerSettings,
-    onUpdate: PlaybackSettingsUpdate
+    onUpdate: PlaybackSettingsUpdate,
+    showLoadingOverlay: Boolean = true
 ) {
     val internalPlayer = settings.playerPreference != PlayerPreference.EXTERNAL
 
-    SettingsToggleRow(
+    if (showLoadingOverlay) SettingsToggleRow(
         title = stringResource(R.string.playback_loading_overlay),
         subtitle = stringResource(R.string.playback_loading_overlay_sub),
         checked = settings.loadingOverlayEnabled,

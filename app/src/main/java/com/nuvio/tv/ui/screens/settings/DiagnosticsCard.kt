@@ -243,7 +243,7 @@ private fun DiagnosticsSectionCard(
             .then(
                 if (isFocused) {
                     Modifier.border(
-                        NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs, alpha = 0.5f),
+                        settingsFocusRingBorder(NuvioTheme.spacing.xxs, alpha = 0.5f),
                         shape
                     )
                 } else {

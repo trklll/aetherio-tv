@@ -12,11 +12,12 @@ import com.nuvio.tv.core.debrid.DirectDebridResolver
 import com.nuvio.tv.core.debrid.DirectDebridStreamPreparer
 import com.nuvio.tv.core.plugin.PluginManager
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.player.AnimeSourceOrder
+import com.nuvio.tv.core.player.StreamAutoPlayPolicy
+import com.nuvio.tv.core.player.StreamAutoPlaySelector
 import com.nuvio.tv.core.torrent.TorrentSettings
 import com.nuvio.tv.core.torrent.TorrentService
 import com.nuvio.tv.core.torrent.TorrentState
-import com.nuvio.tv.core.player.StreamAutoPlayPolicy
-import com.nuvio.tv.core.player.StreamAutoPlaySelector
 import com.nuvio.tv.core.tracking.TrackingMediaKind
 import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingScrobbleAction
@@ -25,6 +26,7 @@ import com.nuvio.tv.core.tracking.TrackingScrobbleEvent
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.util.parseRuntimeMinutes
 import com.nuvio.tv.core.streams.StreamBadgePresentation
+import com.nuvio.tv.core.streams.StreamFormatBadgeCatalog
 import com.nuvio.tv.core.streams.YouTubeStreamResolver
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerSettings
@@ -40,6 +42,7 @@ import com.nuvio.tv.data.mediaserver.serverPlaybackMessageRes
 import com.nuvio.tv.domain.model.AddonStreams
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.StreamDebridCacheState
@@ -85,6 +88,10 @@ class StreamScreenViewModel @Inject constructor(
     private val addonRepository: AddonRepository,
     private val pluginManager: PluginManager,
     private val metaRepository: MetaRepository,
+    private val trailerService: com.nuvio.tv.data.trailer.TrailerService,
+    private val tmdbService: com.nuvio.tv.core.tmdb.TmdbService,
+    private val tmdbMetadataService: com.nuvio.tv.core.tmdb.TmdbMetadataService,
+    private val tmdbSettingsDataStore: com.nuvio.tv.data.local.TmdbSettingsDataStore,
     private val playerSettingsDataStore: PlayerSettingsDataStore,
     private val streamLinkCacheDataStore: StreamLinkCacheDataStore,
     private val streamBadgePresentation: StreamBadgePresentation,
@@ -145,6 +152,13 @@ class StreamScreenViewModel @Inject constructor(
     private val contentId: String? = savedStateHandle.getOptionalString("contentId")
     private val contentName: String? = savedStateHandle.getOptionalString("contentName")
     private val contentLanguage: String? = savedStateHandle.getOptionalString("contentLanguage")
+    private val prioritizeAnimeAv1 = AnimeSourceOrder.isAnimeContent(
+        contentType = contentType,
+        videoId = videoId,
+        contentId = contentId,
+        genres = genres,
+        contentLanguage = contentLanguage
+    )
     private val playbackProfileId: Int = savedStateHandle.get<String>("profileId")?.toIntOrNull()
         ?: profileManager.activeProfileId.value
     private val manualSelection: Boolean = savedStateHandle.get<String>("manualSelection")
@@ -224,6 +238,9 @@ class StreamScreenViewModel @Inject constructor(
         }
     }
 
+    private fun groupStreamsForCurrentContent(streams: List<Stream>): List<Stream> =
+        groupStreamsByProvider(streams, prioritizeAnimeAv1)
+
     private fun scheduleStreamBadgePresentation(groups: List<AddonStreams>) {
         // Only process addon groups that haven't been badged yet
         val newGroups = groups.filter { it.addonName !in badgedAddonNames }
@@ -261,7 +278,7 @@ class StreamScreenViewModel @Inject constructor(
                         }
                         val updatedAllStreams = updatedAddonStreams.flatMap { it.streams }
                         val currentFilter = state.selectedAddonFilter
-                        val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
+                        val fullFiltered = groupStreamsForCurrentContent(if (currentFilter == null) {
                             updatedAllStreams
                         } else {
                             updatedAllStreams.filter { it.addonName == currentFilter }
@@ -407,6 +424,10 @@ class StreamScreenViewModel @Inject constructor(
         streamLoadJob = newScope.launch {
             streamLoadCompleted = false
             val playerSettings = playerSettingsDataStore.playerSettings.first()
+            val preferredLanguages = StreamAutoPlaySelector.resolvePreferredLanguages(
+                settings = playerSettings,
+                contentLanguage = contentLanguage
+            )
             if (manualSelection) {
                 directAutoPlayModeInitializedForSession = true
                 directAutoPlayFlowEnabledForSession = false
@@ -485,9 +506,9 @@ class StreamScreenViewModel @Inject constructor(
                                 contentId = contentId ?: videoId.substringBefore(":"),
                                 contentType = contentType,
                                 contentName = contentName ?: title,
-                                poster = poster,
-                                backdrop = backdrop,
-                                logo = logo,
+                                poster = it.poster ?: poster,
+                                backdrop = it.backdrop ?: backdrop ?: it.poster ?: poster,
+                                logo = it.logo ?: logo,
                                 videoId = videoId,
                                 season = season,
                                 episode = episode,
@@ -499,6 +520,10 @@ class StreamScreenViewModel @Inject constructor(
                                 videoSize = cached.videoSize,
                                 fileIdx = cached.fileIdx,
                                 sources = cached.sources,
+                                formatBadges = StreamFormatBadgeCatalog.detectFromText(
+                                    context,
+                                    listOf(cached.streamName, cached.filename, cached.streamDescription) + cached.sources.orEmpty()
+                                ),
                                 contentLanguage = cached.contentLanguage ?: contentLanguage,
                                 audioDelayMs = cached.audioDelayMs,
                                 audioDelayLanguage = cached.audioDelayLanguage,
@@ -547,7 +572,8 @@ class StreamScreenViewModel @Inject constructor(
                 val orderedAddonStreams = StreamAutoPlaySelector.orderAddonStreams(
                     addonStreamGroups,
                     installedAddonOrder,
-                    preferredServerNames
+                    preferredServerNames,
+                    preferAnimeAv1 = prioritizeAnimeAv1
                 )
 
                 // Preserve badges already computed by prior badge jobs so they
@@ -626,6 +652,8 @@ class StreamScreenViewModel @Inject constructor(
                         installedAddonNames = installedAddonOrder.toSet(),
                         selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
                         selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
+                        preferredAudioLanguages = preferredLanguages.audio,
+                        preferredSubtitleLanguages = preferredLanguages.subtitles,
                         preferredBingeGroup = persistedBingeGroup,
                         preferBingeGroupInSelection = true,
                         bingeGroupOnly = true
@@ -650,6 +678,8 @@ class StreamScreenViewModel @Inject constructor(
                         installedAddonNames = installedAddonOrder.toSet(),
                         selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
                         selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
+                        preferredAudioLanguages = preferredLanguages.audio,
+                        preferredSubtitleLanguages = preferredLanguages.subtitles,
                         preferredBingeGroup = persistedBingeGroup,
                         preferBingeGroupInSelection = persistedBingeGroup != null
                     )
@@ -659,7 +689,7 @@ class StreamScreenViewModel @Inject constructor(
                 }
 
                 val currentFilter = _uiState.value.selectedAddonFilter
-                val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
+                val fullFiltered = groupStreamsForCurrentContent(if (currentFilter == null) {
                     allStreams
                 } else {
                     allStreams.filter { it.addonName == currentFilter }
@@ -770,7 +800,7 @@ class StreamScreenViewModel @Inject constructor(
                                     addonStreams.streams
                                 }
                                 val currentFilter = state.selectedAddonFilter
-                                val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
+                                val fullFiltered = groupStreamsForCurrentContent(if (currentFilter == null) {
                                     updatedAllStreams
                                 } else {
                                     updatedAllStreams.filter { it.addonName == currentFilter }
@@ -854,6 +884,8 @@ class StreamScreenViewModel @Inject constructor(
                                     installedAddonNames = installedAddonOrder.toSet(),
                                     selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
                                     selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
+                                    preferredAudioLanguages = preferredLanguages.audio,
+                                    preferredSubtitleLanguages = preferredLanguages.subtitles,
                                     preferredBingeGroup = persistedBingeGroup,
                                     preferBingeGroupInSelection = true,
                                     bingeGroupOnly = true
@@ -1212,19 +1244,21 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     private fun loadMissingMetaDetailsIfNeeded() {
-        val requiresMetadataLookup = genres.isNullOrBlank() || year.isNullOrBlank() || runtime == null
-        val metaId = contentId ?: videoId.substringBefore(":")
+        val metaId = contentId ?: if (season != null && episode != null) videoId.substringBeforeLast(":").substringBeforeLast(":") else videoId
         if (metaId.isBlank() || contentType.isBlank()) return
 
         viewModelScope.launch {
             val result = metaRepository.getMetaFromAllAddons(type = contentType, id = metaId)
                 .first { it !is NetworkResult.Loading }
 
-            if (result !is NetworkResult.Success) return@launch
+            val meta = (result as? NetworkResult.Success)?.data
+            if (meta == null) {
+                loadPickerTmdbPreview(metaId)
+                return@launch
+            }
 
-            val meta = result.data
             playbackMetaVideos = meta.videos
-            if (!requiresMetadataLookup) return@launch
+            val episodeMeta = meta.videos.firstOrNull { it.season == season && it.episode == episode && season != null }
             val metaGenres = meta.genres.takeIf { it.isNotEmpty() }
                 ?.joinToString(" • ") { localizedGenreLabel(context, it) }
             val metaYear = meta.releaseInfo
@@ -1239,26 +1273,101 @@ class StreamScreenViewModel @Inject constructor(
                 val genresValue = state.genres?.takeIf { it.isNotBlank() } ?: metaGenres
                 val yearValue = state.year?.takeIf { it.isNotBlank() } ?: metaYear
                 val runtimeValue = state.runtime ?: metaRuntime
-                if (state.poster == posterValue &&
-                    state.backdrop == backdropValue &&
-                    state.logo == logoValue &&
-                    state.genres == genresValue &&
-                    state.year == yearValue &&
-                    state.runtime == runtimeValue
-                ) {
-                    state
-                } else {
+                state.copy(
+                    poster = posterValue,
+                    backdrop = backdropValue,
+                    logo = logoValue,
+                    genres = genresValue,
+                    year = yearValue,
+                    runtime = runtimeValue,
+                    previewDate = (if (season != null && episode != null) episodeMeta?.released else meta.released)
+                        ?: state.previewDate,
+                    previewImages = listOfNotNull(episodeMeta?.thumbnail).ifEmpty { state.previewImages },
+                    previewTrailerIds = (meta.trailerYtIds + meta.trailers.mapNotNull { it.ytId }).distinct()
+                )
+            }
+            loadPickerTmdbPreview(meta.imdbId ?: metaId)
+        }
+    }
+
+    private suspend fun loadPickerTmdbPreview(mediaId: String) {
+        try {
+            val seasonNumber = season
+            val episodeNumber = episode
+            val isEpisode = seasonNumber != null && episodeNumber != null
+            val mediaType = if (isEpisode) "series" else contentType.lowercase()
+            if (!isEpisode && mediaType != "movie") return
+            val tmdbId = tmdbService.ensureTmdbId(mediaId, mediaType) ?: return
+            val settings = tmdbSettingsDataStore.settings.value
+            if (seasonNumber != null && episodeNumber != null) {
+                val showDetails = tmdbMetadataService.fetchEnrichment(
+                    tmdbId,
+                    com.nuvio.tv.domain.model.ContentType.SERIES,
+                    settings.language
+                )
+                val episodeDetails = tmdbMetadataService.fetchEpisodeEnrichment(
+                    tmdbId, listOf(seasonNumber), settings.language
+                )[seasonNumber to episodeNumber]
+                _uiState.update { state ->
+                    val poster = state.poster ?: showDetails?.poster
+                    val backdrop = state.backdrop ?: showDetails?.detailBackdrop ?: episodeDetails?.thumbnail
+                    val logo = state.logo ?: showDetails?.logo
                     state.copy(
-                        poster = posterValue,
-                        backdrop = backdropValue,
-                        logo = logoValue,
-                        genres = genresValue,
-                        year = yearValue,
-                        runtime = runtimeValue
+                        poster = poster,
+                        backdrop = backdrop,
+                        logo = logo,
+                        runtime = state.runtime ?: episodeDetails?.runtimeMinutes,
+                        previewDate = state.previewDate?.takeIf(String::isNotBlank) ?: episodeDetails?.airDate,
+                        previewImages = state.previewImages.ifEmpty { listOfNotNull(episodeDetails?.thumbnail) }
+                    )
+                }
+                val stills = tmdbMetadataService.fetchPickerEpisodeStills(tmdbId, seasonNumber, episodeNumber)
+                _uiState.update { state ->
+                    state.copy(previewImages = (state.previewImages + stills).distinctBy { it.substringAfterLast('/') }.take(8))
+                }
+            } else {
+                val details = tmdbMetadataService.fetchEnrichment(
+                    tmdbId, com.nuvio.tv.domain.model.ContentType.MOVIE, settings.language
+                ) ?: return
+                _uiState.update { state ->
+                    val backdrop = state.backdrop ?: details.detailBackdrop
+                    state.copy(
+                        poster = state.poster ?: details.poster,
+                        backdrop = backdrop,
+                        logo = state.logo ?: details.logo,
+                        runtime = state.runtime ?: details.runtimeMinutes,
+                        previewDate = state.previewDate?.takeIf(String::isNotBlank) ?: details.releaseDate,
+                        previewImages = details.pickerBackdrops
+                            .filterNot { it.substringAfterLast('/') == backdrop?.substringAfterLast('/') }
+                            .take(8),
+                        previewTrailerIds = (state.previewTrailerIds +
+                            details.trailers.mapNotNull { it.ytId }.takeIf { settings.useTrailers }.orEmpty()).distinct()
                     )
                 }
             }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to load picker preview metadata", error)
         }
+    }
+
+    internal suspend fun resolvePickerTrailer(state: StreamScreenUiState): com.nuvio.tv.data.trailer.TrailerPlaybackSource? {
+        if (!com.nuvio.tv.core.build.AppFeaturePolicy.inAppTrailerPlaybackEnabled ||
+            !state.contentType.equals("movie", ignoreCase = true)
+        ) return null
+        return state.previewTrailerIds.firstNotNullOfOrNull { id ->
+            trailerService.getTrailerPlaybackSourceFromYouTubeUrl(
+                youtubeUrl = "https://www.youtube.com/watch?v=$id",
+                title = state.title,
+                year = state.year
+            )
+        } ?: trailerService.getTrailerPlaybackSource(
+            title = state.title,
+            year = state.year,
+            tmdbId = state.videoId.takeIf { it.startsWith("tmdb:") }?.removePrefix("tmdb:"),
+            type = state.contentType
+        )
     }
 
     private fun extractRuntimeMinutes(meta: Meta): Int? {
@@ -1274,7 +1383,7 @@ class StreamScreenViewModel @Inject constructor(
             if (state.selectedAddonFilter == addonName) {
                 return@updateUiStateIfChanged state
             }
-            val fullFiltered = groupStreamsByProvider(if (addonName == null) {
+            val fullFiltered = groupStreamsForCurrentContent(if (addonName == null) {
                 state.allStreams
             } else {
                 state.allStreams.filter { it.addonName == addonName }
@@ -1595,9 +1704,14 @@ class StreamScreenViewModel @Inject constructor(
             streamDescription = stream.description,
             fileIdx = stream.getEffectiveFileIdx(),
             sources = stream.sources,
+            formatBadges = StreamFormatBadgeCatalog.detect(context, stream),
             contentLanguage = contentLanguage,
             audioDelayMs = stream.behaviorHints?.audioDelayMs,
             audioDelayLanguage = stream.behaviorHints?.audioDelayLanguage
+        ).withCurrentArtworkFrom(
+            poster = _uiState.value.poster,
+            backdrop = _uiState.value.backdrop,
+            logo = _uiState.value.logo
         )
         StreamSidecarSubtitles.set(playbackUrlFor(playbackInfo), stream.subtitles)
 
@@ -2156,7 +2270,8 @@ data class StreamPlaybackInfo(
     val contentLanguage: String? = null,
     val audioDelayMs: Int? = null,
     val audioDelayLanguage: String? = null,
-    val isServerStream: Boolean = false
+    val isServerStream: Boolean = false,
+    val formatBadges: List<StreamBadge> = emptyList()
 )
 
 private fun playbackUrlFor(playbackInfo: StreamPlaybackInfo): String? =

@@ -27,10 +27,18 @@ fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
     infoHash = infoHash,
     fileIdx = fileIdx,
     externalUrl = externalUrl,
-    behaviorHints = behaviorHints?.toDomain(),
+    behaviorHints = (behaviorHints ?: headers?.let { BehaviorHintsDto() })?.toDomain(headers),
     addonName = addonName,
     addonLogo = addonLogo,
+    pluginSourceName = sourceName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: provider?.trim()?.takeIf { it.isNotEmpty() },
     sources = sources,
+    seeders = seeders ?: behaviorHints?.seeders,
+    size = size ?: behaviorHints?.size,
+    folderSize = folderSize ?: behaviorHints?.folderSize,
+    indexer = indexer ?: behaviorHints?.indexer,
+    duration = duration ?: behaviorHints?.duration,
+    languages = languages,
     clientResolve = clientResolve?.toDomain(),
     subtitles = subtitles.orEmpty().mapNotNull { dto ->
         val url = dto.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -106,16 +114,24 @@ fun StreamClientResolveParsedDto.toDomain(): StreamClientResolveParsed = StreamC
     unrated = unrated
 )
 
-fun BehaviorHintsDto.toDomain(): StreamBehaviorHints = StreamBehaviorHints(
+fun BehaviorHintsDto.toDomain(streamHeaders: Map<String, String>? = null): StreamBehaviorHints = StreamBehaviorHints(
     notWebReady = notWebReady,
     bingeGroup = bingeGroup,
     countryWhitelist = countryWhitelist,
-    proxyHeaders = proxyHeaders?.toDomain(),
+    proxyHeaders = ProxyHeaders(
+        request = mergePlaybackHeaders(proxyHeaders?.request, streamHeaders, headers),
+        response = sanitizeHeaderMap(proxyHeaders?.response)
+    ).takeIf { it.request != null || it.response != null },
     videoHash = videoHash,
     videoSize = videoSize,
     filename = filename,
     audioDelayMs = audioDelayMs.toStreamAudioDelayMs(),
-    audioDelayLanguage = audioDelayLanguage.toStreamAudioDelayLanguage()
+    audioDelayLanguage = audioDelayLanguage.toStreamAudioDelayLanguage(),
+    seeders = seeders,
+    size = size,
+    folderSize = folderSize,
+    indexer = indexer,
+    duration = duration
 )
 
 fun ProxyHeadersDto.toDomain(): ProxyHeaders = ProxyHeaders(
@@ -132,9 +148,23 @@ private fun sanitizeHeaderMap(headers: Map<String, String>?): Map<String, String
     raw.forEach { (rawKey, rawValue) ->
         val key = (rawKey as? String)?.trim().orEmpty()
         val value = (rawValue as? String)?.trim().orEmpty()
-        if (key.isEmpty() || value.isEmpty()) return@forEach
+        if (key.isEmpty() || value.isEmpty() || key.any { it <= ' ' || it >= '\u007f' || it == ':' } ||
+            value.any { it == '\r' || it == '\n' || it == '\u0000' }
+        ) return@forEach
         if (key.equals("Range", ignoreCase = true)) return@forEach
         sanitized[key] = value
     }
     return sanitized.takeIf { it.isNotEmpty() }
+}
+
+private fun mergePlaybackHeaders(vararg headerMaps: Map<String, String>?): Map<String, String>? {
+    val merged = linkedMapOf<String, Pair<String, String>>()
+    for (headers in headerMaps) {
+        sanitizeHeaderMap(headers)?.forEach { (key, value) ->
+            val normalized = key.lowercase()
+            merged[if (normalized == "referrer") "referer" else normalized] =
+                (if (normalized == "referrer") "Referer" else key) to value
+        }
+    }
+    return merged.values.toMap().takeIf { it.isNotEmpty() }
 }

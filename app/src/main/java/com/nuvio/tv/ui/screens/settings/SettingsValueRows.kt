@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,6 +60,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.NuvioDialog
+import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import kotlin.math.roundToInt
 
 @Composable
@@ -157,8 +162,44 @@ private fun SliderSettingsItemLayout(
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
     onFocused: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    pcDialogContent: Boolean = false
 ) {
+    if (LocalPcSettingsStyle.current != null && !pcDialogContent) {
+        var editing by remember { mutableStateOf(false) }
+        val editorFocus = remember { FocusRequester() }
+        PcPillRow(
+            title = title,
+            description = subtitle,
+            value = valueText,
+            enabled = enabled,
+            modifier = modifier,
+            onFocused = onFocused,
+            onClick = { editing = true }
+        )
+        if (editing) {
+            NuvioDialog(onDismiss = { editing = false }, title = title, subtitle = subtitle) {
+                SliderSettingsItemLayout(
+                    title = title,
+                    subtitle = null,
+                    valueText = valueText,
+                    enabled = enabled,
+                    progressFraction = progressFraction,
+                    sliderValue = sliderValue,
+                    sliderRange = sliderRange,
+                    onSliderProgressChange = onSliderProgressChange,
+                    onDecrease = onDecrease,
+                    onIncrease = onIncrease,
+                    onFocused = {},
+                    modifier = Modifier.focusRequester(editorFocus),
+                    pcDialogContent = true
+                )
+                LaunchedEffect(Unit) { editorFocus.requestFocusAfterFrames() }
+            }
+        }
+        return
+    }
+
     var isFocused by remember { mutableStateOf(false) }
     val contentAlpha = if (enabled) 1f else 0.4f
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -313,7 +354,7 @@ private fun SliderStepButton(
         } else {
             CardDefaults.border(
                 focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                    border = settingsFocusRingBorder(NuvioTheme.spacing.xxs),
                     shape = CircleShape
                 )
             )

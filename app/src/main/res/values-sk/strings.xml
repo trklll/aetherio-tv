@@ -327,13 +327,10 @@
     <string name="appearance_language_restart_hint">Reštartujte aplikáciu pre použitie zmeny jazyka.</string>
 
     
-    <string name="appearance_font">Písmo aplikácie</string>
-    <string name="appearance_font_subtitle">Vyberte preferované písmo</string>
-    <string name="appearance_font_dialog_title">Vyberte písmo</string>
 
     
     <string name="appearance_title">Vzhľad</string>
-    <string name="appearance_subtitle">Vyberte farebnú tému, písmo a jazyk</string>
+    <string name="appearance_subtitle">Vyberte farebnú tému a jazyk</string>
     <string name="appearance_color_theme">Farebná téma</string>
     <string name="appearance_color_theme_subtitle">Vyberte akcentovú farbu používanú v celej aplikácii</string>
     <string name="theme_color_crimson">Karmínová</string>
@@ -347,8 +344,6 @@
     <string name="appearance_amoled_mode_subtitle">Použiť čistú čiernu pre pozadie aplikácie</string>
     <string name="appearance_amoled_surfaces_mode">Čisto čierne povrchy</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Tiež nastaviť karty, panely a kontajnery na čistú čiernu</string>
-    <string name="appearance_font_and_language">Písmo a jazyk</string>
-    <string name="appearance_font_and_language_subtitle">Vyberte písmo a miestne nastavenie používané v celej aplikácii</string>
     <string name="cd_selected">Vybrané</string>
 
     

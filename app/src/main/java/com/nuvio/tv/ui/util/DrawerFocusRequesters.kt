@@ -3,7 +3,6 @@ package com.nuvio.tv.ui.util
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
-import com.nuvio.tv.DrawerItem
 
 internal fun <T> syncRouteMap(
     existing: MutableMap<String, T>,
@@ -19,12 +18,12 @@ internal fun <T> syncRouteMap(
 
 @Composable
 internal fun rememberDrawerItemFocusRequesters(
-    drawerItems: List<DrawerItem>
+    routes: List<String>
 ): Map<String, FocusRequester> {
     val focusRequesters = remember { linkedMapOf<String, FocusRequester>() }
     syncRouteMap(
         existing = focusRequesters,
-        routes = drawerItems.map(DrawerItem::route),
+        routes = routes,
         create = ::FocusRequester
     )
     return focusRequesters
