@@ -62,4 +62,7 @@ logs
 AGENTS.md
 /PR.md
 docs/
+# Local research artifacts: never commit the target APK
+/apk/
+*.apkm
 status-page/
