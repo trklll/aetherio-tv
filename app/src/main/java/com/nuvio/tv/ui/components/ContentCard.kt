@@ -4,6 +4,7 @@ import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.Box
@@ -73,6 +74,9 @@ import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.CardDepthSurface
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
+import com.nuvio.tv.ui.design.nuvioFocusSurface
+import com.nuvio.tv.ui.design.rememberFocusProgress
+import com.nuvio.tv.ui.theme.NuvioFocusModels
 import com.nuvio.tv.ui.theme.NuvioTheme
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -115,6 +119,13 @@ fun ContentCard(
     onClick: () -> Unit = {}
 ) {
     val cardShape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
+    // One shared focus clock drives zoom, elevation and anything else that reacts to
+    // focus. The tv-material Card scale is turned off below so the two never stack.
+    val focusInteractionSource = remember { MutableInteractionSource() }
+    val focusModel = remember(posterCardStyle.focusedScale) {
+        NuvioFocusModels.Poster.copy(zoom = posterCardStyle.focusedScale)
+    }
+    val focusProgress by rememberFocusProgress(focusInteractionSource, focusModel)
     val cardDepthStyle = LocalCardDepthStyle.current
     val globalLandscape = LocalLandscapePosterMode.current
     val effectivePosterShape = if (globalLandscape) PosterShape.LANDSCAPE else item.posterShape
@@ -313,6 +324,7 @@ fun ContentCard(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .nuvioFocusSurface(focusProgress, cardShape, focusModel)
                 .onFocusChanged { state ->
                     val focusedNow = state.isFocused
                     if (needsFocusState) {
@@ -388,7 +400,8 @@ fun ContentCard(
                     shape = cardShape
                 )
             ),
-            scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale)
+            scale = CardDefaults.scale(focusedScale = 1f),
+            interactionSource = focusInteractionSource
         ) {
             Box(
                 modifier = Modifier
