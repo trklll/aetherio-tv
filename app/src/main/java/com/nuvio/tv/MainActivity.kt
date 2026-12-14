@@ -108,9 +108,15 @@ import com.nuvio.tv.ui.navigation.rememberNavSessionViewModelStoreOwner
 import com.nuvio.tv.ui.membership.LocalMemberAccess
 import com.nuvio.tv.ui.screens.addon.EssentialAddonSetupScreen
 import com.nuvio.tv.ui.screens.profile.ProfileSelectionScreen
+import com.nuvio.tv.ui.design.LocalNuvioGrid
+import com.nuvio.tv.ui.design.LocalNuvioMotionEnabled
+import com.nuvio.tv.ui.design.LocalNuvioQuality
+import com.nuvio.tv.ui.design.LocalNuvioReducedTransparency
+import com.nuvio.tv.ui.design.rememberNuvioQuality
 import com.nuvio.tv.ui.theme.BIG_PICTURE_UI_SCALE
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.brandWordmarkResource
+import com.nuvio.tv.ui.theme.rememberNuvioDesignGrid
 import com.nuvio.tv.ui.util.LocalFastHorizontalNavigationEnabled
 import com.nuvio.tv.ui.util.LocalRecompositionHighlighterEnabled
 import com.nuvio.tv.updater.UpdateViewModel
@@ -559,6 +565,12 @@ open class MainActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(
                     LocalDensity provides bigPictureDensity,
+                    LocalNuvioGrid provides rememberNuvioDesignGrid(
+                        layoutDensity = bigPictureDensity.density,
+                    ),
+                    LocalNuvioQuality provides rememberNuvioQuality(),
+                    LocalNuvioMotionEnabled provides true,
+                    LocalNuvioReducedTransparency provides false,
                     LocalBringIntoViewSpec provides bringIntoViewSpec,
                     LocalFastHorizontalNavigationEnabled provides mainUiPrefs.fastHorizontalNavigationEnabled,
                     LocalRecompositionHighlighterEnabled provides highlighterEnabled,
