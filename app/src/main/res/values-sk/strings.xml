@@ -397,10 +397,6 @@
     <string name="settings_advanced_subtitle">Výkon, navigácia, cache a diagnostika</string>
     <string name="experience_mode_essential">Základná</string>
     <string name="experience_mode_advanced">Pokročilá</string>
-    <string name="experience_mode_choose_title">Vyberte svoju skúsenosť s Nuvio</string>
-    <string name="experience_mode_choose_subtitle">Začnite jednoducho alebo odomknite každé prispôsobenie. Môžete prepínať kedykoľvek.</string>
-    <string name="experience_mode_essential_card_subtitle">Zameraná konfigurácia, doplnky, základy prehrávania, Trakt a nastavenia účtu.</string>
-    <string name="experience_mode_advanced_card_subtitle">Úplné nastavenia, ovládanie rozloženia, poradie katalógov, kolekcie, pluginy a diagnostika.</string>
     <string name="experience_mode_group_title">Režim skúsenosti</string>
     <string name="essential_addon_continue_for_now">Pokračovať zatiaľ</string>
     <string name="essential_playback_basics">Základy prehrávania</string>

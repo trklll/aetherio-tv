@@ -509,10 +509,6 @@
     <string name="settings_advanced_subtitle">Rendimiento, navegación, caché y diagnósticos</string>
     <string name="experience_mode_essential">Esencial</string>
     <string name="experience_mode_advanced">Avanzado</string>
-    <string name="experience_mode_choose_title">Elige tu experiencia de Aetherio</string>
-    <string name="experience_mode_choose_subtitle">Empieza de forma sencilla o desbloquea todas las personalizaciones. Puedes cambiar cuando quieras.</string>
-    <string name="experience_mode_essential_card_subtitle">Configuración enfocada, complementos, aspectos básicos de reproducción, Trakt y ajustes de cuenta.</string>
-    <string name="experience_mode_advanced_card_subtitle">Ajustes completos, controles de diseño, orden de catálogo, colecciones, complementos y diagnóstico.</string>
     <string name="experience_mode_group_title">Modo de experiencia</string>
     <string name="essential_addon_continue_for_now">Continuar por ahora</string>
     <string name="essential_playback_basics">Aspectos básicos de reproducción</string>

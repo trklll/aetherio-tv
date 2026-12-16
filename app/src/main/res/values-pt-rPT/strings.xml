@@ -373,10 +373,6 @@
     <string name="settings_advanced_subtitle">Desempenho, navegação, cache e diagnósticos</string>
     <string name="experience_mode_essential">Essencial</string>
     <string name="experience_mode_advanced">Avançado</string>
-    <string name="experience_mode_choose_title">Escolhe a tua experiência no Nuvio</string>
-    <string name="experience_mode_choose_subtitle">Começa de forma simples ou desbloqueia toda a personalização. Podes mudar a qualquer momento.</string>
-    <string name="experience_mode_essential_card_subtitle">Configuração focada, addons, bases de reprodução, Trakt e definições de conta.</string>
-    <string name="experience_mode_advanced_card_subtitle">Definições completas, controlos de esquema, ordem dos catálogos, coleções, plugins e diagnósticos.</string>
     <string name="experience_mode_group_title">Modo de experiência</string>
     <string name="essential_addon_continue_for_now">Continuar por agora</string>
     <string name="essential_playback_basics">Aspetos básicos de reprodução</string>

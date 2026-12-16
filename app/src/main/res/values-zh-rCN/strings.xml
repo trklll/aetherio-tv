@@ -486,10 +486,6 @@
     <string name="settings_advanced_subtitle">性能、导航、缓存与诊断</string>
     <string name="experience_mode_essential">基础模式</string>
     <string name="experience_mode_advanced">高级模式</string>
-    <string name="experience_mode_choose_title">选择您的 Nuvio 使用体验</string>
-    <string name="experience_mode_choose_subtitle">从简洁开始或解锁所有自定义选项。您随时可以切换。</string>
-    <string name="experience_mode_essential_card_subtitle">专注于设置、扩展、播放基础、Trakt 和账户设置。</string>
-    <string name="experience_mode_advanced_card_subtitle">完整设置、布局控制、目录顺序、收藏、插件和诊断。</string>
     <string name="experience_mode_group_title">使用体验模式</string>
     <string name="essential_addon_continue_for_now">暂时继续</string>
     <string name="essential_playback_basics">播放基础</string>
