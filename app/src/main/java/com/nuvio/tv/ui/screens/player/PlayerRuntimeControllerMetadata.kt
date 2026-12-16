@@ -76,6 +76,11 @@ internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
     _uiState.update { state ->
         state.copy(
             description = description ?: state.description,
+            episodeThumbnailUrl = if (
+                contentType in listOf("series", "tv") && currentSeason != null && currentEpisode != null
+            ) {
+                meta.videos.firstOrNull { it.season == currentSeason && it.episode == currentEpisode }?.thumbnail
+            } else null,
             castMembers = if (meta.castMembers.isNotEmpty()) meta.castMembers else state.castMembers,
             isNextEpisodeMetadataResolved = true
         )
@@ -95,12 +100,18 @@ internal fun PlayerRuntimeController.resolveDescription(meta: Meta): String? {
 }
 
 internal fun PlayerRuntimeController.updateEpisodeDescription() {
-    val overview = metaVideos.firstOrNull { video ->
+    val currentEpisodeMetadata = metaVideos.firstOrNull { video ->
         video.season == currentSeason && video.episode == currentEpisode
-    }?.overview
+    }
+    val overview = currentEpisodeMetadata?.overview
 
     // Always update description when switching episodes - clear stale description
-    _uiState.update { it.copy(description = overview) }
+    _uiState.update {
+        it.copy(
+            description = overview,
+            episodeThumbnailUrl = currentEpisodeMetadata?.thumbnail
+        )
+    }
 
     // Push episode metadata to the MediaSession so Google Home shows the new episode.
     updateMediaSessionMetadata()

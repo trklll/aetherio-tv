@@ -947,10 +947,10 @@ open class MainActivity : ComponentActivity() {
                     )
                     val animatedSplashAlpha by animateFloatAsState(
                         targetValue = if (showSplash) 1f else 0f,
-                        animationSpec = tween(if (showSplash) 0 else 400),
+                        animationSpec = tween(if (showSplash) 360 else 220),
                         label = "startupSplashAlpha"
                     )
-                    val splashAlpha = if (showSplash) 1f else animatedSplashAlpha
+                    val splashAlpha = animatedSplashAlpha
                     LaunchedEffect(splashAlpha, startupDestination) {
                         if (splashAlpha == 0f && startupDestination != StartupDestination.ProfileSelection) {
                             focusedSplashColor = null

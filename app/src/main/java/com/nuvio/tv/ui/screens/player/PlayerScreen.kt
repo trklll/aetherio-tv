@@ -1337,7 +1337,10 @@ fun PlayerScreen(
 
         LoadingOverlay(
             visible = uiState.showLoadingOverlay && uiState.error == null && !postPlayRecommendationState.isVisible,
-            backdropUrl = uiState.backdrop,
+            backdropUrl = resolvePlayerLoadingBackdropUrl(
+                episodeThumbnailUrl = uiState.episodeThumbnailUrl,
+                backdropUrl = uiState.backdrop
+            ),
             logoUrl = uiState.logo,
             title = uiState.title,
             message = uiState.loadingMessage.takeIf { uiState.showPlayerLoadingStatus || uiState.isTorrentStream },

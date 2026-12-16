@@ -80,6 +80,7 @@ data class PlayerUiState(
     val backdrop: String? = null,
     val logo: String? = null,
     val description: String? = null,
+    val episodeThumbnailUrl: String? = null,
     val castMembers: List<MetaCastMember> = emptyList(),
     val showControls: Boolean = true,
     val pendingPreviewSeekPosition: Long? = null,

@@ -134,7 +134,8 @@ internal fun DetailHeroArtworkTitle(
 ) {
     val layout = currentBigPictureDetailLayout()
     var failed by remember(logo) { mutableStateOf(false) }
-    if (!logo.isNullOrBlank() && !failed) {
+    val displayLogo = remember(logo) { logo?.let(::tmdbLogoUrlForDisplay) }
+    if (!displayLogo.isNullOrBlank() && !failed) {
         val alignment = if (contentHeader) Alignment.Center else Alignment.CenterStart
         Box(
             modifier.height(layout.dp(if (contentHeader) 81 else 100))
@@ -142,7 +143,7 @@ internal fun DetailHeroArtworkTitle(
             contentAlignment = alignment
         ) {
             AsyncImage(
-                model = logo,
+                model = displayLogo,
                 modifier = Modifier.fillMaxWidth(),
                 contentDescription = if (contentHeader) null else title,
                 onError = { failed = true },

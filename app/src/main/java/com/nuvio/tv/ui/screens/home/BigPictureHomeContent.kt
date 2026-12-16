@@ -183,6 +183,7 @@ internal fun BigPictureHomeContent(
             focusedKey ?: if (hero != null) HERO_KEY else personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key ?: PLATFORMS_KEY
         )
     }
+    var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var previewRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
     val rowOrder = remember(personalRows, catalogRows) {
@@ -261,6 +262,16 @@ internal fun BigPictureHomeContent(
                 list.scrollToItem(0)
                 restoreKey = if (hero != null) HERO_KEY else PLATFORMS_KEY
             }
+        }
+        LaunchedEffect(railOpen) {
+            val nextRestoreKey = resolveHomeFocusKeyAfterSidebarTransition(
+                sidebarWasExpanded = sidebarWasExpanded,
+                sidebarExpanded = railOpen,
+                focusedKey = focusedKey,
+                currentRestoreKey = restoreKey
+            )
+            sidebarWasExpanded = railOpen
+            if (nextRestoreKey != restoreKey) restoreKey = nextRestoreKey
         }
         LaunchedEffect(restoreKey, previewRestoreRow, railOpen, showPreview) {
             if (restoreKey != null && previewRestoreRow == null && !railOpen && !showPreview) {
@@ -358,14 +369,17 @@ internal fun BigPictureHomeContent(
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
                                 val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
                                 var bounds by remember { mutableStateOf<Rect?>(null) }
-                                val artwork = when {
-                                    watching is ContinueWatchingItem.InProgress && uiState.useEpisodeThumbnailsInCw ->
-                                        watching.episodeThumbnail ?: card.heroPreview.backdrop ?: card.imageUrl
-                                    watching is ContinueWatchingItem.NextUp && uiState.useEpisodeThumbnailsInCw ->
-                                        watching.info.thumbnail ?: card.heroPreview.backdrop ?: card.imageUrl
-                                    horizontal -> card.heroPreview.backdrop ?: card.imageUrl
-                                    else -> card.imageUrl
-                                }.takeUnless { it.isPlaceholder() }
+                                val episodeArtwork = when (watching) {
+                                    is ContinueWatchingItem.InProgress -> watching.episodeThumbnail
+                                    is ContinueWatchingItem.NextUp -> watching.info.thumbnail
+                                    null -> null
+                                }?.takeUnless { it.isBlank() || it.isPlaceholder() }
+                                val artwork = resolveBigPictureCardArtwork(
+                                    episodeThumbnail = episodeArtwork,
+                                    backdrop = card.heroPreview.backdrop,
+                                    poster = card.imageUrl,
+                                    preferBackdrop = horizontal
+                                )
                                 BigPictureCard(
                                     width, height, scale,
                                     modifier = focus.onGloballyPositioned { bounds = it.boundsInWindow() },
@@ -417,8 +431,7 @@ internal fun BigPictureHomeContent(
                                         progress = (watching as? ContinueWatchingItem.InProgress)?.progress?.progressPercentage,
                                         rank = (index + 1).takeIf { ranked },
                                         blurArtwork = watching is ContinueWatchingItem.NextUp &&
-                                            uiState.useEpisodeThumbnailsInCw && uiState.blurUnwatchedEpisodes &&
-                                            !watching.info.thumbnail.isNullOrBlank(),
+                                            uiState.blurUnwatchedEpisodes && episodeArtwork != null,
                                         watchedLabel = if (meta != null && isCatalogItemWatched(meta)) {
                                             stringResource(R.string.big_picture_watched)
                                         } else null

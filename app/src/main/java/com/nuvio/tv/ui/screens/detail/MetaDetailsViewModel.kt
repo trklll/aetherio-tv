@@ -1089,33 +1089,33 @@ class MetaDetailsViewModel @Inject constructor(
             )
         }
 
-        // Calculate next to watch after meta is loaded
-        reevaluateSeriesWatchedBadge()
-
-        // Start fetching trailer after meta is loaded
-        fetchTrailerUrl()
-
-        if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {
-            loadComments(meta)
-        }
     }
 
     private suspend fun applyMetaWithEnrichment(meta: Meta) {
         if (!isServerItem) loadMoreLikeThisAsync(meta)
-        val enriched = if (isServerItem) meta else enrichMeta(meta)
-
-        syncEffectiveContentId(enriched)
+        syncEffectiveContentId(meta)
         val cachedNextToWatch = metaDetailsSessionState.getNextToWatch(
             profileId = profileManager.activeProfileId.value,
             progressSource = traktSettingsDataStore.watchProgressSource.value.name,
             contentId = _effectiveContentId.value,
-            contentType = enriched.apiType
-        )?.resolveForMeta(enriched)
+            contentType = meta.apiType
+        )?.resolveForMeta(meta)
 
         applyMeta(
-            meta = enriched,
+            meta = meta,
             initialNextToWatch = cachedNextToWatch
         )
+
+        if (!isServerItem) {
+            loadTmdbLogo(meta)
+        }
+
+        val enriched = if (isServerItem) meta else enrichMeta(meta)
+        if (enriched != meta) {
+            applyEnrichedMeta(meta, enriched)
+        } else if (_uiState.value.meta?.id == meta.id) {
+            startMetaSecondaryLoads(meta)
+        }
 
         val contentId = _effectiveContentId.value
 
@@ -1145,6 +1145,59 @@ class MetaDetailsViewModel @Inject constructor(
         val watchedEpisodes = watchedDeferred.await()
         val precomputedNextToWatch = computeNextToWatch(enriched, progressMap, watchedEpisodes)
         updateNextToWatch(precomputedNextToWatch)
+    }
+
+    private fun loadTmdbLogo(meta: Meta) {
+        viewModelScope.launch {
+            try {
+                val settings = tmdbSettingsDataStore.settings.first()
+                if (!settings.enabled || !settings.useArtwork) return@launch
+                val contentType = resolveTmdbContentType(meta) ?: return@launch
+                val tmdbId = tmdbService.ensureTmdbId(
+                    meta.id,
+                    contentType.toApiString(),
+                    fallbackImdbId = meta.imdbId
+                ) ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
+                    ?: return@launch
+                val logo = tmdbMetadataService.fetchLogo(tmdbId, contentType, settings.language)
+                    ?.takeIf(String::isNotBlank)
+                    ?: return@launch
+
+                _uiState.update { state ->
+                    val currentMeta = state.meta?.takeIf { it.id == meta.id } ?: return@update state
+                    state.copy(meta = currentMeta.copy(logo = logo))
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Unable to load TMDB detail logo for ${meta.id}: ${error.message}")
+            }
+        }
+    }
+
+    private fun applyEnrichedMeta(original: Meta, enriched: Meta) {
+        _uiState.update { state ->
+            val currentMeta = state.meta?.takeIf { it.id == original.id } ?: return@update state
+            val updatedMeta = enriched.copy(
+                logo = resolveDetailLogoUrl(enriched.logo, currentMeta.logo)
+            )
+            state.copy(
+                meta = updatedMeta,
+                episodesForSeason = getEpisodesForSeason(updatedMeta, state.selectedSeason),
+                shouldShowCommentsSection = traktCommentsEnabled && traktAuthenticated && supportsComments(updatedMeta)
+            )
+        }
+
+        if (_uiState.value.meta?.id != original.id) return
+        startMetaSecondaryLoads(enriched)
+    }
+
+    private fun startMetaSecondaryLoads(meta: Meta) {
+        reevaluateSeriesWatchedBadge()
+        fetchTrailerUrl()
+        if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {
+            loadComments(meta)
+        }
     }
 
     private fun NextToWatch.resolveForMeta(meta: Meta): NextToWatch? {

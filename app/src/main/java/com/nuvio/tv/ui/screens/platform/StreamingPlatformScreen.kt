@@ -150,8 +150,9 @@ internal fun StreamingPlatformScreen(
                                     BigPictureCard(
                                         (260.4f * scale).dp, (391.2f * scale).dp, scale,
                                         modifier = focusModifier(if (index == 0) "genres" else movie.id),
+                                        focusTitle = movie.name,
                                         onClick = { onOpenTitle(movie) }
-                                    ) { BigPictureMediaArtwork(movie.poster, movie.name, scale, rating = movie.imdbRating?.let { String.format(java.util.Locale.ROOT, "%.1f", it) }) }
+                                    ) { BigPictureMediaArtwork(movie.poster, movie.name, scale) }
                                 }
                             }
                         }
@@ -287,6 +288,7 @@ private fun LazyListScope.platformShelves(
                             height = (391.2f * scale).dp,
                             scale = scale,
                             modifier = focusModifier("${shelf.name}:${item.id}"),
+                            focusTitle = item.name,
                             onClick = { onOpenTitle(item) },
                             onFocused = {
                                 if (page.hasMore && index >= page.items.lastIndex - 2) onMore(shelf)
@@ -294,8 +296,7 @@ private fun LazyListScope.platformShelves(
                         ) {
                             BigPictureMediaArtwork(
                                 item.poster, item.name, scale,
-                                rank = (index + 1).takeIf { shelf == PlatformShelf.ANIME_TOP || shelf == PlatformShelf.TOP_MOVIES },
-                                rating = item.imdbRating?.let { String.format(java.util.Locale.ROOT, "%.1f", it) }
+                                rank = (index + 1).takeIf { shelf == PlatformShelf.ANIME_TOP || shelf == PlatformShelf.TOP_MOVIES }
                             )
                         }
                     }
