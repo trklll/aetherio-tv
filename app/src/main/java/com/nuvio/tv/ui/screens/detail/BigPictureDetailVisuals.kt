@@ -61,8 +61,9 @@ internal data class BigPictureDetailLayout(val scale: Float) {
 
     val gutter get() = dp(32)
     val rowGap get() = dp(75)
+    /** Big Picture detail heroes leave the first content row peeking below. */
     fun heroHeight(viewportHeight: Dp): Dp =
-        (viewportHeight * 0.84f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
+        (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
 }
 
 internal class DetailMenuPosition(private val margin: Int, private val gap: Int) : PopupPositionProvider {

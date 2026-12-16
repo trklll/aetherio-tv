@@ -125,6 +125,7 @@ internal fun HeroContentSection(
 ) {
     val layout = currentBigPictureDetailLayout()
     val heroBottomPadding = layout.dp(96)
+    val heroContentBottomPadding = layout.dp(50)
     val viewportHeight = LocalConfiguration.current.screenHeightDp.dp
     val heroHeight by animateDpAsState(
         if (isTrailerPlaying) viewportHeight else layout.heroHeight(viewportHeight),
@@ -175,7 +176,7 @@ internal fun HeroContentSection(
                 description = meta.description, year = detailReleaseYear(meta.releaseInfo ?: meta.released),
                 runtime = meta.runtime?.let(::formatRuntime),
                 modifier = Modifier.align(Alignment.BottomStart)
-                    .padding(start = layout.gutter, bottom = heroBottomPadding).then(titleFade),
+                    .padding(start = layout.gutter, bottom = heroContentBottomPadding).then(titleFade),
                 synopsis = { description ->
                     DetailHeroSynopsis(
                         description = description,
@@ -329,7 +330,7 @@ internal fun HeroContentSection(
                 }).distinct(),
                 directors = meta.director, awards = meta.awards, featuredAward = featuredAward,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = layout.gutter, bottom = heroBottomPadding).then(titleFade)
+                    .padding(end = layout.gutter, bottom = heroContentBottomPadding).then(titleFade)
             )
         }
     }
