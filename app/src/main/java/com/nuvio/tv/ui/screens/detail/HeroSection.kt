@@ -80,6 +80,7 @@ import com.nuvio.tv.domain.model.NextToWatch
 import com.nuvio.tv.ui.components.MDBListRatingsRow
 import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.screens.player.playerGlassSurface
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 import com.nuvio.tv.ui.util.rememberRawSvgPainter
 
@@ -226,6 +227,7 @@ internal fun HeroContentSection(
                             onClick = { menuOpen = true }
                         )
                         if (menuOpen) {
+                            TrackDetailGlassOverlay()
                             fun closeMenu() {
                                 menuOpen = false
                                 runCatching { menuFocus.requestFocus() }
@@ -237,9 +239,20 @@ internal fun HeroContentSection(
                             ) {
                                 LaunchedEffect(Unit) { firstMenuItem.requestFocusAfterFrames() }
                                 val panel = layout
+                                val panelShape = RoundedCornerShape(panel.dp(16))
+                                val hazeState = LocalDetailGlassHazeState.current
                                 Column(
                                     Modifier.width(panel.dp(238))
-                                        .background(Color(0xF2262627), RoundedCornerShape(panel.dp(16)))
+                                        .playerGlassSurface(
+                                            hazeState = hazeState,
+                                            shape = panelShape,
+                                            scale = panel.scale,
+                                            fallbackBackground = Color(0xF2262627)
+                                        )
+                                        .background(
+                                            Color.Black.copy(alpha = if (hazeState != null) 0.36f else 0.12f),
+                                            panelShape
+                                        )
                                         .padding(panel.dp(5))
                                 ) {
                                     DetailMenuItem(

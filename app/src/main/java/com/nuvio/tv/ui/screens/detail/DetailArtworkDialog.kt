@@ -57,6 +57,8 @@ internal fun DetailArtworkDialog(
     onSelect: (String?) -> Unit
 ) {
     val layout = currentBigPictureDetailLayout()
+    TrackDetailGlassOverlay()
+    val hazeState = LocalDetailGlassHazeState.current
     val entryFocus = remember { FocusRequester() }
     var images by remember { mutableStateOf<List<String>?>(null) }
     var failure by remember { mutableStateOf(false) }
@@ -77,6 +79,7 @@ internal fun DetailArtworkDialog(
 
     NuvioDialog(
         onDismiss = onDismiss, width = layout.dp(920), usePlatformDefaultWidth = false,
+        glassSurface = true, glassHazeState = hazeState, glassScale = layout.scale,
         title = stringResource(if (logo) R.string.big_picture_detail_logo_title else R.string.big_picture_detail_backdrop_title),
         subtitle = stringResource(
             if (logo) R.string.big_picture_detail_choose_logo else R.string.big_picture_detail_choose_backdrop, title

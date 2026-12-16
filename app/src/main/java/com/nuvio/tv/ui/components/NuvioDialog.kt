@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -38,6 +39,9 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -49,6 +53,9 @@ fun NuvioDialog(
     titleTextAlign: TextAlign = TextAlign.Start,
     suppressFirstKeyUp: Boolean = true,
     usePlatformDefaultWidth: Boolean = true,
+    glassSurface: Boolean = false,
+    glassHazeState: HazeState? = null,
+    glassScale: Float = 1f,
     containerBrush: Brush? = null,
     containerBorderColor: Color? = null,
     containerBorderWidth: Dp = NuvioTheme.spacing.hairline,
@@ -61,10 +68,21 @@ fun NuvioDialog(
     var isReady by remember { mutableStateOf(!suppressFirstKeyUp) }
     val maxDialogHeight = (LocalConfiguration.current.screenHeightDp.dp - NuvioTheme.spacing.xxxl).coerceAtLeast(320.dp)
     val containerShape = RoundedCornerShape(containerCornerRadius)
-    val backgroundModifier = if (containerBrush == null) {
-        Modifier.background(NuvioTheme.colors.BackgroundElevated, containerShape)
-    } else {
-        Modifier.background(containerBrush, containerShape)
+    val backgroundModifier = when {
+        glassSurface -> {
+            val blur = glassHazeState?.let { state ->
+                Modifier.hazeEffect(state) {
+                    blurRadius = 60.dp * glassScale
+                    noiseFactor = 0f
+                    inputScale = HazeInputScale.Fixed(0.5f)
+                }
+            } ?: Modifier.background(Color(0xE6232325), containerShape)
+            blur
+                .background(Color.White.copy(alpha = 0.12f), containerShape)
+                .background(Color.Black.copy(alpha = 0.36f), containerShape)
+        }
+        containerBrush == null -> Modifier.background(NuvioTheme.colors.BackgroundElevated, containerShape)
+        else -> Modifier.background(containerBrush, containerShape)
     }
 
     Dialog(
@@ -74,13 +92,14 @@ fun NuvioDialog(
         AmbientDialogEffect(onDismiss)
         Box(
             modifier = Modifier
+                .then(if (glassSurface) Modifier.shadow(14.dp * glassScale, containerShape) else Modifier)
                 .width(width)
                 .heightIn(max = maxDialogHeight)
                 .clip(containerShape)
                 .then(backgroundModifier)
                 .border(
                     containerBorderWidth,
-                    containerBorderColor ?: NuvioTheme.colors.Border,
+                    containerBorderColor ?: if (glassSurface) Color.White.copy(alpha = 0.16f) else NuvioTheme.colors.Border,
                     containerShape
                 )
                 .onPreviewKeyEvent { event ->

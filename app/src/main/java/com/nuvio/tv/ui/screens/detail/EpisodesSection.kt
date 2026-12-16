@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -91,11 +92,10 @@ import com.nuvio.tv.LocalBigPictureNavigationKeyIsRepeat
 import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
-import com.nuvio.tv.ui.components.FocusMarqueeText
 import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioTheme
-import android.text.format.DateFormat
+import com.nuvio.tv.ui.screens.player.playerGlassSurface
 import androidx.compose.ui.draw.shadow
 import java.util.Locale
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
@@ -389,6 +389,10 @@ internal fun EpisodesRow(
     upFocusRequester: FocusRequester?,
     downFocusRequester: FocusRequester? = null,
     episodeFocusRequesters: MutableMap<String, FocusRequester> = mutableMapOf(),
+    descriptionFocusRequesters: Map<String, FocusRequester>,
+    ageRating: String?,
+    onDescriptionClick: (Video, FocusRequester) -> Unit,
+    onDescriptionFocused: (String) -> Unit,
     restoreEpisodeId: String? = null,
     restoreFocusToken: Int = 0,
     onRestoreFocusHandled: () -> Unit = {},
@@ -415,7 +419,6 @@ internal fun EpisodesRow(
         episodeFocusRequesters[id]?.requestFocusAfterFrames()
         episodeMenuReturnId = null
     }
-    val isOverlayOpen = optionsEpisode != null
     val layout = bigPictureLayout
     val density = LocalDensity.current
     val rowPrefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 2) }
@@ -555,54 +558,73 @@ internal fun EpisodesRow(
             val episodeFocusRequester = remember(episode.id) { episodeFocusRequesters.getOrPut(episode.id) { FocusRequester() } }
             val episodeOnClick = remember(episode, onEpisodeClick) { { onEpisodeClick(episode) } }
             val episodeOnLongPress = remember(episode.id) { { optionsEpisode = episode } }
-            val episodeOnFocused = remember(episode.id) { { onEpisodeFocused(episode.id) } }
+            val descriptionFocusRequester = descriptionFocusRequesters.getValue(episode.id)
+            val episodeOnFocused = { onEpisodeFocused(episode.id) }
             val isRestoreTarget = episode.id == restoreEpisodeId
             val episodeOnFocusRestored = remember(isRestoreTarget, onRestoreFocusHandled) {
                 if (isRestoreTarget) onRestoreFocusHandled else null
             }
-            Box {
-                EpisodeCard(
-                    episode = episode,
-                    watchProgress = progress,
-                    isMarkedWatched = isMarkedWatched,
-                    blurUnwatched = blurUnwatchedEpisodes,
-                    suppressMarquee = isOverlayOpen,
-                    layout = layout,
-                    fallbackImage = fallbackImage,
-                    onClick = episodeOnClick,
-                    onLongPress = episodeOnLongPress,
-                    upFocusRequester = upFocusRequester,
-                    onNavigateUp = onNavigateUp,
-                    onNavigateSideways = navigate@{ key ->
-                        if (horizontalFocusJob?.isActive == true || !restoreEpisodeId.isNullOrBlank()) {
-                            return@navigate
-                        }
-                        val step = if ((key.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != isRtl) 1 else -1
-                        val targetIndex = index + step
-                        val target = dedupedEpisodes.getOrNull(targetIndex)
-                        if (target == null) {
-                            if (step < 0) openRail()
-                            return@navigate
-                        }
+            val navigateSideways = navigate@{ key: AndroidKeyEvent, descriptions: Boolean ->
+                if (horizontalFocusJob?.isActive == true || !restoreEpisodeId.isNullOrBlank()) {
+                    return@navigate
+                }
+                val step = if ((key.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != isRtl) 1 else -1
+                val targetIndex = index + step
+                val target = dedupedEpisodes.getOrNull(targetIndex)
+                if (target == null) {
+                    if (step < 0) openRail()
+                    return@navigate
+                }
 
-                        // A clipped neighbor may not be placed yet. Keep horizontal focus
-                        // in this row while the lazy list brings that episode into view.
-                        val targetVisible = lazyListState.layoutInfo.visibleItemsInfo.any { it.key == target.id }
-                        if (targetVisible && episodeFocusRequesters[target.id]?.requestFocus() == true) {
-                            return@navigate
-                        }
-                        horizontalFocusJob = coroutineScope.launch {
-                            // Keep the current card laid out until its neighbor can take focus.
-                            lazyListState.scrollToItem(minOf(index, targetIndex))
-                            episodeFocusRequesters[target.id]?.requestFocusAfterFrames(frames = 1)
-                        }
-                    },
-                    downFocusRequester = downFocusRequester,
-                    focusRequester = episodeFocusRequester,
-                    isFocusEnabled = restoreEpisodeId.isNullOrBlank() || isRestoreTarget,
-                    onFocused = episodeOnFocused,
-                    onFocusRestored = episodeOnFocusRestored
-                )
+                val requesters = if (descriptions) descriptionFocusRequesters else episodeFocusRequesters
+                // A clipped neighbor may not be placed yet. Keep horizontal focus
+                // in this row while the lazy list brings that episode into view.
+                val targetVisible = lazyListState.layoutInfo.visibleItemsInfo.any { it.key == target.id }
+                if (targetVisible && requesters[target.id]?.requestFocus() == true) {
+                    return@navigate
+                }
+                horizontalFocusJob = coroutineScope.launch {
+                    // Keep the current card laid out until its neighbor can take focus.
+                    lazyListState.scrollToItem(minOf(index, targetIndex))
+                    requesters[target.id]?.requestFocusAfterFrames(frames = 1)
+                }
+            }
+            var thumbnailFocused by remember(episode.id) { mutableStateOf(false) }
+            val focusEnabled = restoreEpisodeId.isNullOrBlank() || isRestoreTarget
+            Box {
+                Column {
+                    EpisodeCard(
+                        episode = episode,
+                        watchProgress = progress,
+                        isMarkedWatched = isMarkedWatched,
+                        blurUnwatched = blurUnwatchedEpisodes,
+                        layout = layout,
+                        fallbackImage = fallbackImage,
+                        onClick = { onEpisodeManualPlayClick(episode) },
+                        onLongPress = episodeOnLongPress,
+                        upFocusRequester = upFocusRequester,
+                        onNavigateUp = onNavigateUp,
+                        onNavigateSideways = { navigateSideways(it, false) },
+                        downFocusRequester = descriptionFocusRequester,
+                        focusRequester = episodeFocusRequester,
+                        isFocusEnabled = focusEnabled,
+                        onFocusChanged = { thumbnailFocused = it },
+                        onFocused = episodeOnFocused,
+                        onFocusRestored = episodeOnFocusRestored
+                    )
+                    EpisodeDescriptionCard(
+                        episode = episode,
+                        ageRating = ageRating,
+                        thumbnailFocused = thumbnailFocused,
+                        enabled = focusEnabled && restoreEpisodeId.isNullOrBlank(),
+                        requester = descriptionFocusRequester,
+                        thumbnailRequester = episodeFocusRequester,
+                        downRequester = downFocusRequester,
+                        onFocused = { onDescriptionFocused(episode.id) },
+                        onNavigateSideways = { navigateSideways(it, true) },
+                        onClick = { onDescriptionClick(episode, descriptionFocusRequester) }
+                    )
+                }
                 if (optionsEpisode?.id == episode.id) {
                     val earlier = dedupedEpisodes.filter {
                         (it.episode ?: Int.MAX_VALUE) < (episode.episode ?: Int.MIN_VALUE)
@@ -669,6 +691,8 @@ private fun DetailEpisodeMenu(
     onShowComments: () -> Unit
 ) {
     val layout = currentBigPictureDetailLayout()
+    TrackDetailGlassOverlay()
+    val hazeState = LocalDetailGlassHazeState.current
     val first = remember(episode.id) { FocusRequester() }
     val shape = RoundedCornerShape(layout.dp(12))
     val menuWidth = layout.dp(220)
@@ -680,7 +704,14 @@ private fun DetailEpisodeMenu(
         LaunchedEffect(episode.id) { first.requestFocusAfterFrames() }
         Column(
             Modifier.width(menuWidth).heightIn(max = layout.dp(336))
-                .background(Color(0xF2262627), shape).padding(layout.dp(6))
+                .playerGlassSurface(
+                    hazeState = hazeState,
+                    shape = shape,
+                    scale = layout.scale,
+                    fallbackBackground = Color(0xF2262627)
+                )
+                .background(Color.Black.copy(alpha = if (hazeState != null) 0.36f else 0.12f), shape)
+                .padding(layout.dp(6))
                 .verticalScroll(rememberScrollState())
         ) {
             DetailMenuItem(
@@ -749,7 +780,6 @@ private fun EpisodeCard(
     watchProgress: com.nuvio.tv.domain.model.WatchProgress? = null,
     isMarkedWatched: Boolean = false,
     blurUnwatched: Boolean = false,
-    suppressMarquee: Boolean = false,
     layout: BigPictureDetailLayout,
     fallbackImage: String?,
     onClick: () -> Unit,
@@ -760,18 +790,15 @@ private fun EpisodeCard(
     downFocusRequester: FocusRequester? = null,
     focusRequester: FocusRequester,
     isFocusEnabled: Boolean = true,
+    onFocusChanged: (Boolean) -> Unit,
     onFocused: (() -> Unit)? = null,
     onFocusRestored: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val formattedDate = remember(episode.released) {
-        episode.released?.let(::formatEpisodeCardDate).orEmpty()
-    }
     val runtimeLabel = remember(episode.runtime) {
         episode.runtime?.takeIf { it > 0 }?.let { formatRuntime(it.toString()) }
     }
-    val description = remember(episode.overview) { episode.overview?.trim().orEmpty() }
     val isWatched = remember(watchProgress, isMarkedWatched) { watchProgress?.isCompleted() == true || isMarkedWatched }
     val shouldBlur = remember(blurUnwatched, isWatched) { blurUnwatched && !isWatched }
     val progressPercent = remember(watchProgress) { watchProgress?.progressPercentage ?: 0f }
@@ -794,15 +821,9 @@ private fun EpisodeCard(
             .apply { if (shouldBlur) transformations(com.nuvio.tv.ui.util.BlurTransformation()) }
             .build()
     }
-    val strEpisode = stringResource(R.string.episodes_episode)
-    val strUnavailable = stringResource(R.string.episodes_unavailable)
-    val episodeCode = remember(episode.episode, strEpisode) {
-        val prefix = strEpisode
-        episode.episode?.let { number -> "$prefix $number" } ?: prefix
-    }
 
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        if (isFocused) 1.05f else 1f, label = "detailEpisodeFocus"
+        if (isFocused) 1.09f else 1f, label = "detailEpisodeFocus"
     )
     LightweightCard(
         onClick = {
@@ -818,6 +839,7 @@ private fun EpisodeCard(
             .bigPictureRailFocusTarget(focusRequester)
             .onFocusChanged {
                 isFocused = it.isFocused
+                onFocusChanged(it.isFocused)
                 if (it.isFocused) {
                     onFocused?.invoke()
                     onFocusRestored?.invoke()
@@ -877,7 +899,7 @@ private fun EpisodeCard(
                 .alpha(if (isUnavailable) 0.58f else 1f)
         ) {
             AsyncImage(
-                model = thumbnailRequest, contentDescription = null,
+                model = thumbnailRequest, contentDescription = episode.title.localizeEpisodeTitle(context),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -887,11 +909,16 @@ private fun EpisodeCard(
                 )
             )
             runtimeLabel?.let {
-                Text(
-                    text = it, style = detailTextStyle(13, 16, FontWeight.Bold), color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                        .padding(end = layout.dp(12), bottom = layout.dp(11))
-                )
+                val runtimeColor = Color.White.copy(alpha = if (isFocused) 1f else 0.64f)
+                Row(
+                    Modifier.align(Alignment.BottomStart).padding(start = layout.dp(12), bottom = layout.dp(10)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(layout.dp(3))
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = runtimeColor,
+                        modifier = Modifier.size(layout.dp(16)))
+                    Text(it, style = detailTextStyle(16, 19, FontWeight.Medium), color = runtimeColor)
+                }
             }
             if (showProgress) {
                 Box(
@@ -911,32 +938,6 @@ private fun EpisodeCard(
                     modifier = Modifier.align(Alignment.TopEnd).padding(layout.dp(8))
                         .background(Color.Black.copy(alpha = 0.56f), CircleShape)
                         .padding(layout.dp(5)).size(layout.dp(14))
-                )
-            }
-        }
-        Column(
-            Modifier.fillMaxWidth().padding(top = layout.dp(16)),
-            verticalArrangement = Arrangement.spacedBy(layout.dp(3))
-        ) {
-            Text(
-                episodeCode, style = detailTextStyle(12, 15, FontWeight.Bold),
-                color = Color.White.copy(alpha = 0.58f)
-            )
-            FocusMarqueeText(
-                text = episode.title.localizeEpisodeTitle(context),
-                focused = isFocused && !suppressMarquee,
-                style = detailTextStyle(17, 21, FontWeight.ExtraBold), color = Color.White
-            )
-            val overview = when {
-                isUnavailable -> strUnavailable
-                description.isNotBlank() -> description
-                else -> formattedDate
-            }
-            if (overview.isNotBlank()) {
-                Text(
-                    overview, style = detailTextStyle(13, 17),
-                    color = Color.White.copy(alpha = if (isFocused) 0.92f else 0.64f),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -993,9 +994,9 @@ fun SeasonOptionsDialog(
     }
 }
 
-private fun formatEpisodeCardDate(isoDate: String): String {
+internal fun formatEpisodeCardDate(isoDate: String): String {
     val locale = Locale.getDefault()
-    val bestPattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMMMy")
+    val bestPattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMMy")
     val formatter = java.time.format.DateTimeFormatter.ofPattern(bestPattern, locale)
     val localDate = parseEpisodeReleaseLocalDate(isoDate) ?: return ""
     return formatter.format(localDate)

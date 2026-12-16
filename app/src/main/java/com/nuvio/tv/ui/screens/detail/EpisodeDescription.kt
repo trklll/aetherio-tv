@@ -1,0 +1,273 @@
+package com.nuvio.tv.ui.screens.detail
+
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.zIndex
+import androidx.tv.material3.Text
+import com.nuvio.tv.R
+import com.nuvio.tv.bigPictureRailFocusTarget
+import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.ui.components.LightweightCard
+import com.nuvio.tv.ui.screens.player.playerGlassSurface
+import com.nuvio.tv.ui.util.localizeEpisodeTitle
+import com.nuvio.tv.ui.util.localizedGenreLabel
+import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+private val episodeSecondary = Color.White.copy(alpha = 0.62f)
+
+@Composable
+internal fun EpisodeDescriptionCard(
+    episode: Video,
+    ageRating: String?,
+    thumbnailFocused: Boolean,
+    enabled: Boolean,
+    requester: FocusRequester,
+    thumbnailRequester: FocusRequester,
+    downRequester: FocusRequester?,
+    onFocused: () -> Unit,
+    onNavigateSideways: (KeyEvent) -> Unit,
+    onClick: () -> Unit
+) {
+    val layout = currentBigPictureDetailLayout()
+    val context = LocalContext.current
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.09f else 1f, label = "episodeDescriptionScale")
+    val backgroundAlpha by animateFloatAsState(
+        if (focused) 0.20f else if (thumbnailFocused) 0.10f else 0f,
+        label = "episodeDescriptionTint"
+    )
+    val shape = RoundedCornerShape(layout.dp(16))
+    val date = remember(episode.released) { episode.released?.let(::formatEpisodeCardDate).orEmpty() }
+
+    LightweightCard(
+        onClick = onClick,
+        shape = shape,
+        containerColor = Color.Transparent,
+        modifier = Modifier.padding(top = layout.dp(14))
+            .width(layout.dp(347))
+            .zIndex(if (focused) 1f else 0f)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .bigPictureRailFocusTarget(requester)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (focused) onFocused()
+            }
+            .focusProperties {
+                canFocus = enabled
+                up = thumbnailRequester
+                down = downRequester ?: FocusRequester.Cancel
+            }
+            .onPreviewKeyEvent {
+                val key = it.nativeKeyEvent
+                if (key.action == KeyEvent.ACTION_DOWN &&
+                    (key.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+                ) {
+                    onNavigateSideways(key)
+                    true
+                } else {
+                    false
+                }
+            }
+    ) {
+        Column(
+            Modifier.fillMaxWidth().background(Color.White.copy(alpha = backgroundAlpha), shape)
+                .padding(horizontal = layout.dp(14), vertical = layout.dp(12)),
+            verticalArrangement = Arrangement.spacedBy(layout.dp(2))
+        ) {
+            val label = stringResource(R.string.episodes_episode)
+            Text(
+                (episode.episode?.let { "$label $it" } ?: label).uppercase(),
+                style = detailTextStyle(15, 18), color = episodeSecondary
+            )
+            Text(
+                episode.title.localizeEpisodeTitle(context),
+                style = detailTextStyle(19, 23, FontWeight.Medium), color = Color.White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
+            else episode.overview?.trim().orEmpty()
+            Text(
+                overview, style = detailTextStyle(17, 23), color = episodeSecondary,
+                minLines = 5, maxLines = 5, overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
+                if (date.isNotEmpty()) {
+                    Text(date, style = detailTextStyle(16, 19), color = episodeSecondary)
+                }
+                ageRating?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
+                            .padding(horizontal = layout.dp(4)),
+                        style = detailTextStyle(14, 17), color = episodeSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EpisodeDescriptionOverlay(
+    episode: Video,
+    meta: Meta,
+    haze: HazeState?,
+    onDismiss: () -> Unit
+) {
+    val layout = currentBigPictureDetailLayout()
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val focus = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val title = episode.title.localizeEpisodeTitle(context)
+    val date = episode.released?.let(::formatEpisodeCardDate)?.takeIf { it.isNotBlank() }
+    val runtime = episode.runtime?.takeIf { it > 0 }?.let { formatRuntime(it.toString()) }
+    val rating = meta.ageRating?.takeIf { it.isNotBlank() }
+    val country = remember(meta.country, context) {
+        val locale = context.resources.configuration.locales[0]
+        meta.country?.takeIf { it.isNotBlank() }?.split(',')?.joinToString(", ") {
+            val region = it.trim()
+            if (region.length == 2 && region.all { it in 'a'..'z' || it in 'A'..'Z' }) Locale.Builder().setRegion(region).build().getDisplayCountry(locale)
+            else region
+        }
+    }
+    val facts = listOfNotNull(
+        date?.let { stringResource(R.string.episode_details_release) to it },
+        runtime?.let { stringResource(R.string.episode_details_duration) to it },
+        rating?.let { stringResource(R.string.episode_details_rating) to it },
+        country?.let { stringResource(R.string.episode_details_origin) to it }
+    )
+    val genres = meta.genres.joinToString(" · ") { localizedGenreLabel(context, it) }
+    val code = if (episode.season != null && episode.episode != null) {
+        stringResource(R.string.season_episode_format, episode.season, episode.episode)
+    } else {
+        null
+    }
+    val overview = episode.overview?.trim().orEmpty()
+    val backdropDim by animateFloatAsState(
+        targetValue = 0.44f,
+        animationSpec = tween(180),
+        label = "episodeDescriptionBackdropDim"
+    )
+
+    BackHandler(onBack = onDismiss)
+    LaunchedEffect(episode.id) { focus.requestFocusAfterFrames() }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = backdropDim)),
+        contentAlignment = Alignment.Center
+    ) {
+        val shape = RoundedCornerShape(layout.dp(54))
+        Box(
+            Modifier.width(minOf(layout.dp(730), maxWidth * 0.9f))
+                .heightIn(max = maxHeight * 0.86f)
+                .playerGlassSurface(haze, shape, layout.scale)
+                .background(Color.Black.copy(alpha = if (haze != null) 0.38f else 0.20f))
+                .semantics { paneTitle = title }
+                .focusRequester(focus)
+                .focusProperties {
+                    up = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                    left = FocusRequester.Cancel
+                    right = FocusRequester.Cancel
+                }
+                .onPreviewKeyEvent {
+                    val key = it.nativeKeyEvent
+                    if (key.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                    val sign = when (key.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_UP -> -1
+                        KeyEvent.KEYCODE_DPAD_DOWN -> 1
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    scope.launch { scroll.scrollBy(with(density) { layout.dp(96).toPx() } * sign) }
+                    true
+                }
+                .focusable()
+        ) {
+            Column(
+                Modifier.verticalScroll(scroll).padding(horizontal = layout.dp(62), vertical = layout.dp(56))
+            ) {
+                Text(title, style = detailTextStyle(30, 36, FontWeight.Bold), color = Color.White)
+                if (genres.isNotEmpty()) {
+                    Text(genres, style = detailTextStyle(20, 25), color = episodeSecondary)
+                }
+                if (overview.isNotEmpty()) {
+                    Spacer(Modifier.height(layout.dp(24)))
+                    Text(
+                        buildAnnotatedString {
+                            if (code != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("$code: ") }
+                            append(overview)
+                        },
+                        style = detailTextStyle(23, 30), color = Color.White,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip
+                    )
+                }
+                if (date != null || runtime != null) {
+                    Spacer(Modifier.height(layout.dp(10)))
+                    Text(listOfNotNull(date, runtime).joinToString(" · "), style = detailTextStyle(20, 25),
+                        color = episodeSecondary)
+                }
+                if (facts.isNotEmpty()) {
+                    Spacer(Modifier.height(layout.dp(24)))
+                    Text(stringResource(R.string.episode_details_information),
+                        style = detailTextStyle(25, 31, FontWeight.Bold), color = Color.White)
+                    facts.forEach { (label, value) ->
+                        Spacer(Modifier.height(layout.dp(17)))
+                        Text(label, style = detailTextStyle(20, 25, FontWeight.Medium), color = Color.White)
+                        Text(value, style = detailTextStyle(20, 25), color = episodeSecondary)
+                    }
+                }
+            }
+        }
+    }
+}

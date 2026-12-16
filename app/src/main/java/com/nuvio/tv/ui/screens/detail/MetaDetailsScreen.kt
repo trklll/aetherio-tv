@@ -10,6 +10,7 @@ import com.nuvio.tv.ui.theme.NuvioMotion
 
 import android.view.KeyEvent
 import kotlin.math.roundToInt
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +93,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import com.nuvio.tv.ui.util.recompositionHighlighter
+import com.nuvio.tv.ui.theme.NuvioQualityPolicy
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.items
@@ -1927,6 +1932,7 @@ private fun MetaDetailsContent(
     val commentsItemIndex = (if (showEpisodesRow) episodesItemIndex + visibleEpisodeSeasons.size else 2) +
         shelves.indexOf(DetailShelf.COMMENTS).coerceAtLeast(0)
     var seasonOptionsDialogSeason by remember { mutableStateOf<Int?>(null) }
+    var openEpisodeDescription by remember(meta.id) { mutableStateOf<Pair<Video, FocusRequester>?>(null) }
     var focusSeasonAfterSwitch by remember(meta.id) { mutableStateOf<Int?>(null) }
     var nextSeasonRepeat by remember(meta.id) { mutableLongStateOf(0L) }
     // Tracks whether the initial auto-scroll to the "next to play" episode has fired.
@@ -1948,6 +1954,15 @@ private fun MetaDetailsContent(
             ?: defaultSeriesVideo?.id
         return requesters[preferred] ?: videos.firstOrNull()?.id?.let { requesters[it] }
     }
+    val descriptionRequesters = remember(episodeRows) {
+        episodeRows.mapValues { (_, videos) -> videos.associate { it.id to FocusRequester() } }
+    }
+    fun descriptionRowEntry(season: Int): FocusRequester? {
+        val videos = episodeRows[season].orEmpty()
+        val requesters = descriptionRequesters[season].orEmpty()
+        return requesters[lastFocusedEpisodeIdBySeason[season]]
+            ?: videos.firstOrNull()?.id?.let { requesters[it] }
+    }
     val seasonDownFocusRequester = episodeRowEntry(mainSeason)
 
     val canToggleEpisodeComments = isSeries && episodesForSeason.isNotEmpty()
@@ -1967,7 +1982,7 @@ private fun MetaDetailsContent(
     }
 
     val episodesDownFocusRequester = shelves.firstOrNull()?.let(::shelfFocus)
-    val lastEpisodeRowRequester = visibleEpisodeSeasons.lastOrNull()?.let(::episodeRowEntry)
+    val lastEpisodeRowRequester = visibleEpisodeSeasons.lastOrNull()?.let(::descriptionRowEntry)
     fun focusDetailHero() {
         coroutineScope.launch {
             listState.animateScrollToItem(0)
@@ -2193,12 +2208,29 @@ private fun MetaDetailsContent(
         }
     }
 
+    val detailGlassHaze = remember { HazeState() }
+    val glassOverlayRegistry = remember { DetailGlassOverlayRegistry() }
+    val supportsDetailGlass = NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)
+    val detailGlassVisible = openEpisodeDescription != null || glassOverlayRegistry.hasActiveOverlay
+    val detailGlassHazeForOverlay = detailGlassHaze.takeIf { supportsDetailGlass && detailGlassVisible }
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF1E1E1E))
             .onPreviewKeyEvent { randomEpisodePlaybackPending }
     ) {
+        CompositionLocalProvider(
+            LocalDetailGlassHazeState provides detailGlassHazeForOverlay,
+            LocalDetailGlassOverlayRegistry provides glassOverlayRegistry
+        ) {
+        Box(
+            Modifier.fillMaxSize()
+                .then(if (detailGlassHazeForOverlay != null) Modifier.hazeSource(detailGlassHaze) else Modifier)
+                .then(if (openEpisodeDescription != null) Modifier.clearAndSetSemantics {} else Modifier)
+                .onPreviewKeyEvent { event ->
+                    openEpisodeDescription != null && event.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_BACK
+                }
+        ) {
         // Sticky background — backdrop or trailer
         BackdropLayer(
             backdropRequest = backdropRequest,
@@ -2549,13 +2581,20 @@ private fun MetaDetailsContent(
                             onMarkPreviousEpisodesWatched = onMarkPreviousEpisodesWatched,
                             onMarkPreviousEpisodesUnwatched = onMarkPreviousEpisodesUnwatched,
                             upFocusRequester = when {
-                                isSpecials -> seasonDownFocusRequester
+                                isSpecials -> descriptionRowEntry(mainSeason)
                                 showSeasonTabs -> selectedSeasonFocusRequester
                                 else -> null
                             },
                             downFocusRequester = if (hasSeparateSpecials && !isSpecials) episodeRowEntry(0)
                             else episodesDownFocusRequester,
                             episodeFocusRequesters = episodeRequesters.getValue(rowSeason),
+                            descriptionFocusRequesters = descriptionRequesters.getValue(rowSeason),
+                            ageRating = meta.ageRating,
+                            onDescriptionClick = { video, requester -> openEpisodeDescription = video to requester },
+                            onDescriptionFocused = { episodeId ->
+                                updateFocusedDetailRow("descriptions_$rowSeason", true)
+                                lastFocusedEpisodeIdBySeason[rowSeason] = episodeId
+                            },
                             restoreEpisodeId = visibleEpisodeRestoreId,
                             restoreFocusToken = if (pendingRestoreType == RestoreTarget.EPISODE) restoreFocusToken else 0,
                             onRestoreFocusHandled = {
@@ -2582,7 +2621,12 @@ private fun MetaDetailsContent(
                                     }
                                 }
                             },
-                            onRowFocusChanged = { updateFocusedDetailRow("episodes_$rowSeason", it) },
+                            onRowFocusChanged = { hasFocus ->
+                                if (!hasFocus) {
+                                    updateFocusedDetailRow("episodes_$rowSeason", false)
+                                    updateFocusedDetailRow("descriptions_$rowSeason", false)
+                                }
+                            },
                             scrollToEpisodeId = if (lastFocusedEpisodeIdBySeason[selectedSeason] != null) {
                                 null
                             } else if (!initialEpisodeScrollDone && pendingRestoreType != RestoreTarget.EPISODE) {
@@ -2900,9 +2944,20 @@ private fun MetaDetailsContent(
                 }
             }
             if (showContent) {
-                item(key = "detail_end") { Spacer(Modifier.height(layout.dp(48))) }
+                item(key = "detail_end") {
+                    Spacer(Modifier.height(layout.dp(if (showEpisodesRow && shelves.isEmpty()) 250 else 48)))
+                }
             }
         }
+        }
+
+        } // End of the backdrop source; the overlay samples it as a sibling.
+
+        openEpisodeDescription?.let { (episode, requester) ->
+            EpisodeDescriptionOverlay(episode, meta, detailGlassHazeForOverlay) {
+                openEpisodeDescription = null
+                coroutineScope.launch { requester.requestFocusAfterFrames() }
+            }
         }
 
         seasonOptionsDialogSeason?.let { season ->
@@ -3027,6 +3082,7 @@ private fun MetaDetailsContent(
         }
         if (randomEpisodePlaybackPending) {
             PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl ?: meta.backdropUrl)
+        }
         }
     }
 }
