@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
@@ -35,12 +36,28 @@ private const val DEFAULT_VERTICAL_VELOCITY_DP_PER_SEC = 3200f
  */
 private const val DEFAULT_END_TIMEOUT_MS = 160L
 
+/** Duration of the short glide after the remote's direction key is released. */
+internal const val DEFAULT_RELEASE_DECELERATION_NANOS = 360_000_000L
+
 /**
  * Upper bound on a single frame's delta so a long frame stall (GC, layout
  * thrash) can't teleport the list by hundreds of dp on the next frame.
  * Roughly three frames at 60 Hz.
  */
 private const val DEFAULT_MAX_FRAME_DT_SEC = 0.048f
+
+/**
+ * Cubic ease-out velocity envelope used after a held D-pad scroll is released.
+ * Keeping this pure makes the landing curve straightforward to unit test.
+ */
+internal fun dpadReleaseVelocityMultiplier(elapsedNanos: Long, durationNanos: Long): Float {
+    if (durationNanos <= 0L) return 0f
+    if (elapsedNanos <= 0L) return 1f
+
+    val progress = (elapsedNanos.toDouble() / durationNanos.toDouble()).coerceIn(0.0, 1.0)
+    val remaining = 1.0 - progress
+    return (remaining * remaining * remaining).toFloat()
+}
 
 private enum class FastScrollMode { None, Vertical }
 
@@ -57,8 +74,8 @@ private enum class FastScrollMode { None, Vertical }
  *   frame-driven coroutine that drags the list at constant velocity while
  *   focus stays frozen on the originating card. On release (ACTION_UP), or
  *   when the list hits its edge, or after [endTimeoutMs] of silence, the
- *   drag ends and [resolveVerticalLanding] is asked for the target ID
- *   to hand focus to.
+ *   drag decelerates briefly on release, then [resolveVerticalLanding] is
+ *   asked for the target ID to hand focus to.
  * - DPAD_LEFT / DPAD_RIGHT repeats tear down any in-flight vertical drag
  *   and then fall through to a chained [dpadRepeatThrottle] (installed
  *   internally) so horizontal navigation keeps stepping one card at a time
@@ -113,6 +130,7 @@ fun Modifier.dpadVerticalFastScroll(
     val modeRef = remember { AtomicReference(FastScrollMode.None) }
     val directionRef = remember { AtomicInteger(0) }
     val isActiveRef = remember { AtomicReference(false) }
+    val releaseRequestedRef = remember { AtomicBoolean(false) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -138,6 +156,7 @@ fun Modifier.dpadVerticalFastScroll(
         fun endFastScroll() {
             val mode = modeRef.getAndSet(FastScrollMode.None)
             val direction = directionRef.getAndSet(0)
+            releaseRequestedRef.set(false)
             jobRef.getAndSet(null)?.cancel()
             endTimerRef.getAndSet(null)?.cancel()
             setActive(false)
@@ -148,22 +167,32 @@ fun Modifier.dpadVerticalFastScroll(
             }
         }
 
+        fun beginReleaseDeceleration() {
+            if (modeRef.get() != FastScrollMode.Vertical || jobRef.get()?.isActive != true) {
+                endFastScroll()
+                return
+            }
+            releaseRequestedRef.set(true)
+            endTimerRef.getAndSet(null)?.cancel()
+        }
+
         if (!isHoriz && !isVert) return@onPreviewKeyEvent false
 
-        // Release: stop the drag (landing happens inside endFastScroll) and
-        // let default handling proceed so anything else watching ACTION_UP
-        // still sees it.
+        // Release starts a short glide; landing follows when its velocity
+        // reaches zero. Let anything else watching ACTION_UP see it too.
         if (native.action == KeyEvent.ACTION_UP) {
-            if (modeRef.get() != FastScrollMode.None) endFastScroll()
+            if (modeRef.get() != FastScrollMode.None) beginReleaseDeceleration()
             return@onPreviewKeyEvent false
         }
 
         if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
 
-        // First press (not a repeat) — always fall through so Compose's
-        // default focus navigation moves focus by exactly one cell. Fast
-        // scroll only engages past the system repeat threshold.
-        if (native.repeatCount == 0) return@onPreviewKeyEvent false
+        // A new press interrupts any release glide and lands focus before
+        // Compose handles the new one-step movement.
+        if (native.repeatCount == 0) {
+            if (modeRef.get() != FastScrollMode.None) endFastScroll()
+            return@onPreviewKeyEvent false
+        }
 
         if (isHoriz) {
             // Any in-flight vertical drag gets torn down first so the flag
@@ -177,6 +206,7 @@ fun Modifier.dpadVerticalFastScroll(
 
         // Vertical repeat: enter or extend fast-scroll drag mode.
         val sign = if (kc == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+        releaseRequestedRef.set(false)
         val needsStart = modeRef.get() != FastScrollMode.Vertical ||
             directionRef.get() != sign ||
             jobRef.get()?.isActive != true
@@ -209,23 +239,36 @@ fun Modifier.dpadVerticalFastScroll(
                     try {
                         scrollableState.scroll {
                             var lastFrame = withFrameNanos { it }
+                            var releaseStartedAtNanos: Long? = null
                             while (true) {
                                 val now = withFrameNanos { it }
                                 val dtSec = ((now - lastFrame) / 1_000_000_000f)
                                     .coerceAtMost(maxFrameDtSec)
                                 lastFrame = now
 
+                                if (releaseRequestedRef.get()) {
+                                    if (releaseStartedAtNanos == null) releaseStartedAtNanos = now
+                                } else {
+                                    releaseStartedAtNanos = null
+                                }
+
+                                val velocityMultiplier = releaseStartedAtNanos?.let { releaseStart ->
+                                    dpadReleaseVelocityMultiplier(
+                                        elapsedNanos = now - releaseStart,
+                                        durationNanos = DEFAULT_RELEASE_DECELERATION_NANOS
+                                    )
+                                } ?: 1f
+                                if (velocityMultiplier <= 0f) break
+
                                 if (sign > 0 && shouldHaltForward()) break
 
-                                val delta = sign * velocityPxPerSec * dtSec
+                                val delta = sign * velocityPxPerSec * velocityMultiplier * dtSec
                                 val consumed = scrollBy(delta)
                                 if (consumed == 0f && delta != 0f) break
                             }
                         }
-                        // Loop exited because the list can't move further
-                        // (or the forward halt fired). Land focus immediately
-                        // so the user sees the scroll stop cleanly rather
-                        // than waiting for ACTION_UP or the safety timer.
+                        // The edge, forward halt, or release glide ended the
+                        // scroll; now land focus on the final visible target.
                         endFastScroll()
                     } catch (_: CancellationException) {
                         // expected on release / axis change
@@ -234,14 +277,13 @@ fun Modifier.dpadVerticalFastScroll(
             )
         }
 
-        // (Re)arm the safety timer — if ACTION_UP is ever lost (system IME,
-        // foreground change) we still end the drag after a short idle so
-        // the list doesn't keep scrolling silently with no focus chrome.
+        // If ACTION_UP is lost (for example, focus moves to a system IME),
+        // begin the same bounded glide after a short idle.
         endTimerRef.getAndSet(null)?.cancel()
         endTimerRef.set(
             scope.launch {
                 delay(endTimeoutMs)
-                endFastScroll()
+                beginReleaseDeceleration()
             }
         )
 

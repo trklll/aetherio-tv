@@ -1,19 +1,21 @@
 package com.nuvio.tv.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import com.nuvio.tv.ui.theme.NuvioFocus
 import com.nuvio.tv.ui.theme.NuvioMotion
 
+private const val SMOOTH_SCROLL_DURATION_MS = 320
+
 @OptIn(ExperimentalFoundationApi::class)
 object NuvioScrollDefaults {
     val smoothScrollSpec = object : BringIntoViewSpec {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-        override val scrollAnimationSpec: AnimationSpec<Float> = spring(
-            dampingRatio = 0.95f,
-            stiffness = NuvioMotion.tokens.durations.fast.toFloat()
+        override val scrollAnimationSpec: AnimationSpec<Float> = tween(
+            durationMillis = SMOOTH_SCROLL_DURATION_MS,
+            easing = NuvioMotion.tokens.easings.decelerate
         )
 
         override fun calculateScrollDistance(
