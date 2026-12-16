@@ -28,9 +28,9 @@ class AddonPreferences @Inject constructor(
         private const val FEATURE = "addon_preferences"
     }
 
-    private fun effectiveProfileId(): Int {
-        val active = profileManager.activeProfile
-        return if (active != null && active.usesPrimaryAddons) 1 else profileManager.activeProfileId.value
+    private fun effectiveProfileId(profileId: Int = profileManager.activeProfileId.value): Int {
+        val selected = profileManager.profiles.value.firstOrNull { it.id == profileId }
+        return if (selected?.usesPrimaryAddons == true) 1 else profileId
     }
 
     private fun store(profileId: Int = effectiveProfileId()) =
@@ -89,6 +89,70 @@ class AddonPreferences @Inject constructor(
 
     suspend fun ensureMigrated() {
         ensureMigrated(effectiveProfileId())
+    }
+
+    suspend fun getConfiguredUrlsForProfile(profileId: Int): List<String> {
+        val targetProfileId = effectiveProfileId(profileId)
+        ensureMigrated(targetProfileId)
+        return getCurrentList(store(targetProfileId).data.first())
+    }
+
+    /** Returns safe configured addon URLs and their enabled state for an explicit profile. */
+    suspend fun getConfiguredAddonStatesForProfile(profileId: Int): Map<String, Boolean> {
+        val targetProfileId = effectiveProfileId(profileId)
+        ensureMigrated(targetProfileId)
+        val preferences = store(targetProfileId).data.first()
+        val states = getCurrentEnabledStates(preferences)
+        return getCurrentList(preferences).associateWith { url ->
+            states[canonicalizeUrl(url)] ?: true
+        }
+    }
+
+    /** Returns whether a profile's add-on list or enabled state differs from a fresh install. */
+    suspend fun hasNonDefaultConfigurationForProfile(profileId: Int): Boolean {
+        val targetProfileId = effectiveProfileId(profileId)
+        val preferences = store(targetProfileId).data.first()
+        val defaults = AetherioAddonPolicy.defaultUrls.map(::canonicalizeUrl)
+        if (getCurrentList(preferences).map(::canonicalizeUrl) != defaults) return true
+        if (getCurrentEnabledStates(preferences).any { (url, enabled) ->
+                !enabled && canonicalizeUrl(url) in defaults
+            }
+        ) return true
+        return preferences[userSetNamesKey]?.let(::parseNameMap).orEmpty().isNotEmpty()
+    }
+
+    /** Merges compatible imported URLs without replacing order or explicit local toggles. */
+    suspend fun mergeImportedAddons(profileId: Int, imported: Map<String, Boolean>): Int {
+        if (imported.isEmpty()) return 0
+        val targetProfileId = effectiveProfileId(profileId)
+        val targetStore = store(targetProfileId)
+        var added = 0
+        targetStore.edit { preferences ->
+            val current = getCurrentList(preferences)
+            val currentKeys = current.mapTo(mutableSetOf(), ::canonicalizeUrl)
+            val enabledByCanonicalUrl = imported.entries
+                .filter { (url, _) -> AetherioAddonPolicy.isAllowedAddonUrl(url) }
+                .associate { (url, enabled) -> canonicalizeUrl(url) to enabled }
+            val candidates = AetherioAddonPolicy.normalizeConfiguredUrls(enabledByCanonicalUrl.keys.toList())
+            val additions = candidates.filter { canonicalizeUrl(it) !in currentKeys }
+            val states = getCurrentEnabledStates(preferences).toMutableMap()
+            var statesChanged = false
+            candidates.forEach { url ->
+                val key = canonicalizeUrl(url)
+                if (key !in states) {
+                    states[key] = enabledByCanonicalUrl[key] ?: true
+                    statesChanged = true
+                }
+            }
+
+            if (additions.isNotEmpty()) {
+                preferences[orderedUrlsKey] = gson.toJson(AetherioAddonPolicy.normalizeConfiguredUrls(current + additions))
+                preferences.remove(legacyUrlsKey)
+            }
+            if (statesChanged) preferences[addonEnabledStatesKey] = gson.toJson(states)
+            added = additions.size
+        }
+        return added
     }
 
     private suspend fun ensureMigrated(profileId: Int) {

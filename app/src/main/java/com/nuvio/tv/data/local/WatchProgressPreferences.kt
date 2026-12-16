@@ -303,6 +303,32 @@ class WatchProgressPreferences @Inject constructor(
         }
     }
 
+    /** Adds imported progress only for keys not already present on TV. */
+    suspend fun mergeImportedProgressBatch(
+        progressList: List<WatchProgress>,
+        profileId: Int
+    ): Int {
+        if (progressList.isEmpty()) return 0
+        return storageMutex.withLock {
+            ensureStorageLocked(profileId)
+            val current = readBucketsLocked(profileId)
+            val entries = mergeWatchProgressBuckets(current.recent, current.archive).toMutableMap()
+            var added = 0
+            progressList.forEach { progress ->
+                if (progress.contentId.isBlank() || progress.contentType.isBlank()) return@forEach
+                val key = createKey(progress)
+                if (key !in entries) {
+                    entries[key] = progress
+                    added++
+                }
+            }
+            if (added > 0) {
+                writeBucketsLocked(profileId, current, splitWatchProgressEntries(entries))
+            }
+            added
+        }
+    }
+
     /**
      * Remove watch progress for a specific item
      */

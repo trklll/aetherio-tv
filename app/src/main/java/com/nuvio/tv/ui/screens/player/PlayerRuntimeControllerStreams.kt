@@ -13,6 +13,7 @@ import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
 import com.nuvio.tv.data.local.toTrackPreference
 import com.nuvio.tv.domain.model.AddonStreams
+import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.scraperIdFromPluginBingeGroup
 import com.nuvio.tv.domain.model.StreamDebridCacheState
@@ -20,6 +21,7 @@ import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
+import com.nuvio.tv.ui.screens.detail.buildTmdbFallbackVideos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -110,6 +112,7 @@ private fun Stream.sourceBadgeMergeKey(): String {
 }
 
 internal fun PlayerRuntimeController.showEpisodesPanel() {
+    pausePlaybackForEpisodePanel()
     _uiState.update {
         it.copy(
             showEpisodesPanel = true,
@@ -119,7 +122,8 @@ internal fun PlayerRuntimeController.showEpisodesPanel() {
             showSubtitleStylePanel = false,
             showSubtitleTimingDialog = false,
             contextMenu = null,
-            showMoreDialog = false
+            showMoreDialog = false,
+            tmdbEpisodeEnrichments = emptyMap()
         )
     }
 
@@ -136,6 +140,7 @@ private fun Stream.isReadyForDebridPreparation(): Boolean =
         (isDirectDebrid() || (needsLocalDebridResolve() && debridCacheStatus?.state == StreamDebridCacheState.CACHED))
 
 internal fun PlayerRuntimeController.showSourcesPanel() {
+    resumePlaybackAfterEpisodePanel()
     _uiState.update {
         it.copy(
             showSourcesPanel = true,
@@ -853,6 +858,7 @@ private fun PlayerRuntimeController.openExternalStreamInBrowser(
     runCatching {
         context.startActivity(browserIntent)
     }.onSuccess {
+        if (fromEpisodePanel) resumePlaybackAfterEpisodePanel()
         _uiState.update {
             if (fromEpisodePanel) {
                 it.copy(
@@ -1092,6 +1098,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
 }
 
 internal fun PlayerRuntimeController.dismissEpisodesPanel() {
+    resumePlaybackAfterEpisodePanel()
     episodeStreamsScope?.cancel()
     episodeStreamsScope = null
     episodeStreamsJob = null
@@ -1122,6 +1129,31 @@ internal fun PlayerRuntimeController.selectEpisodesSeason(season: Int) {
             episodesSelectedSeason = season,
             episodes = episodesForSeason
         )
+    }
+    enrichEpisodeRowSeason(season)
+}
+
+private fun PlayerRuntimeController.pausePlaybackForEpisodePanel() {
+    if (episodePanelPauseOwned || userPausedManually || isPartyControlLocked || !hasActivePlayIntent()) return
+    episodePanelPauseOwned = true
+    setPlaybackPaused(true)
+    if (isUsingMpvEngine()) {
+        stopProgressUpdates()
+        stopWatchProgressSaving()
+    }
+}
+
+internal fun PlayerRuntimeController.resumePlaybackAfterEpisodePanel() {
+    val shouldResume = episodePanelPauseOwned
+    episodePanelPauseOwned = false
+    if (!shouldResume || userPausedManually || isPartyControlLocked ||
+        _uiState.value.playbackEnded || _uiState.value.error != null
+    ) return
+
+    setPlaybackPaused(false)
+    if (isUsingMpvEngine()) {
+        startProgressUpdates()
+        startWatchProgressSaving()
     }
 }
 
@@ -1195,6 +1227,98 @@ private fun PlayerRuntimeController.switchToTorrentEpisodeStream(
     persistStreamRouteState(stream, isTorrent = true)
 }
 
+private suspend fun PlayerRuntimeController.loadTmdbEpisodeCatalogIfAvailable(
+    id: String,
+    type: String
+): Boolean {
+    val tmdbContentType = when (type.lowercase()) {
+        "series", "tv" -> ContentType.SERIES
+        else -> return false
+    }
+    val settings = try {
+        tmdbSettingsDataStore.settings.first()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.w(PlayerRuntimeController.TAG, "Unable to read TMDB settings for episode catalog: ${error.message}")
+        return false
+    }
+    val tmdbId = try {
+        tmdbService.ensureTmdbId(id, type)
+            ?: currentVideoId?.let { tmdbService.ensureTmdbId(it, type) }
+            ?: return false
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.w(PlayerRuntimeController.TAG, "Unable to resolve TMDB ID for episode catalog: ${error.message}")
+        return false
+    }
+    val enrichment = try {
+        tmdbMetadataService.fetchEnrichment(
+            tmdbId = tmdbId,
+            contentType = tmdbContentType,
+            language = settings.language
+        )
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.w(PlayerRuntimeController.TAG, "Unable to fetch TMDB episode catalog: ${error.message}")
+        null
+    } ?: return false
+
+    val seasonsToFetch = (enrichment.seasonEpisodeCounts.keys + listOfNotNull(currentSeason, initialSeason))
+        .filter { it >= 0 }
+        .distinct()
+        .sorted()
+    val episodeMetadata = if (seasonsToFetch.isEmpty()) {
+        emptyMap()
+    } else {
+        try {
+            tmdbMetadataService.fetchEpisodeEnrichment(
+                tmdbId = tmdbId,
+                seasonNumbers = seasonsToFetch,
+                language = settings.language
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(PlayerRuntimeController.TAG, "Unable to fetch TMDB episode details: ${error.message}")
+            emptyMap()
+        }
+    }
+    val episodes = buildTmdbFallbackVideos(
+        contentId = id,
+        seasonEpisodeCounts = enrichment.seasonEpisodeCounts,
+        episodeEnrichment = episodeMetadata,
+        episodeLabel = context.getString(com.nuvio.tv.R.string.episodes_episode)
+    )
+    if (episodes.isEmpty()) return false
+
+    // Keep the same synthetic IDs as the detail-page TMDB fallback so selecting
+    // an episode follows the existing stream-search path unchanged.
+    metaVideos = episodes
+    val seasons = episodes.mapNotNull { it.season }.distinct().sorted()
+    val selectedSeason = currentSeason?.takeIf { it in seasons }
+        ?: initialSeason?.takeIf { it in seasons }
+        ?: seasons.firstOrNull { it > 0 }
+        ?: seasons.firstOrNull()
+        ?: return false
+
+    _uiState.update {
+        it.copy(
+            isLoadingEpisodes = false,
+            episodesAll = episodes,
+            episodesAvailableSeasons = seasons,
+            episodesSelectedSeason = selectedSeason,
+            episodes = PlayerEpisodeRowPolicy.episodesForSeason(episodes, selectedSeason),
+            episodesError = null,
+            tmdbEpisodeEnrichments = episodeMetadata
+        )
+    }
+    recomputeNextEpisode(resetVisibility = false)
+    return true
+}
+
 internal fun PlayerRuntimeController.loadEpisodesIfNeeded() {
     val type = contentType
     val id = contentId
@@ -1204,6 +1328,11 @@ internal fun PlayerRuntimeController.loadEpisodesIfNeeded() {
 
     scope.launch {
         _uiState.update { it.copy(isLoadingEpisodes = true, episodesError = null) }
+
+        // The detail page already builds a playable episode catalog from TMDB.
+        // Prefer that same source in the player; addons are still used later to
+        // find streams for a selected episode, not to discover its metadata.
+        if (loadTmdbEpisodeCatalogIfAvailable(id, type)) return@launch
 
         when (
             val result = metaRepository.getMetaFromAllAddons(type = type, id = id)
@@ -1245,6 +1374,7 @@ internal fun PlayerRuntimeController.loadEpisodesIfNeeded() {
                         episodesError = null
                     )
                 }
+                enrichEpisodeRowSeason(selectedSeason)
             }
 
             is NetworkResult.Error -> {
@@ -1808,6 +1938,7 @@ private fun PlayerRuntimeController.switchToEpisodeStreamCommon(
     forcedTargetVideo: Video? = null,
     showSourceIndicator: Boolean
 ) {
+    episodePanelPauseOwned = false
     episodeStreamsScope?.cancel()
     episodeStreamsScope = null
     episodeStreamsJob = null

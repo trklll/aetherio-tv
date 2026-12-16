@@ -88,6 +88,35 @@ class LibrarySyncReducerTest {
     }
 
     @Test
+    fun importedItemsMergeWithoutOverwritingOrEnqueuingSyncMutations() {
+        val local = libraryItem("existing", addedAt = 20L)
+        val pendingDelete = LibrarySyncKey(contentId = "removed", contentType = "movie")
+        val state = LibrarySyncState(
+            items = listOf(local),
+            deltaCursorEventId = 18L,
+            deltaInitialized = true,
+            pendingDeleteKeys = listOf(pendingDelete),
+            mutationRevision = 7L
+        )
+
+        val merged = LibrarySyncReducer.mergeImportedItems(
+            state = state,
+            importedItems = listOf(
+                libraryItem("existing", addedAt = 2L).copy(name = "PC overwrite"),
+                libraryItem("new", addedAt = 30L),
+                libraryItem("removed", addedAt = 40L)
+            )
+        )
+
+        assertEquals(setOf("existing", "new"), merged.items.mapTo(mutableSetOf(), SavedLibraryItem::id))
+        assertEquals(local, merged.items.first { it.id == "existing" })
+        assertEquals(state.pendingUpsertKeys, merged.pendingUpsertKeys)
+        assertEquals(state.pendingDeleteKeys, merged.pendingDeleteKeys)
+        assertEquals(state.mutationRevision, merged.mutationRevision)
+        assertEquals(state.deltaCursorEventId, merged.deltaCursorEventId)
+    }
+
+    @Test
     fun deltaAppliesInEventOrderAndPreservesLocalLogo() {
         val existing = libraryItem("existing", logo = "local-logo")
         val remoteExisting = libraryItem("existing", addedAt = 2L)

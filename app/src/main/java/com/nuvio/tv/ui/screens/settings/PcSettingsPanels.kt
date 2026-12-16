@@ -120,6 +120,20 @@ internal fun PcSettingsPageContent(
             val account: AccountViewModel = hiltViewModel()
             val state by account.uiState.collectAsStateWithLifecycle()
             val signedIn = state.authState as? AuthState.FullAccount
+            val aetherioAccount: AetherioCloudAccountViewModel = hiltViewModel()
+            val aetherioState by aetherioAccount.uiState.collectAsStateWithLifecycle()
+            link(
+                PcSettingsPage.AETHERIO_CLOUD,
+                R.string.aetherio_account_title,
+                R.string.aetherio_account_description,
+                stringResource(
+                    if (aetherioState.status.connected) {
+                        R.string.aetherio_cloud_connected
+                    } else {
+                        R.string.aetherio_cloud_not_connected
+                    }
+                )
+            )
             link(
                 PcSettingsPage.CONNECTION,
                 if (signedIn == null) R.string.bp_settings_local else R.string.bp_settings_account,
@@ -135,6 +149,8 @@ internal fun PcSettingsPageContent(
             onGenerateSyncCode = { onExternal("generate", onGenerateSyncCode) },
             rowFocus = rowFocus
         )
+
+        PcSettingsPage.AETHERIO_CLOUD -> AetherioCloudAccountSettingsContent(rowFocus = rowFocus)
 
         PcSettingsPage.PROFILES -> {
             if (activeProfileId == 1) {

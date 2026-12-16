@@ -23,6 +23,7 @@ internal enum class PcSettingsPage(
     PLAYBACK(PcSettingsCategory.PLAYBACK, ROOT),
     ABOUT(PcSettingsCategory.ABOUT, ROOT),
     CONNECTION(parent = ACCOUNT),
+    AETHERIO_CLOUD(parent = ACCOUNT),
     PROFILES(parent = ACCOUNT),
     MANAGE_PROFILES(parent = PROFILES),
     INTEGRATIONS(parent = ACCOUNT),

@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.automirrored.filled.List
@@ -92,13 +93,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
@@ -183,7 +184,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
-import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.Dispatchers
 import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.libass.media.widget.AssSubtitleSurfaceView
@@ -234,12 +234,22 @@ fun PlayerScreen(
     val playPauseFocusRequester = remember { FocusRequester() }
     val progressBarFocusRequester = remember { FocusRequester() }
     val episodesFocusRequester = remember { FocusRequester() }
+    val episodeRowFocusRequester = remember { FocusRequester() }
+    val episodesRowListState = rememberLazyListState()
     val chaptersFocusRequester = remember { FocusRequester() }
     val streamsFocusRequester = remember { FocusRequester() }
     val sourceStreamsFocusRequester = remember { FocusRequester() }
     val skipIntroFocusRequester = remember { FocusRequester() }
     val streamInfoFocusRequester = remember { FocusRequester() }
     val postPlayRecommendationFocusRequester = remember { FocusRequester() }
+
+    val showEpisodeStreamsPanel = uiState.showEpisodesPanel &&
+        uiState.showEpisodeStreams &&
+        uiState.error == null
+    val episodeRowVisible = uiState.showEpisodesPanel &&
+        !uiState.showEpisodeStreams &&
+        uiState.error == null
+
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
@@ -401,6 +411,7 @@ fun PlayerScreen(
                 viewModel.onEvent(PlayerEvent.OnBackFromEpisodeStreams)
             } else {
                 viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
+                runCatching { progressBarFocusRequester.requestFocus() }
             }
         } else if (uiState.postPlayMode is PostPlayMode.AutoPlay &&
             postPlayRecommendationState.recommendation == null
@@ -1072,12 +1083,20 @@ fun PlayerScreen(
             !uiState.showStreamInfoOverlay &&
             !uiState.showSubtitleStylePanel &&
             !uiState.showSubtitleDelayOverlay &&
-            !uiState.showEpisodesPanel &&
             !uiState.showSourcesPanel && !uiState.showChaptersPanel &&
             !uiState.showAudioOverlay &&
             !uiState.showSubtitleOverlay &&
             !postPlayRecommendationState.isVisible &&
             uiState.postPlayMode !is PostPlayMode.StillWatching
+        val streamInfoOverlayVisible = uiState.showStreamInfoOverlay &&
+            uiState.error == null &&
+            !uiState.showLoadingOverlay &&
+            !postPlayRecommendationState.isVisible
+        val playerVideoBackdrop = rememberPlayerVideoBackdrop(
+            viewModel = viewModel,
+            uiState = uiState,
+            visible = pauseSummaryVisible || playerControlsVisible || streamInfoOverlayVisible
+        )
         val playerHazeSourceActive = pauseSummaryVisible || playerControlsVisible
         val latestPlayerControlsVisible by rememberUpdatedState(playerControlsVisible)
         LaunchedEffect(playerControlsVisible, uiState.contextMenu) {
@@ -1369,32 +1388,52 @@ fun PlayerScreen(
             )
         }
 
-        PauseOverlay(
-            visible = pauseSummaryVisible,
-            onClose = { viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay) },
-            title = uiState.title,
-            posterUrl = viewModel.controller.poster,
-            description = uiState.description,
-            hazeState = playerHazeState.takeIf { canUsePlayerHaze },
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(2.5f)
-                .then(playerControlsDim)
-        )
+        CompositionLocalProvider(
+            LocalPlayerVideoBackdrop provides playerVideoBackdrop
+        ) {
+            PauseOverlay(
+                visible = pauseSummaryVisible,
+                onClose = { viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay) },
+                title = uiState.title,
+                isEpisode = uiState.contentType?.equals("series", ignoreCase = true) == true ||
+                    uiState.contentType?.equals("tv", ignoreCase = true) == true ||
+                    (uiState.currentSeason != null && uiState.currentEpisode != null),
+                episodeTitle = uiState.currentEpisodeTitle,
+                genres = uiState.pauseGenres,
+                season = uiState.currentSeason,
+                episode = uiState.currentEpisode,
+                durationMinutes = uiState.pauseRuntimeMinutes
+                    ?: viewModel.playbackTimeline.value.duration
+                        .takeIf { duration -> duration > 0L }
+                        ?.div(60_000L)
+                        ?.toInt(),
+                badges = playerBadges,
+                episodeThumbnailUrl = uiState.tmdbEpisodeThumbnailUrl ?: uiState.episodeThumbnailUrl,
+                posterUrl = uiState.tmdbPosterUrl,
+                description = uiState.tmdbDescription ?: uiState.description,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(2.5f)
+                    .then(playerControlsDim)
+            )
+        }
 
-        StreamInfoOverlay(
-            visible = uiState.showStreamInfoOverlay && uiState.error == null &&
-                !uiState.showLoadingOverlay && !postPlayRecommendationState.isVisible,
-            onClose = dismissStreamInfoOverlay,
-            data = uiState.streamInfoData,
-            hudEnabled = uiState.playerStatsHudEnabled,
-            hudButtonShown = uiState.playerStatsHudButtonAvailable,
-            onToggleHud = { viewModel.onEvent(PlayerEvent.OnTogglePlayerStatsHud) },
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(2.6f)
-                .then(playerControlsDim)
-        )
+        CompositionLocalProvider(
+            LocalPlayerVideoBackdrop provides playerVideoBackdrop
+        ) {
+            StreamInfoOverlay(
+                visible = streamInfoOverlayVisible,
+                onClose = dismissStreamInfoOverlay,
+                data = uiState.streamInfoData,
+                hudEnabled = uiState.playerStatsHudEnabled,
+                hudButtonShown = uiState.playerStatsHudButtonAvailable,
+                onToggleHud = { viewModel.onEvent(PlayerEvent.OnTogglePlayerStatsHud) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(2.6f)
+                    .then(playerControlsDim)
+            )
+        }
 
         if (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable && uiState.error == null) {
             PlayerDebugStatsOverlay(
@@ -1589,6 +1628,33 @@ fun PlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = episodeRowVisible,
+            enter = fadeIn(animationSpec = tween(220)),
+            exit = fadeOut(animationSpec = tween(140)),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.2f),
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val episodeRowScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+                EpisodeRowOverlay(
+                    uiState = uiState,
+                    scale = episodeRowScale,
+                    focusRequester = episodeRowFocusRequester,
+                    listState = episodesRowListState,
+                    onEpisodeSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it)) },
+                    onClose = {
+                        viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
+                        runCatching { progressBarFocusRequester.requestFocus() }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 15.dp * episodeRowScale),
+                )
+            }
+        }
+
         // Controls overlay
         AnimatedVisibility(
             visible = playerControlsVisible,
@@ -1598,10 +1664,11 @@ fun PlayerScreen(
         ) {
             val context = LocalContext.current
             CompositionLocalProvider(
-                LocalPlayerHazeState provides playerHazeState.takeIf { canUsePlayerHaze }
+                LocalPlayerVideoBackdrop provides playerVideoBackdrop
             ) {
                 PlayerControlsOverlay(
                     uiState = uiState,
+                    episodeRowVisible = episodeRowVisible,
                     playerBadges = playerBadges,
                     viewModel = viewModel,
                     subtitleReportingActive = playerControlsVisible,
@@ -1616,6 +1683,7 @@ fun PlayerScreen(
                     },
                     playPauseFocusRequester = playPauseFocusRequester,
                     progressBarFocusRequester = progressBarFocusRequester,
+                    episodeRowFocusRequester = episodeRowFocusRequester,
                     streamInfoFocusRequester = streamInfoFocusRequester,
                     reportCodeVisible = reportCodeVisible,
                     progressBarUpFocusRequester = when {
@@ -1798,9 +1866,9 @@ fun PlayerScreen(
             }
         }
 
-        // Episodes/streams side panel (slides in from right)
+        // Stream picker stays available after an episode is explicitly selected.
         AnimatedVisibility(
-            visible = uiState.showEpisodesPanel && uiState.error == null,
+            visible = showEpisodeStreamsPanel,
             enter = fadeIn(animationSpec = tween(120)),
             exit = fadeOut(animationSpec = tween(120))
         ) {
@@ -1814,7 +1882,7 @@ fun PlayerScreen(
 
         // Panel itself (slides in from right)
         AnimatedVisibility(
-            visible = uiState.showEpisodesPanel && uiState.error == null,
+            visible = showEpisodeStreamsPanel,
             enter = slideInHorizontally(
                 animationSpec = tween(220),
                 initialOffsetX = { it }
@@ -1835,7 +1903,10 @@ fun PlayerScreen(
                         uiState = uiState,
                         episodesFocusRequester = episodesFocusRequester,
                         streamsFocusRequester = streamsFocusRequester,
-                        onClose = { viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel) },
+                        onClose = {
+                            viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
+                            runCatching { progressBarFocusRequester.requestFocus() }
+                        },
                         onBackToEpisodes = { viewModel.onEvent(PlayerEvent.OnBackFromEpisodeStreams) },
                         onReloadEpisodeStreams = { viewModel.onEvent(PlayerEvent.OnReloadEpisodeStreams) },
                         onSeasonSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSeasonSelected(it)) },
@@ -2652,10 +2723,12 @@ private fun PlayerView.setAssOverlayVisibility(visibility: Int) {
 @Composable
 private fun PlayerControlsOverlay(
     uiState: PlayerUiState,
+    episodeRowVisible: Boolean,
     playerBadges: List<StreamBadge>,
     viewModel: PlayerViewModel,
     playPauseFocusRequester: FocusRequester,
     progressBarFocusRequester: FocusRequester,
+    episodeRowFocusRequester: FocusRequester,
     streamInfoFocusRequester: FocusRequester,
     progressBarUpFocusRequester: FocusRequester? = null,
     onPlayPause: () -> Unit,
@@ -2682,7 +2755,6 @@ private fun PlayerControlsOverlay(
     onSubtitleTitleBoundsChanged: (Float, Float) -> Unit = { _, _ -> }
 ) {
     val density = LocalDensity.current
-    val playerHazeState = LocalPlayerHazeState.current
     // Derive from the app's shared Material typography (Inter, as on Home and Detail);
     // only override the measured legacy sizes, weights, tracking, and line heights.
     val appPlayerTextStyle = MaterialTheme.typography.bodyMedium
@@ -2794,6 +2866,11 @@ private fun PlayerControlsOverlay(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+        val episodeRowLift by animateDpAsState(
+            targetValue = if (episodeRowVisible) 580.dp * glassScale else 0.dp,
+            animationSpec = tween(220),
+            label = "episode-row-controls-lift",
+        )
         val barHeightDp = with(density) { barHeightPx.toDp() }
         val shadowExtra = (maxHeight * 0.26f).coerceIn(75.dp, 150.dp)
 
@@ -2835,7 +2912,7 @@ private fun PlayerControlsOverlay(
                         start = 61.44.dp,
                         end = 61.44.dp,
                         top = 37.8.dp,
-                        bottom = 19.44.dp
+                        bottom = 19.44.dp + episodeRowLift
                     )
             ) {
                 Row(
@@ -3035,23 +3112,26 @@ private fun PlayerControlsOverlay(
                             .focusRequester(episodesLabelFocusRequester)
                             .onFocusChanged {
                                 episodeLabelFocused = it.isFocused
-                                if (it.isFocused) onResetHideTimer()
+                                if (it.isFocused) {
+                                    onResetHideTimer()
+                                    onShowEpisodesPanel()
+                                }
                             }
                             .onPreviewKeyEvent { keyEvent ->
                                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                                     when (keyEvent.nativeKeyEvent.keyCode) {
                                         KeyEvent.KEYCODE_DPAD_CENTER,
                                         KeyEvent.KEYCODE_ENTER,
-                                        KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                            if (keyEvent.nativeKeyEvent.repeatCount == 0) onShowEpisodesPanel()
-                                            true
-                                        }
+                                        KeyEvent.KEYCODE_NUMPAD_ENTER -> true
                                         KeyEvent.KEYCODE_DPAD_UP -> {
+                                            if (uiState.showEpisodesPanel) {
+                                                viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
+                                            }
                                             focusTimeline()
                                             true
                                         }
                                         KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                            onHideControls()
+                                            runCatching { episodeRowFocusRequester.requestFocus() }
                                             true
                                         }
                                         else -> false
@@ -3063,6 +3143,7 @@ private fun PlayerControlsOverlay(
                             .focusable()
                     )
                 }
+
             }
 
             AnimatedVisibility(
@@ -3082,14 +3163,12 @@ private fun PlayerControlsOverlay(
                 Row(
                     modifier = Modifier
                         .focusGroup()
-                        .playerGlassSurface(
-                            hazeState = playerHazeState,
+                        .playerVideoGlassSurface(
                             shape = menuShape,
                             scale = glassScale,
                             shadowElevation = 20.dp,
                             borderWidth = 1.dp,
-                            borderColor = Color.White.copy(alpha = 0.10f),
-                            fallbackBackground = Color(0xFF101216).copy(alpha = 0.86f)
+                            borderColor = Color.White.copy(alpha = 0.10f)
                         )
                         .padding(horizontal = 5.28.dp, vertical = 5.28.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.28.dp),
@@ -3453,7 +3532,6 @@ internal fun ControlButton(
     iconSize: Dp = NuvioTheme.spacing.xl
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val playerHazeState = LocalPlayerHazeState.current
     val glassScale = LocalPlayerGlassScale.current
 
     IconButton(
@@ -3462,9 +3540,8 @@ internal fun ControlButton(
         modifier = Modifier
             .size(buttonSize)
             .then(
-                if (legacyChrome && playerHazeState != null) {
-                    Modifier.playerGlassSurface(
-                        hazeState = playerHazeState,
+                if (legacyChrome) {
+                    Modifier.playerVideoGlassSurface(
                         shape = CircleShape,
                         scale = glassScale,
                         shadowElevation = 6.dp,
@@ -3475,23 +3552,6 @@ internal fun ControlButton(
                             else -> Color.White.copy(alpha = 0.10f)
                         }
                     )
-                } else if (legacyChrome) {
-                    Modifier
-                        .shadow(
-                            elevation = 6.dp,
-                            shape = CircleShape,
-                            ambientColor = Color.Black.copy(alpha = 0.30f),
-                            spotColor = Color.Black.copy(alpha = 0.30f)
-                        )
-                        .border(
-                            width = 0.5.dp * glassScale,
-                            color = when {
-                                isFocused -> Color.White.copy(alpha = 0.72f)
-                                active -> Color.White.copy(alpha = 0.42f)
-                                else -> Color.White.copy(alpha = 0.10f)
-                            },
-                            shape = CircleShape
-                        )
                 } else {
                     Modifier
                 }
@@ -3540,8 +3600,6 @@ internal fun ControlButton(
             containerColor = when {
                 active && legacyChrome -> Color.White.copy(alpha = 0.18f)
                 active -> Color.White
-                legacyChrome && playerHazeState != null -> Color.Transparent
-                legacyChrome -> Color(0xFF101216).copy(alpha = 0.30f)
                 else -> Color.Transparent
             },
             focusedContainerColor = if (legacyChrome) Color.White.copy(alpha = 0.18f) else Color.White,

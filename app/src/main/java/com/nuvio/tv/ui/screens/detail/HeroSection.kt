@@ -88,6 +88,7 @@ import com.nuvio.tv.ui.util.rememberRawSvgPainter
 @Composable
 internal fun HeroContentSection(
     meta: Meta,
+    isSeries: Boolean,
     nextToWatch: NextToWatch?,
     onPlayClick: () -> Unit,
     isPlayEnabled: Boolean,
@@ -129,7 +130,11 @@ internal fun HeroContentSection(
     val heroContentBottomPadding = layout.dp(50)
     val viewportHeight = LocalConfiguration.current.screenHeightDp.dp
     val heroHeight by animateDpAsState(
-        if (isTrailerPlaying) viewportHeight else layout.heroHeight(viewportHeight),
+        if (isTrailerPlaying) viewportHeight else if (isSeries) {
+            layout.seriesHeroHeight(viewportHeight)
+        } else {
+            layout.heroHeight(viewportHeight)
+        },
         tween(500), label = "detailHeroHeight"
     )
     val menuFocus = remember { FocusRequester() }

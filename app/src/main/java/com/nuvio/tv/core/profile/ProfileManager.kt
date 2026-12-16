@@ -89,7 +89,8 @@ class ProfileManager @Inject constructor(
         avatarColorHex: String,
         usesPrimaryAddons: Boolean = false,
         usesPrimaryPlugins: Boolean = false,
-        avatarId: String? = null
+        avatarId: String? = null,
+        avatarUrl: String? = null
     ): UserProfile? {
         val current = profiles.value
         if (current.size >= MAX_PROFILES) return null
@@ -103,12 +104,36 @@ class ProfileManager @Inject constructor(
             avatarColorHex = avatarColorHex,
             usesPrimaryAddons = usesPrimaryAddons,
             usesPrimaryPlugins = usesPrimaryPlugins,
-            avatarId = avatarId
+            avatarId = avatarId,
+            avatarUrl = avatarUrl
         )
         factory.markProfileCreated(nextId)
         profileDataStore.upsertProfile(profile)
         profiles.first { entries -> entries.any { it.id == nextId } }
         return profile
+    }
+
+    /**
+     * Replaces only the primary profile's identity fields. Keeping id 1 preserves all profile-scoped
+     * local stores (watch progress, history, library, and preferences) and lets cloud sync bind the
+     * local profile to the account's shared primary profile instead of creating a duplicate.
+     */
+    suspend fun replacePrimaryProfile(
+        name: String,
+        avatarColorHex: String,
+        avatarUrl: String?
+    ): UserProfile? {
+        val current = profileDataStore.profilesList.first().firstOrNull { it.id == 1 } ?: return null
+        val replacement = current.copy(
+            name = name.trim().ifEmpty { context.getString(R.string.profile_default_name, 1) },
+            avatarColorHex = avatarColorHex,
+            avatarId = null,
+            avatarUrl = avatarUrl
+        )
+        profileDataStore.upsertProfile(replacement)
+        profileDataStore.setActiveProfile(replacement.id)
+        profiles.first { entries -> entries.any { it == replacement } }
+        return replacement
     }
 
     suspend fun deleteProfile(id: Int): Boolean {

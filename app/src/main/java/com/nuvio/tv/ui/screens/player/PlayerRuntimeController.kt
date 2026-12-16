@@ -526,6 +526,7 @@ class PlayerRuntimeController(
     internal var nextEpisodePreloadJob: Job? = null
     internal var nextEpisodePreloadTriggered: Boolean = false
     internal var userPausedManually = false
+    internal var episodePanelPauseOwned = false
 
     internal var isInBackground: Boolean = false
     internal var releaseDecoderOnBackground: Boolean = false

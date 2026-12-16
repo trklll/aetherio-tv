@@ -112,6 +112,7 @@ fun SettingsScreen(
 
             val simplePanel = when (page) {
                 PcSettingsPage.ROOT, PcSettingsPage.ACCOUNT, PcSettingsPage.CONNECTION,
+                PcSettingsPage.AETHERIO_CLOUD,
                 PcSettingsPage.PROFILES, PcSettingsPage.MANAGE_PROFILES,
                 PcSettingsPage.INTEGRATIONS, PcSettingsPage.DESIGN,
                 PcSettingsPage.ADDONS, PcSettingsPage.ABOUT, PcSettingsPage.UPDATES -> true

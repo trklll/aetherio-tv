@@ -1431,6 +1431,7 @@ fun PlayerRuntimeController.onEvent(
     }
     when (event) {
         PlayerEvent.OnPlayPause -> {
+            episodePanelPauseOwned = false
             if (isPartyControlLocked) {
                 toggleOwnPlayback()
                 return

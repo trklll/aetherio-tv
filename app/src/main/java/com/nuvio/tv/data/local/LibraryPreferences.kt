@@ -141,6 +141,22 @@ class LibraryPreferences @Inject constructor(
         return getSyncState(profileId).items
     }
 
+    /** Adds transferred items without queuing a cloud-sync mutation or replacing local entries. */
+    suspend fun mergeImportedItems(
+        profileId: Int,
+        importedItems: Collection<SavedLibraryItem>
+    ): Int {
+        if (importedItems.isEmpty()) return 0
+        var added = 0
+        store(profileId).edit { preferences ->
+            val state = preferences.toLibrarySyncState()
+            val merged = LibrarySyncReducer.mergeImportedItems(state, importedItems)
+            added = (merged.items.size - state.items.size).coerceAtLeast(0)
+            if (added > 0) preferences.writeLibrarySyncState(merged)
+        }
+        return added
+    }
+
     suspend fun updateLogo(
         id: String,
         type: String,

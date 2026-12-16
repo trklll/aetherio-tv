@@ -191,6 +191,11 @@
     <string name="episodes_season">Temporada %1$d</string>
     <string name="episodes_specials">Especiales</string>
     <string name="episodes_episode">Episodio</string>
+    <string name="episode_details_information">Ficha técnica</string>
+    <string name="episode_details_release">Estreno</string>
+    <string name="episode_details_duration">Duración</string>
+    <string name="episode_details_rating">Clasificación</string>
+    <string name="episode_details_origin">Región de origen</string>
     <string name="episodes_cd_watched">Visto</string>
     <string name="episodes_dialog_subtitle">Acciones del episodio</string>
     <string name="episodes_mark_watched">Marcar como visto</string>
@@ -1870,6 +1875,7 @@
     <string name="player_live_watched">EN VIVO  %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">T%1$d E%2$d</string>
+    <string name="player_pause_season_episode_format">T%1$d, E%2$d</string>
     <string name="player_subtitle_delay">Retraso de Subtítulos</string>
     <string name="player_error_title">Error de Reproducción</string>
     <string name="player_go_back">Volver</string>
@@ -1938,6 +1944,7 @@
     <string name="episodes_panel_no_streams">No se encontraron enlaces</string>
     <string name="episodes_panel_no_episodes">No hay episodios disponibles</string>
     <string name="episodes_panel_title">Episodios</string>
+    <string name="episodes_row_browse_all">Ver todas las temporadas</string>
     <string name="episodes_panel_streams_title">Fuentes</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_aspect_fit">Ajustar (Original)</string>

@@ -72,6 +72,8 @@ import com.nuvio.tv.core.deeplink.DeepLinkHandler
 import com.nuvio.tv.core.deeplink.DeepLinkParser
 import com.nuvio.tv.core.player.PlayerWindowBackdrop
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AetherioCloudSetupChoice
+import com.nuvio.tv.core.sync.AetherioCloudSetupStore
 import com.nuvio.tv.core.sync.ProfileSyncService
 import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.core.tracking.TrackingProgressRefreshCoordinator
@@ -108,6 +110,7 @@ import com.nuvio.tv.ui.navigation.rememberNavSessionViewModelStoreOwner
 import com.nuvio.tv.ui.membership.LocalMemberAccess
 import com.nuvio.tv.ui.screens.addon.EssentialAddonSetupScreen
 import com.nuvio.tv.ui.screens.profile.ProfileSelectionScreen
+import com.nuvio.tv.ui.screens.settings.AetherioCloudFirstRunScreen
 import com.nuvio.tv.ui.design.LocalNuvioGrid
 import com.nuvio.tv.ui.design.LocalNuvioMotionEnabled
 import com.nuvio.tv.ui.design.LocalNuvioQuality
@@ -185,6 +188,9 @@ open class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var startupSyncService: StartupSyncService
+
+    @Inject
+    lateinit var aetherioCloudSetupStore: AetherioCloudSetupStore
 
     @Inject
     lateinit var androidTvChannelSyncService: com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService
@@ -300,6 +306,12 @@ open class MainActivity : ComponentActivity() {
             var focusedSplashCacheKey by remember { mutableStateOf<String?>(null) }
             var focusedSplashTheme by remember { mutableStateOf<AppTheme?>(null) }
             val authState by authManager.authState.collectAsState()
+            val aetherioCloudSetupChoice by aetherioCloudSetupStore.choice.collectAsState(
+                initial = AetherioCloudSetupChoice.LOADING
+            )
+            val localProfileSetupComplete by aetherioCloudSetupStore.localProfileSetupComplete.collectAsState(
+                initial = false
+            )
             val context = LocalContext.current
 
             LaunchedEffect(authSessionNoticeDataStore, context) {
@@ -602,10 +614,25 @@ open class MainActivity : ComponentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
 
                     var startupDestination = StartupDestination.Loading
-                    val surfaceContentReady = authState !is AuthState.Loading
-
-                    if (!surfaceContentReady) {
-                        // Still loading auth state; nothing to show yet.
+                    if (aetherioCloudSetupChoice == AetherioCloudSetupChoice.LOADING) {
+                        // Read the local-only first-run choice before entering the app.
+                    } else if (aetherioCloudSetupChoice == AetherioCloudSetupChoice.UNDECIDED) {
+                        startupDestination = StartupDestination.Setup
+                        AetherioCloudFirstRunScreen()
+                    } else if (authState is AuthState.Loading) {
+                        // Legacy Supabase auth can finish independently of the Aetherio choice.
+                    } else if (
+                        aetherioCloudSetupChoice == AetherioCloudSetupChoice.LOCAL &&
+                        !localProfileSetupComplete
+                    ) {
+                        startupDestination = StartupDestination.ProfileSelection
+                        ProfileSelectionScreen(
+                            onProfileSelected = {},
+                            requiredPrimaryProfileSetup = true,
+                            onRequiredProfileSetupComplete = {
+                                aetherioCloudSetupStore.completeLocalProfileSetup()
+                            }
+                        )
                     } else {
 
                     val shouldShowProfileSelection =
@@ -940,7 +967,8 @@ open class MainActivity : ComponentActivity() {
                             startupLoadingState.complete = true
                         }
                     }
-                    val showSplash = shouldShowStartupSplash(
+                    val showSplash = aetherioCloudSetupChoice != AetherioCloudSetupChoice.UNDECIDED &&
+                        shouldShowStartupSplash(
                         enabled = startupSplashEnabled,
                         complete = startupLoadingState.complete,
                         destination = startupDestination

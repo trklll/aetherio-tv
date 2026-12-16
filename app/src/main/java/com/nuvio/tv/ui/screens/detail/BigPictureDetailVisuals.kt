@@ -64,6 +64,10 @@ internal data class BigPictureDetailLayout(val scale: Float) {
     /** Big Picture detail heroes leave the first content row peeking below. */
     fun heroHeight(viewportHeight: Dp): Dp =
         (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
+
+    /** Big Picture series use the PC detail hero height, leaving the episode row peeking below. */
+    fun seriesHeroHeight(viewportHeight: Dp): Dp =
+        (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
 }
 
 internal class DetailMenuPosition(private val margin: Int, private val gap: Int) : PopupPositionProvider {

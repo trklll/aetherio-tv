@@ -55,6 +55,7 @@ internal fun PlayerRuntimeController.showPartyMessage(text: String) {
 }
 
 internal fun PlayerRuntimeController.showPartyPanel() {
+    resumePlaybackAfterEpisodePanel()
     _uiState.update {
         it.copy(
             showPartyPanel = true,

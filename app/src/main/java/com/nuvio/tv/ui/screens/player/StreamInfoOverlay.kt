@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -103,11 +105,25 @@ fun StreamInfoOverlay(
             )
         }
         if (data != null) {
-            Column(
-                modifier = Modifier.align(Alignment.BottomStart),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                StreamInfoContent(data = data)
+            BoxWithConstraints(modifier = Modifier.align(Alignment.BottomStart)) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = maxWidth * 0.94f)
+                        .playerVideoGlassSurface(
+                            shape = RoundedCornerShape(20.dp),
+                            scale = LocalPlayerGlassScale.current,
+                            shadowElevation = 18.dp,
+                            borderWidth = 1.dp,
+                            borderColor = Color.White.copy(alpha = 0.12f)
+                        )
+                        .padding(
+                            horizontal = NuvioTheme.spacing.xl,
+                            vertical = NuvioTheme.spacing.lg
+                        ),
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    StreamInfoContent(data = data)
+                }
             }
         }
     }

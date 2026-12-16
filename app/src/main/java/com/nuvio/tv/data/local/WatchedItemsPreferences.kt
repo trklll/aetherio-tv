@@ -209,6 +209,24 @@ class WatchedItemsPreferences @Inject constructor(
         return decodeItems(profileId, preferences[watchedItemsKey] ?: emptySet())
     }
 
+    /** Adds transferred history without replacing TV entries or creating sync mutations. */
+    suspend fun mergeImportedItems(items: List<WatchedItem>, profileId: Int): Int {
+        if (items.isEmpty()) return 0
+        var added = 0
+        store(profileId).edit { preferences ->
+            val current = preferences[watchedItemsKey] ?: emptySet()
+            val existingKeys = decodeItems(profileId, current).mapTo(mutableSetOf(), ::watchedItemKey)
+            val imported = items.distinctBy(::watchedItemKey).filter { item ->
+                watchedItemKey(item) !in existingKeys
+            }
+            if (imported.isNotEmpty()) {
+                preferences[watchedItemsKey] = current + imported.map(gson::toJson).toSet()
+                added = imported.size
+            }
+        }
+        return added
+    }
+
     suspend fun mergeRemoteItems(remoteItems: List<WatchedItem>, profileId: Int = profileManager.activeProfileId.value) {
         store(profileId).edit { preferences ->
             val current = preferences[watchedItemsKey] ?: emptySet()

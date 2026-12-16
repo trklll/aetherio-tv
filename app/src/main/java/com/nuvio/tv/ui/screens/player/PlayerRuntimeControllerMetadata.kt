@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.player
 import android.os.SystemClock
 import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.tmdb.TmdbPauseSummaryMetadata
 import com.nuvio.tv.data.local.AutoSkipSegmentType
 import com.nuvio.tv.data.repository.SkipInterval
 import com.nuvio.tv.data.repository.segmentCategory
@@ -71,16 +72,26 @@ internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
         contentLanguage = meta.resolveContentLanguage()
     }
     val description = resolveDescription(meta)
+    val currentEpisodeMetadata = if (
+        contentType in listOf("series", "tv") && currentSeason != null && currentEpisode != null
+    ) {
+        meta.videos.firstOrNull { video ->
+            video.season == currentSeason && video.episode == currentEpisode
+        }
+    } else {
+        null
+    }
 
     recomputeNextEpisode(resetVisibility = false)
     _uiState.update { state ->
         state.copy(
             description = description ?: state.description,
-            episodeThumbnailUrl = if (
-                contentType in listOf("series", "tv") && currentSeason != null && currentEpisode != null
-            ) {
-                meta.videos.firstOrNull { it.season == currentSeason && it.episode == currentEpisode }?.thumbnail
-            } else null,
+            episodeThumbnailUrl = currentEpisodeMetadata?.thumbnail,
+            pauseGenres = state.pauseGenres.ifEmpty {
+                meta.genres.filter(String::isNotBlank)
+            },
+            pauseRuntimeMinutes = state.pauseRuntimeMinutes
+                ?: currentEpisodeMetadata?.runtime?.takeIf { it > 0 },
             castMembers = if (meta.castMembers.isNotEmpty()) meta.castMembers else state.castMembers,
             isNextEpisodeMetadataResolved = true
         )
@@ -109,7 +120,10 @@ internal fun PlayerRuntimeController.updateEpisodeDescription() {
     _uiState.update {
         it.copy(
             description = overview,
-            episodeThumbnailUrl = currentEpisodeMetadata?.thumbnail
+            tmdbDescription = null,
+            episodeThumbnailUrl = currentEpisodeMetadata?.thumbnail,
+            tmdbEpisodeThumbnailUrl = null,
+            pauseRuntimeMinutes = currentEpisodeMetadata?.runtime?.takeIf { runtime -> runtime > 0 }
         )
     }
 
@@ -127,22 +141,38 @@ internal fun PlayerRuntimeController.updateEpisodeDescription() {
 private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String?, type: String?) {
     if (id.isNullOrBlank() || type.isNullOrBlank()) return
     val settings = tmdbSettingsDataStore.settings.first()
-    if (!settings.enabled || !settings.useBasicInfo) return
 
     val tmdbId = runCatching { tmdbService.ensureTmdbId(id, type) }.getOrNull() ?: return
     val contentType = when (type.lowercase()) {
         "series", "tv" -> ContentType.SERIES
         else -> ContentType.MOVIE
     }
-    val enrichment = runCatching {
-        tmdbMetadataService.fetchEnrichment(
+    val isSeries = type.lowercase() in listOf("series", "tv")
+    val enrichment = if (settings.enabled) {
+        runCatching {
+            tmdbMetadataService.fetchEnrichment(
+                tmdbId = tmdbId,
+                contentType = contentType,
+                language = settings.language
+            )
+        }.getOrNull()
+    } else {
+        null
+    }
+    val pauseSummary = enrichment?.let {
+        TmdbPauseSummaryMetadata(
+            description = it.description,
+            posterUrl = it.poster,
+            genres = it.genres
+        )
+    } ?: runCatching {
+        tmdbMetadataService.fetchPauseSummaryMetadata(
             tmdbId = tmdbId,
             contentType = contentType,
             language = settings.language
         )
     }.getOrNull() ?: return
 
-    val isSeries = type.lowercase() in listOf("series", "tv")
     val season = currentSeason
     val episode = currentEpisode
 
@@ -153,14 +183,52 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
                 tmdbId = tmdbId,
                 seasonNumbers = listOf(season),
                 language = settings.language
-            )[season to episode]
+            )
         }.getOrNull()
     } else null
 
-    val tmdbDescription = episodeEnrichment?.overview ?: enrichment.description
-    if (settings.useBasicInfo && !tmdbDescription.isNullOrBlank()) {
-        _uiState.update { it.copy(description = tmdbDescription) }
+    if (contentId != id || this.contentType != type) return
+    if (isSeries && (season != currentSeason || episode != currentEpisode)) return
+
+    val currentEpisodeEnrichment = if (season != null && episode != null) {
+        episodeEnrichment?.get(season to episode)
+    } else {
+        null
     }
+    val playerMetadata = resolvePlayerTmdbMediaMetadata(
+        contentType = type,
+        movieOverview = pauseSummary.description,
+        episodeOverview = currentEpisodeEnrichment?.overview,
+        tmdbPosterUrl = pauseSummary.posterUrl
+    )
+    val tmdbGenres = pauseSummary.genres.takeIf { it.isNotEmpty() }
+    val tmdbRuntimeMinutes = currentEpisodeEnrichment?.runtimeMinutes?.takeIf { it > 0 }
+        ?: if (!isSeries) enrichment?.runtimeMinutes?.takeIf { it > 0 } else null
+    _uiState.update { state ->
+        state.copy(
+            tmdbDescription = playerMetadata.description,
+            tmdbPosterUrl = playerMetadata.posterUrl ?: state.tmdbPosterUrl,
+            tmdbEpisodeThumbnailUrl = currentEpisodeEnrichment?.thumbnail,
+            tmdbEpisodeEnrichments = if (isSeries && episodeEnrichment != null) {
+                state.tmdbEpisodeEnrichments + episodeEnrichment
+            } else {
+                state.tmdbEpisodeEnrichments
+            },
+            pauseGenres = tmdbGenres ?: state.pauseGenres,
+            pauseRuntimeMinutes = tmdbRuntimeMinutes ?: state.pauseRuntimeMinutes,
+            description = if (settings.enabled && settings.useBasicInfo &&
+                !playerMetadata.description.isNullOrBlank()
+            ) {
+                playerMetadata.description
+            } else {
+                state.description
+            }
+        )
+    }
+
+    // The pause card always gets TMDB synopsis/poster. Other player metadata continues to
+    // respect the global TMDB integration toggle.
+    if (!settings.enabled || enrichment == null) return
 
     // Enrich title from TMDB (localized).
     if (settings.useBasicInfo) {
@@ -180,7 +248,7 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
 
     // Also enrich episode title from TMDB if available.
     if (settings.useBasicInfo) {
-        val tmdbEpisodeTitle = episodeEnrichment?.title
+        val tmdbEpisodeTitle = currentEpisodeEnrichment?.title
         if (!tmdbEpisodeTitle.isNullOrBlank()) {
             _uiState.update { it.copy(currentEpisodeTitle = tmdbEpisodeTitle) }
         }
@@ -229,6 +297,33 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
 
     // Refresh MediaSession metadata with TMDB-enriched title / artwork.
     updateMediaSessionMetadata()
+}
+
+internal fun PlayerRuntimeController.enrichEpisodeRowSeason(season: Int) {
+    val id = contentId?.takeIf(String::isNotBlank) ?: return
+    val type = contentType?.takeIf { it.equals("series", ignoreCase = true) || it.equals("tv", ignoreCase = true) }
+        ?: return
+
+    scope.launch {
+        val settings = tmdbSettingsDataStore.settings.first()
+        val tmdbId = runCatching { tmdbService.ensureTmdbId(id, type) }.getOrNull() ?: return@launch
+        val episodeMetadata = runCatching {
+            tmdbMetadataService.fetchEpisodeEnrichment(
+                tmdbId = tmdbId,
+                seasonNumbers = listOf(season),
+                language = settings.language,
+            )
+        }.getOrNull().orEmpty()
+
+        if (episodeMetadata.isEmpty() || contentId != id || contentType != type) return@launch
+        _uiState.update { state ->
+            if (state.episodesSelectedSeason != season && state.currentSeason != season) {
+                state
+            } else {
+                state.copy(tmdbEpisodeEnrichments = state.tmdbEpisodeEnrichments + episodeMetadata)
+            }
+        }
+    }
 }
 
 internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boolean) {

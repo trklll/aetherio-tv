@@ -24,6 +24,12 @@ import javax.inject.Singleton
 private const val TAG = "ProfileSyncService"
 private const val PROFILE_PULL_MIN_INTERVAL_MS = 10_000L
 
+internal fun shareableAvatarUrl(avatarUrl: String?): String? =
+    avatarUrl?.takeIf {
+        it.startsWith("https://", ignoreCase = true) ||
+            it.startsWith("http://", ignoreCase = true)
+    }
+
 internal data class ProfilePullFreshness(
     val userId: String? = null,
     val pulledAtMs: Long = 0L
@@ -71,13 +77,14 @@ class ProfileSyncService @Inject constructor(
                 put("p_profiles", buildJsonArray {
                     profiles.forEach { profile ->
                         addJsonObject {
+                            val remoteAvatarUrl = shareableAvatarUrl(profile.avatarUrl)
                             put("profile_index", profile.id)
                             put("name", profile.name)
                             put("avatar_color_hex", profile.avatarColorHex)
                             put("uses_primary_addons", profile.usesPrimaryAddons)
                             put("uses_primary_plugins", profile.usesPrimaryPlugins)
-                            put("avatar_id", if (profile.avatarUrl.isNullOrBlank()) profile.avatarId else null)
-                            put("avatar_url", profile.avatarUrl?.takeIf { it.isNotBlank() })
+                            put("avatar_id", if (remoteAvatarUrl == null) profile.avatarId else null)
+                            put("avatar_url", remoteAvatarUrl)
                             put("profile_background_id", profile.profileBackgroundId)
                             put("profile_background_url", profile.profileBackgroundUrl?.takeIf { it.isNotBlank() })
                         }

@@ -239,7 +239,6 @@ private fun PlayerContextMenu(
     onDismiss: () -> Unit
 ) {
     val density = LocalDensity.current
-    val playerHazeState = LocalPlayerHazeState.current
     val glassScale = LocalPlayerGlassScale.current
     val position = remember(density) {
         with(density) { AbovePlayerButtonPosition(5.dp.roundToPx(), 5.dp.roundToPx()) }
@@ -266,14 +265,12 @@ private fun PlayerContextMenu(
                 .width(170.dp)
                 .heightIn(max = maxHeight)
                 .playerControlsBrightness(brightness)
-                .playerGlassSurface(
-                    hazeState = playerHazeState,
+                .playerVideoGlassSurface(
                     shape = shape,
                     scale = glassScale,
                     shadowElevation = 10.dp,
                     borderWidth = 0.5.dp,
-                    borderColor = Color(0xFFE1E6EE).copy(alpha = 0.09f),
-                    fallbackBackground = Color(0xFF141518).copy(alpha = 0.85f)
+                    borderColor = Color(0xFFE1E6EE).copy(alpha = 0.09f)
                 )
                 .onPreviewKeyEvent { key ->
                     if (key.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_ESCAPE) return@onPreviewKeyEvent false

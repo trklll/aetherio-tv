@@ -51,6 +51,29 @@ object LibrarySyncReducer {
         )
     }
 
+    /**
+     * Adds items from a local device transfer without creating sync mutations.
+     * Existing TV entries and pending deletes remain authoritative.
+     */
+    fun mergeImportedItems(
+        state: LibrarySyncState,
+        importedItems: kotlin.collections.Collection<SavedLibraryItem>
+    ): LibrarySyncState {
+        val current = sanitize(state)
+        val items = current.items.toItemMap()
+        val pendingDeleteIdentities = current.pendingDeleteKeys.mapTo(mutableSetOf()) {
+            librarySyncIdentity(it.contentId, it.contentType)
+        }
+        var changed = false
+        importedItems.forEach { item ->
+            if (item.id.isBlank() || item.type.isBlank()) return@forEach
+            val identity = librarySyncIdentity(item.id, item.type)
+            if (identity in pendingDeleteIdentities) return@forEach
+            if (items.putIfAbsent(identity, item) == null) changed = true
+        }
+        return if (changed) current.copy(items = items.values.toList()) else current
+    }
+
     fun deleteLocal(
         state: LibrarySyncState,
         contentId: String,

@@ -186,28 +186,41 @@ class ProfileSelectionViewModel @Inject constructor(
         name: String,
         avatarColorHex: String,
         avatarId: String? = null,
+        avatarUrl: String? = null,
         copyFromProfileId: Int? = null,
         copyProviderCredentials: Boolean = false,
+        replacePrimaryProfile: Boolean = false,
         onComplete: (CreateProfileResult) -> Unit = {}
     ) {
         if (_isCreating.value) return
         viewModelScope.launch {
             _isCreating.value = true
             val result = try {
-                val profile = profileManager.createProfile(
-                    name = name,
-                    avatarColorHex = avatarColorHex,
-                    avatarId = avatarId
-                )
+                val profile = if (replacePrimaryProfile) {
+                    profileManager.replacePrimaryProfile(
+                        name = name,
+                        avatarColorHex = avatarColorHex,
+                        avatarUrl = avatarUrl
+                    )
+                } else {
+                    profileManager.createProfile(
+                        name = name,
+                        avatarColorHex = avatarColorHex,
+                        avatarId = avatarId,
+                        avatarUrl = avatarUrl
+                    )
+                }
                 if (profile != null) {
                     profileSyncService.pushToRemote()
-                    val copyResult = copyFromProfileId?.let { sourceProfileId ->
-                        profileSettingsSyncService.copyProfileSetup(
-                            sourceProfileId = sourceProfileId,
-                            targetProfileId = profile.id,
-                            copyProviderCredentials = copyProviderCredentials
-                        )
-                    }
+                    val copyResult = copyFromProfileId
+                        ?.takeIf { it != profile.id }
+                        ?.let { sourceProfileId ->
+                            profileSettingsSyncService.copyProfileSetup(
+                                sourceProfileId = sourceProfileId,
+                                targetProfileId = profile.id,
+                                copyProviderCredentials = copyProviderCredentials
+                            )
+                        }
                     refreshProfilePinStates()
                     CreateProfileResult.Created(profile, copyResult)
                 } else {
@@ -333,4 +346,6 @@ class ProfileSelectionViewModel @Inject constructor(
             onComplete(result)
         }
     }
+
+
 }

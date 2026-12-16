@@ -55,6 +55,7 @@ class TmdbMetadataService(
 
     // In-memory caches
     private val enrichmentCache = ConcurrentHashMap<String, TmdbEnrichment>()
+    private val pauseSummaryCache = ConcurrentHashMap<String, TmdbPauseSummaryMetadata>()
     private val logoCache = ConcurrentHashMap<String, String>()
     private val episodeCache = ConcurrentHashMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>()
     private val enrichmentInFlight = ConcurrentHashMap<String, CompletableDeferred<TmdbEnrichment?>>()
@@ -620,6 +621,11 @@ class TmdbMetadataService(
                     }.toMap()
                 )
                 enrichmentCache[cacheKey] = enrichment
+                pauseSummaryCache[cacheKey] = TmdbPauseSummaryMetadata(
+                    description = description,
+                    posterUrl = poster,
+                    genres = genres
+                )
                 requestDeferred.complete(enrichment)
                 enrichment
             } catch (e: CancellationException) {
@@ -634,8 +640,67 @@ class TmdbMetadataService(
                     requestDeferred.complete(null)
                 }
                 enrichmentInFlight.remove(cacheKey, requestDeferred)
-            }
         }
+    }
+
+    /** Fetches only the pause-card fields, independently of the global TMDB enrichment toggle. */
+    suspend fun fetchPauseSummaryMetadata(
+        tmdbId: String,
+        contentType: ContentType,
+        language: String = "en"
+    ): TmdbPauseSummaryMetadata? = withContext(ioDispatcher) {
+        val normalizedLanguage = normalizeTmdbLanguage(language)
+        val cacheKey = "$tmdbId:${contentType.name}:$normalizedLanguage"
+        enrichmentCache[cacheKey]?.let { enrichment ->
+            return@withContext TmdbPauseSummaryMetadata(
+                description = enrichment.description,
+                posterUrl = enrichment.poster,
+                genres = enrichment.genres
+            )
+        }
+        pauseSummaryCache[cacheKey]?.let { return@withContext it }
+
+        val numericId = tmdbId.toIntOrNull() ?: return@withContext null
+        val tmdbType = when (contentType) {
+            ContentType.SERIES, ContentType.TV -> "tv"
+            else -> "movie"
+        }
+
+        suspend fun requestDetails(requestLanguage: String) = when (tmdbType) {
+            "tv" -> tmdbApi.getTvDetails(numericId, TMDB_API_KEY, requestLanguage).body()
+                ?.takeUnless { it.name.isNullOrBlank() && !it.title.isNullOrBlank() }
+            else -> tmdbApi.getMovieDetails(numericId, TMDB_API_KEY, requestLanguage).body()
+                ?.takeUnless { it.title.isNullOrBlank() && !it.name.isNullOrBlank() }
+        }
+
+        try {
+            val localized = requestDetails(normalizedLanguage)
+            val details = if (normalizedLanguage.startsWith("en") || !localized?.overview.isNullOrBlank()) {
+                localized
+            } else {
+                val english = try {
+                    requestDetails("en-US")
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                localized?.copy(overview = english?.overview) ?: english
+            }
+            TmdbPauseSummaryMetadata(
+                description = details?.overview?.takeIf(String::isNotBlank),
+                posterUrl = buildImageUrl(details?.posterPath, size = "w500"),
+                genres = details?.genres.orEmpty().mapNotNull { genre ->
+                    genre.name.trim().takeIf(String::isNotBlank)
+                }
+            ).also { pauseSummaryCache[cacheKey] = it }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to fetch TMDB pause summary: ${error.message}")
+            null
+        }
+    }
 
     private suspend fun fetchTmdbTrailers(
         tmdbId: Int,
@@ -1793,6 +1858,12 @@ private fun selectTvAgeRating(
 data class TmdbMovieCollection(
     val name: String?,
     val items: List<MetaPreview>
+)
+
+data class TmdbPauseSummaryMetadata(
+    val description: String?,
+    val posterUrl: String?,
+    val genres: List<String> = emptyList()
 )
 
 data class TmdbEnrichment(

@@ -5,6 +5,7 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.nuvio.tv.core.streams.CompiledStreamBadgeFilter
 import com.nuvio.tv.core.streams.StreamBadgePlacement
+import com.nuvio.tv.core.tmdb.TmdbEpisodeEnrichment
 import com.nuvio.tv.data.local.FrameRateMatchingMode
 import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.LibassRenderType
@@ -80,7 +81,12 @@ data class PlayerUiState(
     val backdrop: String? = null,
     val logo: String? = null,
     val description: String? = null,
+    val tmdbDescription: String? = null,
+    val tmdbPosterUrl: String? = null,
     val episodeThumbnailUrl: String? = null,
+    val tmdbEpisodeThumbnailUrl: String? = null,
+    val pauseGenres: List<String> = emptyList(),
+    val pauseRuntimeMinutes: Int? = null,
     val castMembers: List<MetaCastMember> = emptyList(),
     val showControls: Boolean = true,
     val pendingPreviewSeekPosition: Long? = null,
@@ -149,6 +155,7 @@ data class PlayerUiState(
     val episodesAvailableSeasons: List<Int> = emptyList(),
     val episodesSelectedSeason: Int? = null,
     val episodes: List<Video> = emptyList(),
+    val tmdbEpisodeEnrichments: Map<Pair<Int, Int>, TmdbEpisodeEnrichment> = emptyMap(),
     val currentSeason: Int? = null,
     val currentEpisode: Int? = null,
     val currentVideoId: String? = null,

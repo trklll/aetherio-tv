@@ -53,6 +53,7 @@ internal data class SurfacePullFreshness(
 @Singleton
 class StartupSyncService @Inject constructor(
     private val authManager: AuthManager,
+    private val aetherioCloudSyncService: AetherioCloudSyncService,
     private val pluginSyncService: PluginSyncService,
     private val addonSyncService: AddonSyncService,
     private val collectionSyncService: CollectionSyncService,
@@ -144,6 +145,7 @@ class StartupSyncService @Inject constructor(
         periodicSurfacePullJob = scope.launch {
             while (true) {
                 delay(PERIODIC_SURFACE_PULL_INTERVAL_MS)
+                launch { aetherioCloudSyncService.syncIfConnected() }
                 scheduleActivityPull(reason = "periodic")
             }
         }
@@ -171,6 +173,7 @@ class StartupSyncService @Inject constructor(
     }
 
     fun requestForegroundSync() {
+        scope.launch { aetherioCloudSyncService.syncIfConnected() }
         scheduleActivityPull(
             reason = "foreground",
             delayMs = FOREGROUND_ACTIVITY_PULL_DELAY_MS,

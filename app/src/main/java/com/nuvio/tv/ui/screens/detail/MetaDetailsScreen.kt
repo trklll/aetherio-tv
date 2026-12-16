@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,8 +76,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -171,6 +172,8 @@ private enum class DetailShelf(val key: String) {
     RELATED("more_like_this"),
     RATINGS("episode_ratings")
 }
+
+private const val DETAIL_CONTENT_HEADER_INDEX = 1
 
 private data class DetailReturnEpisodeFocusRequest(val season: Int?, val episode: Int?)
 
@@ -1370,9 +1373,16 @@ private fun MetaDetailsContent(
     var lastFocusedCollectionItemId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
     var focusedDetailRowKey by remember(meta.id) { mutableStateOf<String?>(null) }
     var suppressMovieEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
+    var suppressSeriesEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
+    var movieDetailScrollZone by remember(meta.id) { mutableStateOf(DetailScrollZone.HERO) }
     fun updateFocusedDetailRow(key: String, hasFocus: Boolean) {
         if (hasFocus) {
             focusedDetailRowKey = key
+            if (!isSeries && movieDetailScrollZone != DetailScrollZone.ENTERING_CONTENT &&
+                movieDetailScrollZone != DetailScrollZone.EXITING_TO_HERO
+            ) {
+                movieDetailScrollZone = DetailScrollZone.CONTENT
+            }
         } else if (focusedDetailRowKey == key) {
             focusedDetailRowKey = null
         }
@@ -1388,12 +1398,6 @@ private fun MetaDetailsContent(
     val detailFastScrollingState = rememberUpdatedState(detailFastScrolling)
     // Suppress auto-scroll when hero buttons get focus
     val heroNoScrollResponder = remember {
-        object : BringIntoViewResponder {
-            override fun calculateRectForParent(localRect: Rect): Rect = Rect.Zero
-            override suspend fun bringChildIntoView(localRect: () -> Rect?) { }
-        }
-    }
-    val seasonTabsNoScrollResponder = remember {
         object : BringIntoViewResponder {
             override fun calculateRectForParent(localRect: Rect): Rect = Rect.Zero
             override suspend fun bringChildIntoView(localRect: () -> Rect?) { }
@@ -1812,7 +1816,12 @@ private fun MetaDetailsContent(
                     restoreFocusToken += 1
                     if (seasons.isNotEmpty()) {
                         // Ensure the episodes row is composed before requesting focus on a card.
-                        listState.scrollToItem(episodesItemIndex + if (targetEpisode.season == 0 && hasSeparateSpecials) 1 else 0)
+                        val targetIndex = if (targetEpisode.season == 0 && hasSeparateSpecials) {
+                    episodesItemIndex + 1
+                } else {
+                    DETAIL_CONTENT_HEADER_INDEX
+                }
+                listState.scrollToItem(targetIndex)
                     }
                 }
                 ReturnFocusStep.Idle -> Unit
@@ -1928,6 +1937,8 @@ private fun MetaDetailsContent(
         if (hasMoreLikeThisSection) add(DetailShelf.RELATED)
         if (hasRatingsSection) add(DetailShelf.RATINGS)
     }
+    val firstShelfKey = shelves.firstOrNull()?.key
+    val firstMovieContentRowKey = firstShelfKey
     val showContent = showEpisodesRow || shelves.isNotEmpty()
     val commentsItemIndex = (if (showEpisodesRow) episodesItemIndex + visibleEpisodeSeasons.size else 2) +
         shelves.indexOf(DetailShelf.COMMENTS).coerceAtLeast(0)
@@ -1983,12 +1994,25 @@ private fun MetaDetailsContent(
 
     val episodesDownFocusRequester = shelves.firstOrNull()?.let(::shelfFocus)
     val lastEpisodeRowRequester = visibleEpisodeSeasons.lastOrNull()?.let(::descriptionRowEntry)
-    fun focusDetailHero() {
+    val firstShelfIndex = episodesItemIndex + visibleEpisodeSeasons.size
+
+    fun focusSeriesZone(index: Int, requester: FocusRequester) {
+        if (suppressSeriesEntryBringIntoView) return
+        suppressSeriesEntryBringIntoView = true
         coroutineScope.launch {
-            listState.animateScrollToItem(0)
-            heroPlayButtonFocusRequester.requestFocusAfterFrames()
+            try {
+                listState.animateScrollToItem(index)
+                requester.requestFocusAfterFrames()
+            } finally {
+                suppressSeriesEntryBringIntoView = false
+            }
         }
     }
+
+    fun focusDetailHero() = focusSeriesZone(0, heroPlayButtonFocusRequester)
+
+    fun isInSeriesEpisodeBlock(row: String?): Boolean =
+        row == "season_tabs" || row?.startsWith("episodes_") == true || row?.startsWith("descriptions_") == true
 
     fun switchDetailSeason(step: Int) {
         if (regularSeasons.size < 2) return
@@ -1998,17 +2022,20 @@ private fun MetaDetailsContent(
         val fromHero = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
         onSeasonSelected(next)
         if (fromHero) {
-            coroutineScope.launch { listState.animateScrollToItem(1) }
+            coroutineScope.launch { listState.animateScrollToItem(DETAIL_CONTENT_HEADER_INDEX) }
         } else {
-            listState.requestScrollToItem(1)
+            listState.requestScrollToItem(DETAIL_CONTENT_HEADER_INDEX)
         }
     }
 
     fun enterDetailContent(): Boolean {
         val requester = seasonDownFocusRequester ?: episodesDownFocusRequester
         if (requester == null) return false
+        if (isSeries && suppressSeriesEntryBringIntoView) return true
+        if (isSeries) suppressSeriesEntryBringIntoView = true
         coroutineScope.launch {
             if (!isSeries) {
+                movieDetailScrollZone = DetailScrollZone.ENTERING_CONTENT
                 // Match PC's preventScroll focus followed by a scroll through
                 // the rendered hero edge (+24px), instead of letting focus
                 // bring-into-view choose a lower, movie-specific landing point.
@@ -2021,30 +2048,55 @@ private fun MetaDetailsContent(
                     listState.animateScrollToItem(1, scrollOffset = heroExitOffset)
                 } finally {
                     suppressMovieEntryBringIntoView = false
+                    if (movieDetailScrollZone == DetailScrollZone.ENTERING_CONTENT) {
+                        movieDetailScrollZone = if (focusedDetailRowKey == null) {
+                            DetailScrollZone.HERO
+                        } else {
+                            DetailScrollZone.CONTENT
+                        }
+                    }
                 }
             } else {
-                listState.animateScrollToItem(1)
-                requester.requestFocusAfterFrames()
+                suppressSeriesEntryBringIntoView = true
+                try {
+                    // Scroll the hero edge out over PC's 740ms transition before
+                    // requesting episode focus; the row is not composed yet at
+                    // the top of the series page, so focusing first falls back
+                    // to the season tabs and triggers a competing header scroll.
+                    repeat(2) { withFrameNanos { } }
+                    val heroEdgeGapPx = with(localDensity) { layout.dp(24).roundToPx() }
+                    val visibleItems = listState.layoutInfo.visibleItemsInfo
+                    val contentTopOffsetPx = visibleItems
+                        .firstOrNull { it.index == 1 }
+                        ?.offset
+                        ?: visibleItems.firstOrNull { it.index == 0 }
+                            ?.let { it.offset + it.size }
+                        ?: if (listState.firstVisibleItemIndex == 1) {
+                            -listState.firstVisibleItemScrollOffset
+                        } else null
+                    val scrollDeltaPx = contentTopOffsetPx?.let {
+                        resolveSeriesEpisodeScrollDeltaPx(it, heroEdgeGapPx)
+                    }
+                    if (scrollDeltaPx != null && scrollDeltaPx != 0) {
+                        listState.animateScrollBy(
+                            scrollDeltaPx.toFloat(),
+                            tween(SERIES_DETAIL_SCROLL_DURATION_MS)
+                        )
+                    }
+                    repeat(2) { withFrameNanos { } }
+                    requester.requestFocusAfterFrames()
+                } finally {
+                    suppressSeriesEntryBringIntoView = false
+                }
             }
         }
         return true
     }
 
-    fun alignSeasonHeaderAtTop() {
-        if (!showSeasonTabs) return
-        coroutineScope.launch {
-            // Keep the artwork/title header with the tabs instead of scrolling
-            // the tabs alone to the top and pushing the logo out of view.
-            val contentHeaderIndex = 1
-            if (listState.firstVisibleItemIndex != contentHeaderIndex ||
-                listState.firstVisibleItemScrollOffset != 0
-            ) {
-                listState.animateScrollToItem(contentHeaderIndex)
-            }
-        }
+    val heroHeightPx = with(localDensity) {
+        (if (isSeries) layout.seriesHeroHeight(configuration.screenHeightDp.dp)
+        else layout.heroHeight(configuration.screenHeightDp.dp)).toPx()
     }
-
-    val heroHeightPx = with(localDensity) { layout.heroHeight(configuration.screenHeightDp.dp).toPx() }
     // Match PC's CONTENT_LOGO_REVEAL_DISTANCE: reveal while the hero is still
     // leaving the viewport, so the logo is in place before focus reaches rows.
     val revealDistancePx = with(localDensity) { layout.dp(520).toPx() }
@@ -2054,17 +2106,73 @@ private fun MetaDetailsContent(
                 listState.firstVisibleItemScrollOffset > heroHeightPx - revealDistancePx
         }
     }
+    val collapseSeriesSeasonHeader = shouldCollapseSeriesSeasonHeader(
+        isSeries = isSeries,
+        isContentVisible = contentVisible,
+        isTrailerPlaying = isTrailerPlaying
+    )
     val reportPastHero = LocalBigPicturePastHero.current
     LaunchedEffect(contentVisible, childOverlayVisible) {
         if (!childOverlayVisible) reportPastHero(contentVisible)
     }
-    val contentHeaderHeight by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (contentVisible && !isTrailerPlaying) layout.dp(if (hasSeasonHeader) 176 else 159) else 0.dp,
+    val movieContentHeaderHeight by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (!isSeries && contentVisible && !isTrailerPlaying) layout.dp(159) else 0.dp,
         animationSpec = tween(460), label = "detailContentHeaderHeight"
     )
+    val seriesRevealProgress by remember(listState, heroHeightPx, revealDistancePx, isTrailerPlaying) {
+        derivedStateOf {
+            if (isTrailerPlaying) 0f
+            else if (listState.firstVisibleItemIndex > 0) 1f
+            else (1f - (heroHeightPx - listState.firstVisibleItemScrollOffset) / revealDistancePx).coerceIn(0f, 1f)
+        }
+    }
+    val seriesContentHeaderHeight = layout.dp(if (hasSeasonHeader) 158 else 146)
+    val contentHeaderHeight = if (isSeries) seriesContentHeaderHeight * seriesRevealProgress else movieContentHeaderHeight
+    val seriesLogoAlpha = ((seriesRevealProgress - 0.18f) / 0.64f).coerceIn(0f, 1f)
     val contentHeaderAlpha by animateFloatAsState(
         if (contentVisible && !isTrailerPlaying) 1f else 0f, tween(340), label = "detailContentHeaderAlpha"
     )
+    fun exitMovieDetailContent(): Boolean {
+        val action = resolveDetailZoneAction(
+            zone = movieDetailScrollZone,
+            direction = DetailZoneDirection.UP,
+            isSeries = isSeries,
+            isFirstContentRowFocused = focusedDetailRowKey == firstMovieContentRowKey
+        )
+        if (action != DetailZoneAction.EXIT_TO_HERO_ZONE) return action == DetailZoneAction.CONSUME_DPAD
+
+        movieDetailScrollZone = DetailScrollZone.EXITING_TO_HERO
+        suppressMovieEntryBringIntoView = true
+        coroutineScope.launch {
+            try {
+                repeat(2) { withFrameNanos { } }
+                val headerHeightPx = with(localDensity) { contentHeaderHeight.toPx() }
+                val distanceToHero = resolveMovieDetailScrollToTopPx(
+                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                    firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+                    heroHeightPx = heroHeightPx,
+                    contentHeaderHeightPx = headerHeightPx
+                )
+                if (distanceToHero != null && distanceToHero > 1f) {
+                    listState.animateScrollBy(-distanceToHero, tween(740))
+                } else {
+                    listState.animateScrollToItem(0)
+                }
+                heroPlayButtonFocusRequester.requestFocusAfterFrames()
+                movieDetailScrollZone = DetailScrollZone.HERO
+            } finally {
+                suppressMovieEntryBringIntoView = false
+                if (movieDetailScrollZone == DetailScrollZone.EXITING_TO_HERO) {
+                    movieDetailScrollZone = if (focusedDetailRowKey == null) {
+                        DetailScrollZone.HERO
+                    } else {
+                        DetailScrollZone.CONTENT
+                    }
+                }
+            }
+        }
+        return true
+    }
     val scrollCssPx: () -> Float = {
         if (listState.firstVisibleItemIndex > 0) 400f
         else listState.firstVisibleItemScrollOffset / with(localDensity) { layout.dp(1).toPx() }
@@ -2255,7 +2363,9 @@ private fun MetaDetailsContent(
         CompositionLocalProvider(
             // The hero grows to full height during a trailer; keep the list from
             // scrolling to follow the focused hero while it resizes.
-            LocalBringIntoViewSpec provides if (suppressRestoreBringIntoView || isTrailerPlaying) {
+            LocalBringIntoViewSpec provides if (
+                suppressRestoreBringIntoView || isTrailerPlaying || suppressSeriesEntryBringIntoView
+            ) {
                 restoreNoScrollBringIntoViewSpec
             } else if (suppressMovieEntryBringIntoView) {
                 restoreNoScrollBringIntoViewSpec
@@ -2291,6 +2401,64 @@ private fun MetaDetailsContent(
                             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                                 lastDetailDpadKey = native.keyCode
                                 tapScroll.lastKey = native.keyCode
+                            }
+                        }
+                        if (native.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) {
+                            tapScroll.rapidDown = false
+                        }
+                        if (!isSeries && (native.keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                                native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+                        ) {
+                            val direction = if (native.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                                DetailZoneDirection.UP
+                            } else {
+                                DetailZoneDirection.DOWN
+                            }
+                            val zoneAction = resolveDetailZoneAction(
+                                zone = movieDetailScrollZone,
+                                direction = direction,
+                                isSeries = false,
+                                isFirstContentRowFocused = focusedDetailRowKey == firstMovieContentRowKey
+                            )
+                            if (zoneAction == DetailZoneAction.CONSUME_DPAD) {
+                                return@onPreviewKeyEvent true
+                            }
+                            if (zoneAction == DetailZoneAction.EXIT_TO_HERO_ZONE) {
+                                return@onPreviewKeyEvent exitMovieDetailContent()
+                            }
+                        }
+                        val isVertical = native.keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                            native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                        if (showEpisodesRow && isVertical) {
+                            val row = focusedDetailRowKey
+                            if (suppressSeriesEntryBringIntoView) return@onPreviewKeyEvent true
+                            val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                            if (up && row != null && row == firstShelfKey && lastEpisodeRowRequester != null) {
+                                val anchor = if (hasSeparateSpecials) episodesItemIndex + 1 else DETAIL_CONTENT_HEADER_INDEX
+                                focusSeriesZone(anchor, lastEpisodeRowRequester)
+                                return@onPreviewKeyEvent true
+                            }
+                            if (isInSeriesEpisodeBlock(row)) {
+                                tapScroll.rapidDown = false
+                                if (native.repeatCount > 0) return@onPreviewKeyEvent true
+                                if (row == "descriptions_${visibleEpisodeSeasons.lastOrNull()}" &&
+                                    !up && episodesDownFocusRequester != null
+                                ) {
+                                    focusSeriesZone(firstShelfIndex, episodesDownFocusRequester)
+                                    return@onPreviewKeyEvent true
+                                }
+                                if (hasSeparateSpecials) {
+                                    if (!up && row == "descriptions_$mainSeason") {
+                                        episodeRowEntry(0)?.let { focusSeriesZone(episodesItemIndex + 1, it) }
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    if (up && row == "episodes_0") {
+                                        descriptionRowEntry(mainSeason)?.let { focusSeriesZone(DETAIL_CONTENT_HEADER_INDEX, it) }
+                                        return@onPreviewKeyEvent true
+                                    }
+                                }
+                                // Child focus moves within the block without scrolling the page.
+                                return@onPreviewKeyEvent false
                             }
                         }
                         if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && native.repeatCount == 0) {
@@ -2404,6 +2572,7 @@ private fun MetaDetailsContent(
                 Box(modifier = Modifier.bringIntoViewResponder(heroNoScrollResponder)) {
                     HeroContentSection(
                         meta = meta,
+                        isSeries = isSeries,
                         nextToWatch = nextToWatch,
                         onPlayClick = { if (shufflePoolEmpty) showRandomEpisodeOverlay = true else heroPlayClick() },
                         isPlayEnabled = shufflePoolEmpty || isPlayEnabled,
@@ -2452,6 +2621,11 @@ private fun MetaDetailsContent(
                         playButtonFocusRequester = heroPlayButtonFocusRequester,
                         onHeroActionFocused = {
                             focusedDetailRowKey = null
+                            if (!isSeries && movieDetailScrollZone != DetailScrollZone.ENTERING_CONTENT &&
+                                movieDetailScrollZone != DetailScrollZone.EXITING_TO_HERO
+                            ) {
+                                movieDetailScrollZone = DetailScrollZone.HERO
+                            }
                             if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
                                 coroutineScope.launch {
                                     listState.animateScrollToItem(0)
@@ -2481,13 +2655,17 @@ private fun MetaDetailsContent(
             if (showContent) {
                 item(key = "content_logo", contentType = "content_logo") {
                     Box(
-                        Modifier.fillMaxWidth().height(contentHeaderHeight).clipToBounds()
-                            .graphicsLayer { alpha = contentHeaderAlpha },
+                        Modifier.fillMaxWidth().height(contentHeaderHeight)
+                            .then(if (isSeries) Modifier else Modifier.clipToBounds())
+                            .graphicsLayer { alpha = if (isSeries) seriesLogoAlpha else contentHeaderAlpha },
                         contentAlignment = Alignment.TopCenter
                     ) {
                         if (contentHeaderHeight > 0.dp) {
                             DetailHeroArtworkTitle(
-                                meta.name, meta.logo, Modifier.padding(top = layout.dp(40)), contentHeader = true
+                                meta.name, meta.logo,
+                                Modifier.then(if (isSeries) Modifier.wrapContentHeight(Alignment.Top, unbounded = true) else Modifier)
+                                    .padding(top = layout.dp(if (isSeries) 32 else 40)),
+                                contentHeader = true
                             )
                         }
                     }
@@ -2496,33 +2674,40 @@ private fun MetaDetailsContent(
 
             if (showSingleSeasonTitle) {
                 item(key = "season_title", contentType = "season_tabs") {
-                    DetailRowTitle(
-                        if (mainSeason == 0) stringResource(R.string.big_picture_detail_specials)
-                        else stringResource(R.string.big_picture_detail_season, mainSeason),
-                        modifier = Modifier.padding(top = layout.dp(2), bottom = layout.dp(24))
-                            .graphicsLayer { alpha = contentHeaderAlpha },
-                        focused = focusedDetailRowKey == "episodes_$mainSeason"
-                    )
+                    if (collapseSeriesSeasonHeader) {
+                        Spacer(Modifier.height(layout.dp(SERIES_HERO_COLLAPSED_SEASON_HEADER_HEIGHT_CSS_PX)))
+                    } else {
+                        DetailRowTitle(
+                            if (mainSeason == 0) stringResource(R.string.big_picture_detail_specials)
+                            else stringResource(R.string.big_picture_detail_season, mainSeason),
+                            modifier = Modifier.padding(top = layout.dp(2), bottom = layout.dp(24))
+                                .graphicsLayer { alpha = contentHeaderAlpha },
+                            focused = focusedDetailRowKey == "episodes_$mainSeason"
+                        )
+                    }
                 }
             }
             if (showSeasonTabs) {
                 item(key = "season_tabs", contentType = "season_tabs") {
-                    Box(Modifier.bringIntoViewResponder(seasonTabsNoScrollResponder)
-                        .graphicsLayer { alpha = contentHeaderAlpha }) {
-                        SeasonTabs(
-                            seasons = mainSeasons,
-                            selectedSeason = mainSeason,
-                            onSeasonSelected = onSeasonSelected,
-                            onSeasonLongPress = { seasonOptionsDialogSeason = it },
-                            selectedTabFocusRequester = selectedSeasonFocusRequester,
-                            onNavigateUp = ::focusDetailHero,
-                            downFocusRequester = seasonDownFocusRequester,
-                            isFocusEnabled = pendingRestoreType != RestoreTarget.EPISODE,
-                            onTabFocused = {
-                                focusedDetailRowKey = null
-                                alignSeasonHeaderAtTop()
-                            }
-                        )
+                    if (collapseSeriesSeasonHeader) {
+                        Spacer(Modifier.height(layout.dp(SERIES_HERO_COLLAPSED_SEASON_HEADER_HEIGHT_CSS_PX)))
+                    } else {
+                        Box(Modifier.bringIntoViewResponder(heroNoScrollResponder)
+                            .graphicsLayer { alpha = contentHeaderAlpha }) {
+                            SeasonTabs(
+                                seasons = mainSeasons,
+                                selectedSeason = mainSeason,
+                                onSeasonSelected = onSeasonSelected,
+                                onSeasonLongPress = { seasonOptionsDialogSeason = it },
+                                selectedTabFocusRequester = selectedSeasonFocusRequester,
+                                onNavigateUp = ::focusDetailHero,
+                                downFocusRequester = seasonDownFocusRequester,
+                                isFocusEnabled = pendingRestoreType != RestoreTarget.EPISODE,
+                                onTabFocused = {
+                                    updateFocusedDetailRow("season_tabs", true)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -2545,7 +2730,7 @@ private fun MetaDetailsContent(
                         null
                     }
                     Column(
-                        Modifier.bringIntoViewResponder(detailRowStayVerticalResponder)
+                        Modifier.bringIntoViewResponder(heroNoScrollResponder)
                             .padding(top = if (isSpecials) layout.rowGap else 0.dp)
                     ) {
                         if (isSpecials) {
@@ -2585,6 +2770,7 @@ private fun MetaDetailsContent(
                                 showSeasonTabs -> selectedSeasonFocusRequester
                                 else -> null
                             },
+                            onNavigateUp = if (!isSpecials && !showSeasonTabs) ::focusDetailHero else null,
                             downFocusRequester = if (hasSeparateSpecials && !isSpecials) episodeRowEntry(0)
                             else episodesDownFocusRequester,
                             episodeFocusRequesters = episodeRequesters.getValue(rowSeason),
@@ -2610,16 +2796,6 @@ private fun MetaDetailsContent(
                             onEpisodeFocused = { episodeId ->
                                 updateFocusedDetailRow("episodes_$rowSeason", true)
                                 lastFocusedEpisodeIdBySeason[rowSeason] = episodeId
-                                if (!isSpecials && lastDetailDpadKey == KeyEvent.KEYCODE_DPAD_UP) {
-                                    val episodeListItemIndex = episodesItemIndex
-                                    val episodeItem = listState.layoutInfo.visibleItemsInfo
-                                        .firstOrNull { it.index == episodeListItemIndex }
-                                    if (episodeItem == null || episodeItem.offset < 0) {
-                                        coroutineScope.launch {
-                                            listState.animateScrollToItem(episodeListItemIndex)
-                                        }
-                                    }
-                                }
                             },
                             onRowFocusChanged = { hasFocus ->
                                 if (!hasFocus) {
