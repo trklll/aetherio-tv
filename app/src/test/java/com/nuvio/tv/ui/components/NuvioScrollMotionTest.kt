@@ -14,6 +14,6 @@ class NuvioScrollMotionTest {
         assertTrue(scrollSpec is SpringSpec<*>)
         val spring = scrollSpec as SpringSpec<*>
         assertEquals(Spring.DampingRatioNoBouncy, spring.dampingRatio, 0f)
-        assertEquals(45f, spring.stiffness, 0f)
+        assertEquals(20f, spring.stiffness, 0f)
     }
 }

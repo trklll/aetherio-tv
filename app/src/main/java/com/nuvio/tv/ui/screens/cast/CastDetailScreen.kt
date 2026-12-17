@@ -70,8 +70,7 @@ import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
 import com.nuvio.tv.ui.screens.detail.DetailSynopsisDialog
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_POSTER_HEIGHT
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_POSTER_WIDTH
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 import com.nuvio.tv.ui.screens.home.BigPictureShelf
@@ -215,13 +214,12 @@ private fun CastDetailContent(
                             title = stringResource(shelf.title),
                             scale = scale,
                             state = rowState(shelf),
-                            compact = true,
                             horizontalBringIntoViewSpec = horizontalSpec
                         ) {
                             items(shelf.credits, key = { it.castCreditKey }) { credit ->
                                 BigPictureCard(
-                                    width = (BIG_PICTURE_POSTER_WIDTH * scale).dp,
-                                    height = (BIG_PICTURE_POSTER_HEIGHT * scale).dp,
+                                    width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                                    height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                                     scale = scale,
                                     modifier = if (focusTarget == (shelf.key to credit.castCreditKey)) {
                                         Modifier.focusRequester(restoreFocus)

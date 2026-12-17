@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.nuvio.tv.ui.screens.player.playerGlassSurface
+import com.nuvio.tv.ui.util.requireFreshSelectPress
 import dev.chrisbanes.haze.HazeState
 
 internal class DetailGlassOverlayRegistry {
@@ -118,6 +119,7 @@ internal fun DetailContextMenu(
                     fallbackBackground = Color(0xF2262627)
                 )
                 .background(Color.Black.copy(alpha = 0.24f), shape)
+                .requireFreshSelectPress()
                 .padding(layout.dp(17))
                 .verticalScroll(rememberScrollState())
         ) {

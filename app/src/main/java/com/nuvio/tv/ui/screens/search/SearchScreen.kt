@@ -91,6 +91,7 @@ import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.nuvio.tv.ui.components.BigPictureKeyboard
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.BigPictureKeyboardMode
 import com.nuvio.tv.ui.components.bigPictureKeyboardRows
 import com.nuvio.tv.ui.components.isBigPictureKeyboardCharacter
@@ -696,13 +697,15 @@ private fun SearchPosters(
         contentPadding = PaddingValues(
             end = 80.dp * scale, top = 8.dp * scale, bottom = 24.dp * scale
         ),
-        horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
+        horizontalArrangement = Arrangement.spacedBy(TvMediaRows.dp(TvMediaRows.CARD_GAP, scale))
     ) {
         itemsIndexed(titles, key = { _, item -> item.searchKey() }) { index, item ->
             SearchButton(
-                focusFor(index, item.searchKey()).size(260.dp * scale, 390.dp * scale)
+                focusFor(index, item.searchKey()).size(
+                    TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale), TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale)
+                )
                     .semantics { contentDescription = item.name },
-                scale, 22, 0f, 0f, 1.05f, onFocus = { onFocus(item) }, onClick = { onOpen(item) },
+                scale, 22, 0f, 0f, TvMediaRows.POSTER_FOCUS_SCALE, onFocus = { onFocus(item) }, onClick = { onOpen(item) },
                 surface = Color(0xFF1C1C1E), mediaDepth = true
             ) {
                 val image = item.searchArtwork()

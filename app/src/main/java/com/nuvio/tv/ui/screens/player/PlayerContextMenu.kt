@@ -64,6 +64,7 @@ import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.ui.components.StreamImportedBadgeChip
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.util.languageCodeToName
+import com.nuvio.tv.ui.util.requireFreshSelectPress
 import java.util.Locale
 
 private data class PlayerMenuItem(
@@ -270,6 +271,7 @@ private fun PlayerContextMenu(
                     borderWidth = 0.5.dp,
                     borderColor = Color(0xFFE1E6EE).copy(alpha = 0.09f)
                 )
+                .requireFreshSelectPress()
                 .onPreviewKeyEvent { key ->
                     if (key.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_ESCAPE) return@onPreviewKeyEvent false
                     if (key.nativeKeyEvent.action == KeyEvent.ACTION_UP) onDismiss()

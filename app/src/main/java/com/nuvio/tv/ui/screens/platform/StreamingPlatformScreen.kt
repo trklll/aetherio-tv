@@ -63,8 +63,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioLazyRow
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_POSTER_HEIGHT
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_POSTER_WIDTH
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.screens.home.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
@@ -150,7 +149,7 @@ internal fun StreamingPlatformScreen(
                             BigPictureShelf(title, scale, headingAlwaysBright = true) {
                                 itemsIndexed(available.movies, key = { _, movie -> movie.id }) { index, movie ->
                                     BigPictureCard(
-                                        (BIG_PICTURE_POSTER_WIDTH * scale).dp, (BIG_PICTURE_POSTER_HEIGHT * scale).dp, scale,
+                                        TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale), TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale), scale,
                                         modifier = focusModifier(if (index == 0) "genres" else movie.id),
                                         focusTitle = movie.name,
                                         onClick = { onOpenTitle(movie) }
@@ -283,11 +282,11 @@ private fun LazyListScope.platformShelves(
                         PlatformShelf.TRENDING_SERIES -> R.string.type_series
                     }
                 )
-                BigPictureShelf(title, scale, compact = true) {
+                BigPictureShelf(title, scale) {
                     itemsIndexed(page.items, key = { _, item -> item.id }) { index, item ->
                         BigPictureCard(
-                            width = (BIG_PICTURE_POSTER_WIDTH * scale).dp,
-                            height = (BIG_PICTURE_POSTER_HEIGHT * scale).dp,
+                            width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                            height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                             scale = scale,
                             modifier = focusModifier("${shelf.name}:${item.id}"),
                             focusTitle = item.name,
@@ -318,13 +317,12 @@ private fun BigPictureSagaShelf(
     BigPictureShelf(
         stringResource(R.string.platform_sagas),
         scale,
-        gap = 38.4f,
         headingAlwaysBright = true,
         subtitle = stringResource(R.string.platform_sagas_description)
     ) {
         items(sagas, key = { it.id }) { saga ->
             BigPictureCard(
-                (672 * scale).dp, (276 * scale).dp, scale,
+                TvMediaRows.dp(TvMediaRows.LANDSCAPE_WIDTH, scale), TvMediaRows.dp(TvMediaRows.LANDSCAPE_HEIGHT, scale), scale,
                 modifier = focusModifier("saga:${saga.id}"),
                 onClick = { onOpen(saga.id) }
             ) {

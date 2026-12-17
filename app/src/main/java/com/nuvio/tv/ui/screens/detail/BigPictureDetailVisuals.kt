@@ -52,6 +52,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.tv.R
 import com.nuvio.tv.data.remote.api.FeaturedDetailAward
 import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.util.localizedGenreLabel
 
 /** Responsive detail layout; popup surfaces share the same app-wide UI scale. */
@@ -61,10 +62,12 @@ internal data class BigPictureDetailLayout(val scale: Float) {
     fun sp(cssPx: Number) = (cssPx.toFloat() * scale).sp
 
     val gutter get() = dp(32)
-    val shelfGutter get() = dp(54)
-    val shelfItemGap get() = dp(27)
-    val episodeCardWidth get() = dp(274)
-    val rowGap get() = dp(75)
+    fun mediaDp(pixels: Float) = TvMediaRows.dp(pixels, scale * (1600f / 1920f))
+
+    val shelfGutter get() = mediaDp(TvMediaRows.GUTTER)
+    val shelfItemGap get() = mediaDp(TvMediaRows.CARD_GAP)
+    val episodeCardWidth get() = mediaDp(TvMediaRows.LANDSCAPE_WIDTH)
+    val rowGap get() = mediaDp(TvMediaRows.ROW_GAP)
     /** Big Picture detail heroes leave the first content row peeking below. */
     fun heroHeight(viewportHeight: Dp): Dp =
         (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)

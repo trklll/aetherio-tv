@@ -90,6 +90,7 @@ import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.LightweightCard
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -302,6 +303,7 @@ fun SeasonTabs(
                     .onPreviewKeyEvent { event ->
                         val native = event.nativeKeyEvent
                         if (native.action == AndroidKeyEvent.ACTION_DOWN) {
+                            if (native.repeatCount == 0 && isSelectKey(native.keyCode)) longPressTriggered = false
                             if (native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP && onNavigateUp != null) {
                                 onNavigateUp()
                                 return@onPreviewKeyEvent true
@@ -801,7 +803,7 @@ private fun EpisodeCard(
     }
 
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        if (isFocused) 1.09f else 1f, label = "detailEpisodeFocus"
+        if (isFocused) TvMediaRows.LANDSCAPE_FOCUS_SCALE else 1f, label = "detailEpisodeFocus"
     )
     LightweightCard(
         onClick = {
@@ -830,6 +832,7 @@ private fun EpisodeCard(
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 if (native.action == AndroidKeyEvent.ACTION_DOWN) {
+                    if (native.repeatCount == 0 && isSelectKey(native.keyCode)) longPressTriggered = false
                     if (native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT ||
                         native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
                     ) {

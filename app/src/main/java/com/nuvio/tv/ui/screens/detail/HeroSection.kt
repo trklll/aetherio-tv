@@ -422,7 +422,13 @@ internal fun DetailMenuItem(
             .onFocusChanged { focused = it.isFocused }
             .background(if (focused) Color(0xFFEEEEEE) else Color.Transparent, shape)
             .semantics { contentDescription = label }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(horizontal = layout.dp(20)),
         verticalAlignment = Alignment.CenterVertically
     ) {

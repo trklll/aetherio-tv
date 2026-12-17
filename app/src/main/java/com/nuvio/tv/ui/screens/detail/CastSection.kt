@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.detail
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.domain.model.CardDepthSurface
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.nuvioCardDepth
 import com.nuvio.tv.ui.util.contentTextDirection
@@ -471,7 +472,7 @@ private fun CastMemberItem(
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
             border = CardDefaults.border(focusedBorder = Border.None),
-            scale = CardDefaults.scale(focusedScale = 1.05f)
+            scale = CardDefaults.scale(focusedScale = TvMediaRows.POSTER_FOCUS_SCALE)
         ) {
             Box(
                 modifier = Modifier

@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.domain.model.PosterShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
@@ -115,11 +116,11 @@ fun MoreLikeThisSection(
     val layout = currentBigPictureDetailLayout()
     val cardStyle = remember(posterCardCornerRadius, layout) {
         PosterCardStyle(
-            width = layout.dp(217),
-            height = layout.dp(326),
+            width = layout.mediaDp(TvMediaRows.POSTER_WIDTH),
+            height = layout.mediaDp(TvMediaRows.POSTER_HEIGHT),
             cornerRadius = posterCardCornerRadius,
             focusedBorderWidth = 0.dp,
-            focusedScale = 1.05f
+            focusedScale = TvMediaRows.POSTER_FOCUS_SCALE
         )
     }
 

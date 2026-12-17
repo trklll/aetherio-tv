@@ -3,6 +3,7 @@
 package com.nuvio.tv.ui.screens.library
 
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
+import com.nuvio.tv.ui.components.TvMediaRows
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.core.animateFloatAsState
@@ -226,15 +227,17 @@ internal fun LibraryScreen(
     ) {
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.2f)
         val pageWidth = maxWidth - 76.dp * scale
-        val cardInset = 82.dp * scale
+        val cardInset = TvMediaRows.dp(TvMediaRows.GUTTER, scale)
+        val cardGap = TvMediaRows.dp(TvMediaRows.CARD_GAP, scale)
+        val posterColumns = 6
         val gap = 44.dp * scale
         val fullPanel = Modifier.requiredWidth(pageWidth)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(7),
+            columns = GridCells.Fixed(posterColumns),
             state = gridState,
             contentPadding = PaddingValues(start = cardInset, end = cardInset, top = 186.dp * scale, bottom = 48.dp * scale),
-            horizontalArrangement = Arrangement.spacedBy(17.dp * scale),
-            verticalArrangement = Arrangement.spacedBy(17.dp * scale),
+            horizontalArrangement = Arrangement.spacedBy(cardGap),
+            verticalArrangement = Arrangement.spacedBy(cardGap),
             modifier = Modifier.fillMaxSize()
         ) {
             item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
@@ -278,7 +281,7 @@ internal fun LibraryScreen(
             }
             if (tab == LibraryTab.SAVED) {
                 item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
-                    Row(fullPanel.padding(bottom = gap - 17.dp * scale), horizontalArrangement = Arrangement.spacedBy(15.dp * scale)) {
+                    Row(fullPanel.padding(bottom = (gap - cardGap).coerceAtLeast(0.dp)), horizontalArrangement = Arrangement.spacedBy(15.dp * scale)) {
                         val movies = items.count { it.category == "movie" }
                         LibraryMetric(R.string.bp_library_total, items.size, scale)
                         LibraryMetric(R.string.bp_library_movies, movies, scale)
@@ -357,7 +360,7 @@ internal fun LibraryScreen(
                     }
                 }
                 if (displayed.isEmpty() && currentDiscover?.loading != false) {
-                    items(7) { LibraryPosterPlaceholder(scale) }
+                    items(posterColumns) { LibraryPosterPlaceholder(scale) }
                 } else if (displayed.isEmpty()) {
                     item(key = "discover-message", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryMessage(
@@ -573,11 +576,11 @@ private fun LibraryPoster(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val zoom by animateFloatAsState(if (focused) 1.04f else 1f, tween(180), label = "Library poster focus")
+    val zoom by animateFloatAsState(if (focused) TvMediaRows.POSTER_FOCUS_SCALE else 1f, tween(180), label = "Library poster focus")
     val shape = RoundedCornerShape(12.dp * scale)
     Column(Modifier.zIndex(if (focused) 1f else 0f), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(355.dp * scale).bigPictureRailFocusTarget(requester)
+            Modifier.fillMaxWidth().height(TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale)).bigPictureRailFocusTarget(requester)
                 .onFocusChanged { focused = it.isFocused }
                 .graphicsLayer { scaleX = zoom; scaleY = zoom }
                 .clip(shape).background(Color(0xFF1C1C1E))
@@ -616,7 +619,7 @@ private fun LibraryPoster(
 
 @Composable
 private fun LibraryPosterPlaceholder(scale: Float) {
-    Box(Modifier.fillMaxWidth().height(355.dp * scale)
+    Box(Modifier.fillMaxWidth().height(TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale))
         .background(Color(0xFF303030), RoundedCornerShape(12.dp * scale)))
 }
 

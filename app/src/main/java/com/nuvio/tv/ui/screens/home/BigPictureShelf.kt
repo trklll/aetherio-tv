@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,11 +48,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.NuvioLazyRow
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 internal const val BIG_PICTURE_GUTTER = 38.4f
-internal const val BIG_PICTURE_POSTER_WIDTH = 260.4f
-internal const val BIG_PICTURE_POSTER_HEIGHT = 391.2f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -59,15 +59,20 @@ internal fun BigPictureShelf(
     title: String,
     scale: Float,
     state: LazyListState = rememberLazyListState(),
-    gap: Float = 21.6f,
+    preserveWatchingGeometry: Boolean = false,
     headingAlwaysBright: Boolean = false,
     subtitle: String? = null,
-    compact: Boolean = false,
     horizontalBringIntoViewSpec: BringIntoViewSpec = LocalBringIntoViewSpec.current,
     modifier: Modifier = Modifier,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val titleLift by animateFloatAsState(
+        if (focused && !preserveWatchingGeometry) 20f else 0f,
+        tween(180), label = "Shelf title focus"
+    )
+    val inset = if (preserveWatchingGeometry) (BIG_PICTURE_GUTTER * scale).dp
+        else TvMediaRows.dp(TvMediaRows.GUTTER, scale)
     Column(
         modifier
             .fillMaxWidth()
@@ -78,29 +83,32 @@ internal fun BigPictureShelf(
         Text(
             title,
             color = contentRowTitleColor(focused),
-            fontSize = (24 * scale).sp,
-            lineHeight = (29 * scale).sp,
+            fontSize = if (preserveWatchingGeometry) (24 * scale).sp else TvMediaRows.sp(32f, scale),
+            lineHeight = if (preserveWatchingGeometry) (29 * scale).sp else TvMediaRows.sp(38f, scale),
             fontWeight = if (headingAlwaysBright) FontWeight.Bold else FontWeight.ExtraBold,
             modifier = Modifier
-                .padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)
+                .padding(horizontal = inset)
+                .graphicsLayer { translationY = -TvMediaRows.dp(titleLift, scale).toPx() }
                 .semantics { heading() }
         )
         if (subtitle != null) {
             Text(
                 subtitle, color = Color.White.copy(alpha = 0.62f), fontSize = (15.6f * scale).sp,
-                modifier = Modifier.padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)
+                modifier = Modifier.padding(horizontal = inset)
             )
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
             NuvioLazyRow(
                 state = state,
                 contentPadding = PaddingValues(
-                    start = (BIG_PICTURE_GUTTER * scale).dp,
-                    end = (BIG_PICTURE_GUTTER * scale).dp,
-                    top = ((if (compact) 20f else 31f) * scale).dp,
-                    bottom = ((if (compact) 44f else 51f) * scale).dp
+                    start = inset,
+                    end = inset,
+                    top = if (preserveWatchingGeometry) (31f * scale).dp else TvMediaRows.dp(TvMediaRows.HEADING_GAP, scale),
+                    bottom = if (preserveWatchingGeometry) (51f * scale).dp else TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
                 ),
-                horizontalArrangement = Arrangement.spacedBy((gap * scale).dp),
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (preserveWatchingGeometry) (33.6f * scale).dp else TvMediaRows.dp(TvMediaRows.CARD_GAP, scale)
+                ),
                 content = content
             )
         }
@@ -118,7 +126,8 @@ internal fun BigPictureCard(
     onLongClick: (() -> Unit)? = null,
     onFocused: () -> Unit = {},
     accent: Color? = null,
-    cornerRadius: Float = if (accent != null) 21.6f else 14.4f,
+    cornerRadius: Dp = TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale),
+    focusedScale: Float = if (width > height) TvMediaRows.LANDSCAPE_FOCUS_SCALE else TvMediaRows.POSTER_FOCUS_SCALE,
     focusTitle: String? = null,
     keepFocusAppearance: Boolean = false,
     content: @Composable () -> Unit
@@ -126,21 +135,20 @@ internal fun BigPictureCard(
     var focused by remember { mutableStateOf(false) }
     val highlighted = focused || keepFocusAppearance
     val focusScale by animateFloatAsState(
-        targetValue = if (highlighted) (if (accent != null) 1.07f else 1.045f) else 1f,
+        targetValue = if (highlighted) focusedScale else 1f,
         animationSpec = tween(180),
         label = "Big Picture card focus"
     )
-    val shape = RoundedCornerShape((cornerRadius * scale).dp)
+    val shape = RoundedCornerShape(cornerRadius)
     val titleReveal by animateFloatAsState(
         targetValue = if (focused && !focusTitle.isNullOrBlank()) 1f else 0f,
         animationSpec = tween(if (focused) 250 else 200),
         label = "Big Picture focused poster title"
     )
-    Column(Modifier.width(width)) {
+    Column(Modifier.width(width).zIndex(if (highlighted) 1f else 0f)) {
         Box(
             modifier
                 .size(width, height)
-                .zIndex(if (highlighted) 1f else 0f)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -181,7 +189,13 @@ internal fun BigPictureCard(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
-                    .padding(top = (10 * scale).dp, start = (2 * scale).dp, end = (2 * scale).dp)
+                    .layout { measurable, constraints ->
+                        // The title uses the shelf's bottom space without changing its row pitch.
+                        val title = measurable.measure(constraints.copy(minHeight = 0))
+                        val focusOverhang = height.toPx() * (focusedScale - 1f) / 2f
+                        layout(title.width, 0) { title.placeRelative(0, focusOverhang.toInt()) }
+                    }
+                    .padding(top = (6 * scale).dp, start = (2 * scale).dp, end = (2 * scale).dp)
                     .graphicsLayer {
                         alpha = titleReveal
                         translationY = ((1f - titleReveal) * 8f * scale).dp.toPx()

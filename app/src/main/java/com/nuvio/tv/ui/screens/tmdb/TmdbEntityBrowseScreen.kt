@@ -93,7 +93,7 @@ import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.screens.detail.drawDetailVignette
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -578,15 +578,15 @@ private fun EntityRailRow(
     }
 
     var focused by remember { mutableStateOf(false) }
-    val gutter = (BIG_PICTURE_GUTTER * scale).dp
+    val gutter = TvMediaRows.dp(TvMediaRows.GUTTER, scale)
     Column(
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }
     ) {
         Text(
             text = railTitle(rail),
             color = contentRowTitleColor(focused),
-            fontSize = (24 * scale).sp,
-            lineHeight = (29 * scale).sp,
+            fontSize = TvMediaRows.sp(32f, scale),
+            lineHeight = TvMediaRows.sp(38f, scale),
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(horizontal = gutter).semantics { heading() }
         )
@@ -630,10 +630,10 @@ private fun EntityRailRow(
                 contentPadding = PaddingValues(
                     start = gutter,
                     end = gutter,
-                    top = (31f * scale).dp,
-                    bottom = (51f * scale).dp
+                    top = TvMediaRows.dp(TvMediaRows.HEADING_GAP, scale),
+                    bottom = TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
                 ),
-                horizontalArrangement = Arrangement.spacedBy((21.6f * scale).dp)
+                horizontalArrangement = Arrangement.spacedBy(TvMediaRows.dp(TvMediaRows.CARD_GAP, scale))
             ) {
                 itemsIndexed(
                     items = rail.items,
@@ -651,8 +651,8 @@ private fun EntityRailRow(
                         item.id in watchedMovieIds
                     }
                     BigPictureCard(
-                        width = (260.4f * scale).dp,
-                        height = (391.2f * scale).dp,
+                        width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                        height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                         scale = scale,
                         modifier = Modifier.focusRequester(requester),
                         focusTitle = item.name,

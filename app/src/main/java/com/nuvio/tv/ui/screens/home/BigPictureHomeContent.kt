@@ -73,6 +73,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.domain.model.isPlaceholder
+import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.animateContentRowTo
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
@@ -411,11 +412,16 @@ internal fun BigPictureHomeContent(
                                 viewModel.requestLazyCatalogLoad(catalogRowLegacyKey(addonId, type, catalogId))
                             }
                         }
-                        val width = ((if (horizontal) 510f else BIG_PICTURE_POSTER_WIDTH) * scale).dp
-                        val height = ((if (horizontal) 297.6f else BIG_PICTURE_POSTER_HEIGHT) * scale).dp
+                        val (cardWidth, cardHeight) = when {
+                            chronological -> 510f to 297.6f
+                            horizontal -> TvMediaRows.LANDSCAPE_WIDTH to TvMediaRows.LANDSCAPE_HEIGHT
+                            else -> TvMediaRows.POSTER_WIDTH to TvMediaRows.POSTER_HEIGHT
+                        }
+                        val width = if (chronological) (cardWidth * scale).dp else TvMediaRows.dp(cardWidth, scale)
+                        val height = if (chronological) (cardHeight * scale).dp else TvMediaRows.dp(cardHeight, scale)
                         val shelfTitle = remember(row.title) { normalizeBigPictureShelfTitle(row.title) }
                         BigPictureShelf(
-                            shelfTitle, scale, state = rowState, gap = if (chronological) 33.6f else 21.6f,
+                            shelfTitle, scale, state = rowState, preserveWatchingGeometry = chronological,
                             horizontalBringIntoViewSpec = horizontalBringIntoView
                         ) {
                             itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
@@ -438,7 +444,12 @@ internal fun BigPictureHomeContent(
                                     BigPictureCard(
                                         width, height, scale,
                                         modifier = focus.onGloballyPositioned { bounds = it.boundsInWindow() },
-                                        cornerRadius = if (chronological) 21.6f else 14.4f,
+                                        cornerRadius = if (chronological) (21.6f * scale).dp else TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale),
+                                        focusedScale = when {
+                                            chronological -> 1.045f
+                                            horizontal -> TvMediaRows.LANDSCAPE_FOCUS_SCALE
+                                            else -> TvMediaRows.POSTER_FOCUS_SCALE
+                                        },
                                         keepFocusAppearance = optionsKey == card.key,
                                         focusTitle = card.title.takeIf { !horizontal && !ranked },
                                         onClick = {
@@ -560,15 +571,14 @@ internal fun BigPictureHomeContent(
                     BigPictureShelf(
                         stringResource(R.string.big_picture_explore_platforms),
                         scale,
-                        gap = 33.6f,
                         headingAlwaysBright = true,
                         horizontalBringIntoViewSpec = horizontalBringIntoView
                     ) {
                         items(StreamingPlatform.entries, key = { it.id }) { platform ->
                             val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
                             BigPictureCard(
-                                (510 * scale).dp,
-                                (297.6f * scale).dp,
+                                TvMediaRows.dp(TvMediaRows.LANDSCAPE_WIDTH, scale),
+                                TvMediaRows.dp(TvMediaRows.LANDSCAPE_HEIGHT, scale),
                                 scale,
                                 modifier = when {
                                     restoreKey == key -> Modifier.focusRequester(restoreFocus)
