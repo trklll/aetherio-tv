@@ -186,7 +186,7 @@ fun CompanyLogosSection(
                 .focusGroup(),
             state = listState,
             contentPadding = PaddingValues(vertical = layout.dp(3)),
-            horizontalArrangement = Arrangement.spacedBy(layout.dp(14))
+            horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
         ) {
             itemsIndexed(
                 items = companies,

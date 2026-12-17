@@ -200,7 +200,6 @@ fun CastSection(
     }
 
     val layout = currentBigPictureDetailLayout()
-    val itemWidth = layout.dp(194)
     val cardSize = layout.dp(159)
     val hasTitle = title.isNotBlank()
     val currentUpFocusRequester by rememberUpdatedState(upFocusRequester)
@@ -234,7 +233,7 @@ fun CastSection(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 color = NuvioTheme.colors.TextPrimary,
-                modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
+                modifier = Modifier.padding(horizontal = layout.shelfGutter)
             )
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
         }
@@ -262,18 +261,15 @@ fun CastSection(
                 }
                 .focusGroup(),
             state = listState,
-            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(6)),
-            horizontalArrangement = Arrangement.Start
+            contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.dp(6)),
+            horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
         ) {
-            val standardGap = layout.dp(25)
 
             if (leadingCast.isNotEmpty()) {
                 itemsIndexed(
                     items = leadingCast,
                     key = { index, member -> leadingCastLazyKey(index, member) }
                 ) { index, member ->
-                    val isLastLeading = member == leadingCast.last()
-                    val endPadding = if (isLastLeading && cast.isNotEmpty()) NuvioTheme.spacing.none else standardGap
                     val isRestoreTarget = member.tmdbId == restorePersonId
                     val isFirstItem = index == 0
                     val focusKey = "leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
@@ -283,13 +279,12 @@ fun CastSection(
                         remember(focusKey) { itemFocusRequesters.getOrPut(focusKey) { FocusRequester() } }
                     }
 
-                    Box(modifier = restoreItemModifier.padding(end = endPadding)) {
+                    Box(modifier = restoreItemModifier) {
                         CastMemberItem(
                             member = member,
                             modifier = Modifier
                                 .bigPictureRailFocusTarget(focusRequester)
                                 .then(itemFocusPropertiesModifier),
-                            itemWidth = itemWidth,
                             cardSize = cardSize,
                             onFocused = {
                                 onLastFocusedPersonKeyChange(focusKey)
@@ -299,25 +294,6 @@ fun CastSection(
                                 }
                             },
                             onClick = { onCastMemberClick(member) }
-                        )
-                    }
-                }
-            }
-
-            if (leadingCast.isNotEmpty() && cast.isNotEmpty()) {
-                item(key = CAST_ROLE_DIVIDER_ID) {
-                    Box(
-                        modifier = Modifier
-                            .width(standardGap)
-                            .height(cardSize),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(NuvioTheme.spacing.hairline)
-                                .height(layout.dp(72))
-                                .clip(CircleShape)
-                                .background(NuvioTheme.colors.Border.copy(alpha = 0.8f))
                         )
                     }
                 }
@@ -336,13 +312,12 @@ fun CastSection(
                     remember(focusKey) { itemFocusRequesters.getOrPut(focusKey) { FocusRequester() } }
                 }
 
-                Box(modifier = restoreItemModifier.padding(end = standardGap)) {
+                Box(modifier = restoreItemModifier) {
                     CastMemberItem(
                         member = member,
                         modifier = Modifier
                                 .bigPictureRailFocusTarget(focusRequester)
                             .then(itemFocusPropertiesModifier),
-                        itemWidth = itemWidth,
                         cardSize = cardSize,
                         onFocused = {
                             onLastFocusedPersonKeyChange(focusKey)
@@ -359,8 +334,6 @@ fun CastSection(
     }
 }
 
-private const val CAST_ROLE_DIVIDER_ID = "role_divider"
-
 private fun castMemberWindowId(member: MetaCastMember, leading: Boolean): String {
     val prefix = if (leading) "leading" else "cast"
     return "$prefix:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
@@ -370,9 +343,8 @@ private fun castWindowIds(
     leadingCast: List<MetaCastMember>,
     cast: List<MetaCastMember>,
 ): List<String> {
-    val ids = ArrayList<String>(leadingCast.size + cast.size + 1)
+    val ids = ArrayList<String>(leadingCast.size + cast.size)
     leadingCast.forEach { member -> ids += castMemberWindowId(member, leading = true) }
-    if (leadingCast.isNotEmpty() && cast.isNotEmpty()) ids += CAST_ROLE_DIVIDER_ID
     cast.forEach { member -> ids += castMemberWindowId(member, leading = false) }
     return ids
 }
@@ -390,12 +362,10 @@ private fun castLazyKeyAt(
     leadingCast: List<MetaCastMember>,
     cast: List<MetaCastMember>,
 ): Any? {
-    val hasDivider = leadingCast.isNotEmpty() && cast.isNotEmpty()
     return when {
         index < leadingCast.size -> leadingCast.getOrNull(index)?.let { leadingCastLazyKey(index, it) }
-        hasDivider && index == leadingCast.size -> CAST_ROLE_DIVIDER_ID
         else -> {
-            val castIndex = index - leadingCast.size - if (hasDivider) 1 else 0
+            val castIndex = index - leadingCast.size
             cast.getOrNull(castIndex)?.let { castMemberLazyKey(castIndex, it) }
         }
     }
@@ -434,7 +404,6 @@ private fun resolveCastFocusRequester(
 private fun CastMemberItem(
     member: MetaCastMember,
     modifier: Modifier = Modifier,
-    itemWidth: Dp = 150.dp,
     cardSize: Dp = 100.dp,
     onFocused: () -> Unit = {},
     onClick: () -> Unit = {}
@@ -470,7 +439,7 @@ private fun CastMemberItem(
     }
 
     Column(
-        modifier = Modifier.width(itemWidth),
+        modifier = Modifier.width(cardSize),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // The visible name/character live in the sibling Column below and the portrait carries the

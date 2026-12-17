@@ -49,7 +49,7 @@ import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.trailer.TrailerService
 import com.nuvio.tv.core.util.withAppLocale
 import com.nuvio.tv.core.util.isUnreleased
-import com.nuvio.tv.core.util.selectEpisodeReleaseValue
+import com.nuvio.tv.core.util.parseEpisodeReleaseLocalDate
 import java.time.LocalDate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -1720,8 +1720,15 @@ class MetaDetailsViewModel @Inject constructor(
             }
             ?: return meta
 
-        val isSeries = meta.apiType in listOf("series", "tv")
-        val needsEpisodes = settings.useEpisodes && isSeries
+        val seasonsToEnrich = if (tmdbContentType == ContentType.SERIES) {
+            meta.videos.asSequence()
+                .filter { settings.useEpisodes || parseEpisodeReleaseLocalDate(it.released) == null }
+                .mapNotNull { it.season }
+                .distinct()
+                .toList()
+        } else {
+            emptyList()
+        }
 
         // Fetch main enrichment and episode enrichment in parallel.
         val (enrichment, episodeMap) = coroutineScope {
@@ -1732,12 +1739,11 @@ class MetaDetailsViewModel @Inject constructor(
                     language = settings.language
                 )
             }
-            val episodes = if (needsEpisodes) {
+            val episodes = if (seasonsToEnrich.isNotEmpty()) {
                 async(Dispatchers.IO) {
-                    val seasonNumbers = meta.videos.mapNotNull { it.season }.distinct()
                     tmdbMetadataService.fetchEpisodeEnrichment(
                         tmdbId = tmdbId,
-                        seasonNumbers = seasonNumbers,
+                        seasonNumbers = seasonsToEnrich,
                         language = settings.language
                     )
                 }
@@ -1829,11 +1835,7 @@ class MetaDetailsViewModel @Inject constructor(
                     video.copy(
                         title = if (settings.useEpisodes) ep?.title ?: video.title else video.title,
                         overview = if (settings.useEpisodes) ep?.overview ?: video.overview else video.overview,
-                        released = selectEpisodeReleaseValue(
-                            addonReleased = video.released,
-                            tmdbAirDate = ep?.airDate,
-                            useTmdbReleaseDates = false
-                        ),
+                        tmdbAirDate = ep?.airDate ?: video.tmdbAirDate,
                         thumbnail = if (settings.useEpisodes) ep?.thumbnail ?: video.thumbnail else video.thumbnail,
                         runtime = if (settings.useEpisodes) ep?.runtimeMinutes ?: video.runtime else video.runtime
                     )

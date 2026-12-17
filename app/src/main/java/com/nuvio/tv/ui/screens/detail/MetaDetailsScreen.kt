@@ -1910,7 +1910,7 @@ private fun MetaDetailsContent(
     val seriesMarkedWatched = isSeries && regularSeasons.isNotEmpty() && regularSeasons.all(isSeasonFullyWatched)
     val hasCastSection = directorWriterMembers.isNotEmpty() || normalCastMembers.isNotEmpty()
     val hasMoreLikeThisSection = moreLikeThis.isNotEmpty()
-    val hasTrailerSection = remember(meta.trailers) { meta.trailers.any { !it.ytId.isNullOrBlank() } }
+    val hasTrailerSection = !isSeries && meta.trailers.any { !it.ytId.isNullOrBlank() }
     val showEpisodeImdbRatings = detailImdbRatingsVisibility.showEpisodeRatings
     val visibleEpisodeImdbRatings = remember(
         episodeImdbRatings,
@@ -3059,8 +3059,8 @@ private fun MetaDetailsContent(
                             }
                             DetailShelf.COMPANIES -> {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = layout.gutter),
-                                    horizontalArrangement = Arrangement.spacedBy(layout.dp(18))
+                                    Modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter),
+                                    horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
                                 ) {
                                     if (meta.networks.isNotEmpty()) {
                                         CompanyLogosSection(
@@ -3132,7 +3132,8 @@ private fun MetaDetailsContent(
 
         } // End of the backdrop source; the overlay samples it as a sibling.
 
-        openEpisodeDescription?.let { (episode, requester) ->
+        openEpisodeDescription?.let { (openedEpisode, requester) ->
+            val episode = meta.videos.firstOrNull { it.id == openedEpisode.id } ?: openedEpisode
             EpisodeDescriptionOverlay(episode, meta, detailGlassHazeForOverlay) {
                 openEpisodeDescription = null
                 coroutineScope.launch { requester.requestFocusAfterFrames() }

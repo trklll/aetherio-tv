@@ -65,6 +65,7 @@ fun EpisodeRatingsSection(
     ratingsGridFocusRequester: FocusRequester? = null,
     onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
+    val layout = currentBigPictureDetailLayout()
     var seasonTabsHaveFocus by remember { mutableStateOf(false) }
     var episodeRatingsHaveFocus by remember { mutableStateOf(false) }
     val rowHasFocus = seasonTabsHaveFocus || episodeRatingsHaveFocus
@@ -142,7 +143,7 @@ fun EpisodeRatingsSection(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = contentRowTitleColor(rowHasFocus),
-                modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
+                modifier = Modifier.padding(horizontal = layout.shelfGutter)
             )
         }
 
@@ -152,7 +153,7 @@ fun EpisodeRatingsSection(
                     text = stringResource(R.string.ratings_loading),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.TextSecondary,
-                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.md)
+                    modifier = Modifier.padding(horizontal = layout.shelfGutter, vertical = NuvioTheme.spacing.md)
                 )
             }
             error != null -> {
@@ -160,7 +161,7 @@ fun EpisodeRatingsSection(
                     text = error,
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.TextSecondary,
-                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.md)
+                    modifier = Modifier.padding(horizontal = layout.shelfGutter, vertical = NuvioTheme.spacing.md)
                 )
             }
             seasonNumbers.isEmpty() -> {
@@ -168,7 +169,7 @@ fun EpisodeRatingsSection(
                     text = stringResource(R.string.ratings_unavailable),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.TextSecondary,
-                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.md)
+                    modifier = Modifier.padding(horizontal = layout.shelfGutter, vertical = NuvioTheme.spacing.md)
                 )
             }
             else -> {
@@ -181,7 +182,7 @@ fun EpisodeRatingsSection(
                         }
                         .focusRestorer { selectedSeasonRequester }
                         .focusGroup(),
-                    contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(seasonNumbers, key = { it }) { season ->
@@ -241,7 +242,7 @@ fun EpisodeRatingsSection(
                     text = stringResource(R.string.ratings_season_summary, selectedSeason, episodesForSeason.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = NuvioTheme.colors.TextTertiary,
-                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xxs)
+                    modifier = Modifier.padding(horizontal = layout.shelfGutter, vertical = NuvioTheme.spacing.xxs)
                 )
 
                 NuvioLazyRow(
@@ -254,8 +255,8 @@ fun EpisodeRatingsSection(
                         .focusRequester(effectiveRatingsGridFocusRequester)
                         .focusRestorer(firstEpisodeRatingFocusRequester)
                         .focusGroup(),
-                    contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
                 ) {
                     items(seasonRatings, key = { "${it.seasonNumber}:${it.episodeNumber}" }) { episodeRating ->
                         val isFirstEpisode = episodeRating == seasonRatings.firstOrNull()

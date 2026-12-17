@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -87,7 +88,10 @@ internal fun EpisodeDescriptionCard(
         label = "episodeDescriptionTint"
     )
     val shape = RoundedCornerShape(layout.dp(16))
-    val date = remember(episode.released) { episode.released?.let(::formatEpisodeCardDate).orEmpty() }
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(episode.released, episode.tmdbAirDate, locale) {
+        formatEpisodeCardDate(episode, locale)
+    }
 
     LightweightCard(
         onClick = onClick,
@@ -141,7 +145,7 @@ internal fun EpisodeDescriptionCard(
                 minLines = 5, maxLines = 5, overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
-                if (date.isNotEmpty()) {
+                if (date != null) {
                     Text(date, style = detailTextStyle(16, 19), color = episodeSecondary)
                 }
                 ageRating?.takeIf { it.isNotBlank() }?.let {
@@ -170,7 +174,10 @@ internal fun EpisodeDescriptionOverlay(
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val title = episode.title.localizeEpisodeTitle(context)
-    val date = episode.released?.let(::formatEpisodeCardDate)?.takeIf { it.isNotBlank() }
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(episode.released, episode.tmdbAirDate, locale) {
+        formatEpisodeCardDate(episode, locale)
+    }
     val runtime = episode.runtime?.takeIf { it > 0 }?.let { formatRuntime(it.toString()) }
     val rating = meta.ageRating?.takeIf { it.isNotBlank() }
     val country = remember(meta.country, context) {

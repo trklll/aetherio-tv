@@ -56,7 +56,7 @@ internal fun DetailReviews(
     Text(
         stringResource(R.string.big_picture_detail_reviews_subtitle),
         style = detailTextStyle(12, 16), color = Color.White.copy(alpha = 0.42f),
-        modifier = Modifier.padding(start = layout.gutter, top = layout.dp(6), bottom = layout.dp(12))
+        modifier = Modifier.padding(start = layout.shelfGutter, top = layout.dp(6), bottom = layout.dp(12))
     )
     NuvioLazyRow(
         state = listState,
@@ -64,8 +64,8 @@ internal fun DetailReviews(
             rowHasFocus = state.hasFocus
             onRowFocusChanged(state.hasFocus)
         },
-        contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(5)),
-        horizontalArrangement = Arrangement.spacedBy(layout.dp(10))
+        contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.dp(5)),
+        horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
     ) {
         itemsIndexed(reviews, key = { _, review -> review.id }) { index, review ->
             val text = review.content.orEmpty().replace(reviewWhitespace, " ").trim()

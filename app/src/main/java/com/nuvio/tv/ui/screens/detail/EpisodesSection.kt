@@ -73,7 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.Popup
-import com.nuvio.tv.core.util.parseEpisodeReleaseLocalDate
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -97,7 +96,6 @@ import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.player.playerGlassSurface
 import androidx.compose.ui.draw.shadow
-import java.util.Locale
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 
@@ -258,7 +256,7 @@ fun SeasonTabs(
             }
             .focusGroup(),
         state = lazyListState,
-        contentPadding = PaddingValues(start = layout.gutter, end = layout.gutter, top = layout.dp(4), bottom = layout.dp(32)),
+        contentPadding = PaddingValues(start = layout.shelfGutter, end = layout.shelfGutter, top = layout.dp(4), bottom = layout.dp(32)),
         horizontalArrangement = Arrangement.spacedBy(layout.dp(10))
     ) {
         items(sortedSeasons, key = { it }) { season ->
@@ -542,10 +540,10 @@ internal fun EpisodesRow(
             },
         state = lazyListState,
         contentPadding = PaddingValues(
-            horizontal = layout.gutter,
+            horizontal = layout.shelfGutter,
             vertical = layout.dp(4)
         ),
-        horizontalArrangement = Arrangement.spacedBy(layout.dp(22))
+        horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
     ) {
         itemsIndexed(
             items = dedupedEpisodes,
@@ -992,14 +990,6 @@ fun SeasonOptionsDialog(
             }
         }
     }
-}
-
-internal fun formatEpisodeCardDate(isoDate: String): String {
-    val locale = Locale.getDefault()
-    val bestPattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMMy")
-    val formatter = java.time.format.DateTimeFormatter.ofPattern(bestPattern, locale)
-    val localDate = parseEpisodeReleaseLocalDate(isoDate) ?: return ""
-    return formatter.format(localDate)
 }
 
 private fun isSelectKey(keyCode: Int): Boolean {

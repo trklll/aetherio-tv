@@ -181,8 +181,8 @@ fun TrailerSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = layout.dp(4)),
-            horizontalArrangement = Arrangement.spacedBy(layout.dp(22))
+            contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.dp(4)),
+            horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
         ) {
             itemsIndexed(
                 items = trailerItems,

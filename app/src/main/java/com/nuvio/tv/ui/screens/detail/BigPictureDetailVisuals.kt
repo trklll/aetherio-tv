@@ -60,6 +60,8 @@ internal data class BigPictureDetailLayout(val scale: Float) {
     fun sp(cssPx: Number) = (cssPx.toFloat() * scale).sp
 
     val gutter get() = dp(32)
+    val shelfGutter get() = dp(54)
+    val shelfItemGap get() = dp(27)
     val rowGap get() = dp(75)
     /** Big Picture detail heroes leave the first content row peeking below. */
     fun heroHeight(viewportHeight: Dp): Dp =
@@ -331,7 +333,7 @@ private fun DetailCreditText(label: String, value: String) {
 internal fun DetailRowTitle(title: String, modifier: Modifier = Modifier, focused: Boolean = false) {
     val layout = currentBigPictureDetailLayout()
     Text(
-        title, modifier = modifier.fillMaxWidth().padding(horizontal = layout.gutter),
+        title, modifier = modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter),
         style = detailTextStyle(20, 22, FontWeight.Bold),
         color = contentRowTitleColor(focused)
     )
