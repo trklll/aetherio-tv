@@ -55,9 +55,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -582,6 +585,7 @@ internal fun EpisodesRow(
                     requesters[target.id]?.requestFocusAfterFrames(frames = 1)
                 }
             }
+            var thumbnailBounds by remember(episode.id) { mutableStateOf<Rect?>(null) }
             var thumbnailFocused by remember(episode.id) { mutableStateOf(false) }
             val focusEnabled = restoreEpisodeId.isNullOrBlank() || isRestoreTarget
             Box {
@@ -593,6 +597,7 @@ internal fun EpisodesRow(
                         blurUnwatched = blurUnwatchedEpisodes,
                         layout = layout,
                         fallbackImage = fallbackImage,
+                        modifier = Modifier.onGloballyPositioned { thumbnailBounds = it.boundsInWindow() },
                         onClick = { onEpisodeManualPlayClick(episode) },
                         onLongPress = episodeOnLongPress,
                         upFocusRequester = upFocusRequester,
@@ -628,6 +633,7 @@ internal fun EpisodesRow(
                     }
                     DetailEpisodeMenu(
                         episode = episode,
+                        anchor = thumbnailBounds,
                         isWatched = isMarkedWatched || progress?.isCompleted() == true,
                         pending = episodePendingKey(episode) in episodeWatchedPendingKeys,
                         isSeasonFullyWatched = isSeasonFullyWatched,
@@ -665,6 +671,7 @@ internal fun EpisodesRow(
 @Composable
 private fun DetailEpisodeMenu(
     episode: Video,
+    anchor: Rect?,
     isWatched: Boolean,
     pending: Boolean,
     isSeasonFullyWatched: Boolean,
@@ -684,7 +691,7 @@ private fun DetailEpisodeMenu(
     onShowComments: () -> Unit
 ) {
     val first = remember(episode.id) { FocusRequester() }
-    DetailContextMenu(onDismiss = onDismiss, firstItem = first) {
+    DetailContextMenu(onDismiss = onDismiss, firstItem = first, anchor = anchor) {
         DetailMenuItem(
             icon = if (isWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
             label = stringResource(if (isWatched) R.string.episodes_mark_unwatched else R.string.episodes_mark_watched),
@@ -752,6 +759,7 @@ private fun EpisodeCard(
     blurUnwatched: Boolean = false,
     layout: BigPictureDetailLayout,
     fallbackImage: String?,
+    modifier: Modifier,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     upFocusRequester: FocusRequester?,
@@ -803,7 +811,7 @@ private fun EpisodeCard(
                 onClick()
             }
         },
-        modifier = Modifier
+        modifier = modifier
             .width(cardWidth)
             .graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 1f)

@@ -2335,6 +2335,7 @@ private fun MetaDetailsContent(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF1E1E1E))
+            .contextMenuScrim(glassOverlayRegistry.menuAnchor)
             .onPreviewKeyEvent { randomEpisodePlaybackPending }
     ) {
         CompositionLocalProvider(

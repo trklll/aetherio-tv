@@ -22,6 +22,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
@@ -73,7 +74,11 @@ internal data class BigPictureDetailLayout(val scale: Float) {
         (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
 }
 
-internal class DetailMenuPosition(private val margin: Int, private val gap: Int) : PopupPositionProvider {
+internal class DetailMenuPosition(
+    private val margin: Int,
+    private val gap: Int,
+    private val anchor: Rect?
+) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -82,24 +87,25 @@ internal class DetailMenuPosition(private val margin: Int, private val gap: Int)
     ): IntOffset {
         val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
         val maxY = (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)
-        val right = anchorBounds.right + gap
-        val left = anchorBounds.left - popupContentSize.width - gap
+        val bounds = anchor?.let { IntRect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+            ?: anchorBounds
+        val right = bounds.right + gap
+        val left = bounds.left - popupContentSize.width - gap
         val side = if (layoutDirection == LayoutDirection.Rtl) {
             listOf(left, right).firstOrNull { it in margin..maxX }
         } else {
             listOf(right, left).firstOrNull { it in margin..maxX }
         }
-        val x = side ?: anchorBounds.right - popupContentSize.width
-        val y = if (side == null) anchorBounds.bottom + gap else anchorBounds.top - gap
+        val x = side ?: bounds.right - popupContentSize.width
+        val y = if (side == null) bounds.bottom + gap else bounds.top
         return IntOffset(x.coerceIn(margin, maxX), y.coerceIn(margin, maxY))
     }
 }
 
 @Composable
-internal fun detailMenuPosition(): DetailMenuPosition {
-    val layout = currentBigPictureDetailLayout()
+internal fun detailMenuPosition(layout: BigPictureDetailLayout, anchor: Rect?): DetailMenuPosition {
     return with(LocalDensity.current) {
-        DetailMenuPosition(layout.dp(10).roundToPx(), layout.dp(8).roundToPx())
+        DetailMenuPosition(layout.dp(16).roundToPx(), layout.dp(20).roundToPx(), anchor)
     }
 }
 

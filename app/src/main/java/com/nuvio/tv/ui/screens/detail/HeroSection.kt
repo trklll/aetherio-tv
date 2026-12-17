@@ -49,6 +49,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import com.nuvio.tv.bigPictureRailFocusTarget
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,6 +61,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -159,6 +162,7 @@ internal fun HeroContentSection(
     val firstMenuItem = remember { FocusRequester() }
     val synopsisFocus = remember { FocusRequester() }
     val canReadMore = (meta.description?.length ?: 0) > 180
+    var menuAnchor by remember(meta.id) { mutableStateOf<Rect?>(null) }
     var menuOpen by remember(meta.id) { mutableStateOf(false) }
     var pickLogo by remember(meta.id) { mutableStateOf<Boolean?>(null) }
     var synopsisFocused by remember { mutableStateOf(false) }
@@ -256,7 +260,9 @@ internal fun HeroContentSection(
                         DetailHeroIcon(
                             icon = Icons.Rounded.MoreHoriz,
                             label = stringResource(R.string.big_picture_detail_options),
-                modifier = enterContent.bigPictureRailFocusTarget(menuFocus).onFocusChanged {
+                modifier = enterContent
+                                .onGloballyPositioned { menuAnchor = it.boundsInWindow() }
+                                .bigPictureRailFocusTarget(menuFocus).onFocusChanged {
                                 if (it.isFocused) onHeroActionFocused()
                             },
                             onClick = { menuOpen = true }
@@ -266,7 +272,7 @@ internal fun HeroContentSection(
                                 menuOpen = false
                                 runCatching { menuFocus.requestFocus() }
                             }
-                            DetailContextMenu(onDismiss = ::closeMenu, firstItem = firstMenuItem) {
+                            DetailContextMenu(onDismiss = ::closeMenu, firstItem = firstMenuItem, anchor = menuAnchor) {
                                 DetailMenuItem(
                                     icon = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
                                     label = stringResource(
@@ -409,24 +415,24 @@ internal fun DetailMenuItem(
 ) {
     val layout = currentBigPictureDetailLayout()
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(layout.dp(10))
-    val contentColor = Color.White.copy(alpha = if (enabled) 0.9f else 0.45f)
+    val shape = CircleShape
+    val contentColor = if (focused) Color(0xFF141414) else Color.White.copy(alpha = if (enabled) 1f else 0.45f)
     Row(
-        modifier.fillMaxWidth().height(layout.dp(44))
+        modifier.fillMaxWidth().height(layout.dp(71))
             .onFocusChanged { focused = it.isFocused }
-            .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.Transparent, shape)
+            .background(if (focused) Color(0xFFEEEEEE) else Color.Transparent, shape)
             .semantics { contentDescription = label }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = layout.dp(10)),
+            .padding(horizontal = layout.dp(20)),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(icon, null, Modifier.size(layout.dp(28)), tint = contentColor)
+        Spacer(Modifier.width(layout.dp(18)))
         Text(
             label, Modifier.weight(1f), color = contentColor,
-            style = detailTextStyle(16, 18, FontWeight.SemiBold),
+            style = detailTextStyle(24, 27, FontWeight.Medium).copy(shadow = null),
             maxLines = 2, overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.width(layout.dp(9)))
-        Icon(icon, null, Modifier.size(layout.dp(19)), tint = contentColor)
     }
 }
 

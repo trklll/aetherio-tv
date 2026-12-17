@@ -78,10 +78,9 @@ import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
-import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
 import com.nuvio.tv.ui.screens.detail.DetailContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailMenuItem
-import com.nuvio.tv.ui.screens.detail.LocalBigPictureDetailLayout
+import com.nuvio.tv.ui.screens.detail.contextMenuScrim
 import com.nuvio.tv.ui.screens.platform.cardArt
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioQualityPolicy
@@ -177,6 +176,7 @@ internal fun BigPictureHomeContent(
     val openRail = LocalBigPictureOpenRail.current
     val horizontalBringIntoView = LocalBringIntoViewSpec.current
     var optionsKey by remember { mutableStateOf<String?>(null) }
+    var optionsAnchor by remember { mutableStateOf<Rect?>(null) }
     var removedWatchingCard by remember { mutableStateOf<RemovedWatchingCard?>(null) }
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var focusedRow by rememberSaveable { mutableStateOf<String?>(null) }
@@ -232,7 +232,7 @@ internal fun BigPictureHomeContent(
         rotation++
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().contextMenuScrim(optionsAnchor.takeIf { optionsKey != null })) {
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
         val heroHeight = (maxHeight * 0.05f + (95 * scale).dp) +
             minOf(maxHeight * 0.744f, (768 * scale).dp)
@@ -463,7 +463,12 @@ internal fun BigPictureHomeContent(
                                         },
                                         onLongClick = when {
                                             loading -> null
-                                            watching != null -> { { optionsKey = card.key } }
+                                            watching != null -> {
+                                                {
+                                                    optionsAnchor = bounds
+                                                    optionsKey = card.key
+                                                }
+                                            }
                                             meta != null && payload is ModernPayload.Catalog -> {
                                                 { onCatalogItemLongPress(meta, payload.addonBaseUrl) }
                                             }
@@ -500,37 +505,36 @@ internal fun BigPictureHomeContent(
                                             deferredRestoreRow = row.key
                                             restoreKey = card.key
                                         }
-                                        CompositionLocalProvider(LocalBigPictureDetailLayout provides BigPictureDetailLayout(scale)) {
-                                            ContinueWatchingContextMenu(
-                                                item = watching,
-                                                hazeState = menuHaze,
-                                                showPlayManually = showContinueWatchingManualPlayOption,
-                                                onDismiss = ::closeMenu,
-                                                onRemove = {
-                                                    rowToAlign = null
-                                                    removedWatchingCard = RemovedWatchingCard(row.key, card.key, index)
-                                                    optionsKey = null
-                                                    viewModel.onEvent(watching.removeFromContinueWatchingEvent())
-                                                },
-                                                onDetails = {
-                                                    closeMenu()
-                                                    HeroBackdropState.update(null)
-                                                    onNavigateToDetail(watching.contentId(), watching.contentType(), "")
-                                                },
-                                                onStartFromBeginning = {
-                                                    closeMenu()
-                                                    onContinueWatchingStartFromBeginning(watching)
-                                                },
-                                                onPlayManually = {
-                                                    closeMenu()
-                                                    onContinueWatchingPlayManually(watching)
-                                                },
-                                                onMarkWatched = {
-                                                    closeMenu()
-                                                    viewModel.onEvent(HomeEvent.OnMarkContinueWatchingWatched(watching))
-                                                }
-                                            )
-                                        }
+                                        ContinueWatchingContextMenu(
+                                            item = watching,
+                                            hazeState = menuHaze,
+                                            anchor = optionsAnchor,
+                                            showPlayManually = showContinueWatchingManualPlayOption,
+                                            onDismiss = ::closeMenu,
+                                            onRemove = {
+                                                rowToAlign = null
+                                                removedWatchingCard = RemovedWatchingCard(row.key, card.key, index)
+                                                optionsKey = null
+                                                viewModel.onEvent(watching.removeFromContinueWatchingEvent())
+                                            },
+                                            onDetails = {
+                                                closeMenu()
+                                                HeroBackdropState.update(null)
+                                                onNavigateToDetail(watching.contentId(), watching.contentType(), "")
+                                            },
+                                            onStartFromBeginning = {
+                                                closeMenu()
+                                                onContinueWatchingStartFromBeginning(watching)
+                                            },
+                                            onPlayManually = {
+                                                closeMenu()
+                                                onContinueWatchingPlayManually(watching)
+                                            },
+                                            onMarkWatched = {
+                                                closeMenu()
+                                                viewModel.onEvent(HomeEvent.OnMarkContinueWatchingWatched(watching))
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -635,6 +639,7 @@ internal fun BigPictureHomeContent(
 private fun ContinueWatchingContextMenu(
     item: ContinueWatchingItem,
     hazeState: HazeState?,
+    anchor: Rect?,
     showPlayManually: Boolean,
     onDismiss: () -> Unit,
     onRemove: () -> Unit,
@@ -645,7 +650,7 @@ private fun ContinueWatchingContextMenu(
 ) {
     val canPlay = LocalPlaybackAvailability.current.canStream(item)
     val firstItem = remember { FocusRequester() }
-    DetailContextMenu(onDismiss, firstItem, hazeState) {
+    DetailContextMenu(onDismiss, firstItem, hazeState, anchor) {
         DetailMenuItem(
             Icons.Default.Info,
             stringResource(R.string.cw_action_go_to_details),
