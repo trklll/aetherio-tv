@@ -518,57 +518,7 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
     }
 }
 
-internal fun PlayerRuntimeController.loadSavedProgressFor(season: Int?, episode: Int?) {
-    val isCloudLibraryPlayback = contentType.equals("cloud", ignoreCase = true)
-    val progressContentId = contentId
-    if (!isCloudLibraryPlayback && progressContentId == null) return
-
-    scope.launch {
-        pendingResumeProgress = null
-        val local = if (isCloudLibraryPlayback) {
-            loadCloudLibraryResumeProgress()
-        } else if (season != null && episode != null) {
-            watchProgressRepository.getEpisodeProgress(
-                progressContentId!!,
-                season,
-                episode,
-                profileId
-            ).firstOrNull()
-        } else {
-            watchProgressRepository.getProgress(progressContentId!!, profileId).firstOrNull()
-        }
-        val progress = newerServerProgress(local)
-
-        progress?.let { saved ->
-
-            if (saved.isInProgress()) {
-                pendingResumeProgress = saved
-                if (isUsingMpvEngine()) {
-                    _uiState.update { it.copy(pendingSeekPosition = null) }
-                    mpvView?.let { view ->
-                        applyPendingMpvSeekIfNeeded(view)
-                    }
-                } else {
-                    _exoPlayer?.let { player ->
-                        if (player.playbackState == Player.STATE_READY) {
-                            tryApplyPendingResumeProgress(player)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Suspend variant of [loadSavedProgressFor] that completes the DB read inline
- * instead of launching a fire-and-forget coroutine.
- *
- * This MUST be called **before** [initializePlayer] inside [preparePlaybackBeforeStart]
- * so that [pendingResumeProgress] is guaranteed to be set by the time ExoPlayer's
- * `STATE_READY` callback fires.  The fire-and-forget version races against the
- * player lifecycle and can lose the resume position entirely.
- */
+// Read progress before initializing the player so its first ready callback can resume playback.
 internal suspend fun PlayerRuntimeController.loadSavedProgressSuspend(season: Int?, episode: Int?) {
     val isCloudLibraryPlayback = contentType.equals("cloud", ignoreCase = true)
     val progressContentId = contentId

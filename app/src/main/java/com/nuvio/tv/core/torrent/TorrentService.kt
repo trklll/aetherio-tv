@@ -80,11 +80,11 @@ class TorrentService @Inject constructor(
         filename: String? = null,
         trackers: List<String> = emptyList()
     ): String = withContext(Dispatchers.IO) {
-        startMutex.withLock { startStreamLocked(infoHash, fileIdx, filename, trackers) }
+        withEngineLock { startStreamLocked(infoHash, fileIdx, filename, trackers) }
     }
 
     suspend fun clearCache(): TorrentCacheClearResult = withContext(Dispatchers.IO) {
-        startMutex.withLock {
+        withEngineLock {
             check(_state.value !is TorrentState.Streaming && _state.value !is TorrentState.Connecting) {
                 "Torrent cache cannot be cleared during active playback"
             }
@@ -129,7 +129,8 @@ class TorrentService @Inject constructor(
             "start phase=accepted hash=${diagnosticId(infoHash)} fileIndex=${fileIdx ?: -1} " +
                 "filenameHint=${!filename.isNullOrBlank()} requestTrackers=${trackers.size}"
         )
-        stopStreamNow(shutdownEngine = false)
+        stopDetachedStream(detachActiveStream())
+        currentCoroutineContext().ensureActive()
         val generation = beginStreamGeneration()
 
         var activeEngine: NuvioEngine? = null
@@ -223,17 +224,34 @@ class TorrentService @Inject constructor(
     }
 
     private fun scheduleStop(shutdownEngine: Boolean) {
-        val detached = detachActiveStream()
-        val previousCleanup = cleanupJob
-        cleanupJob = scope.launch {
-            previousCleanup?.join()
-            cleanupDetachedStream(detached, shutdownEngine)
+        synchronized(lifecycleLock) {
+            val detached = detachActiveStream()
+            val previousCleanup = cleanupJob
+            cleanupJob = scope.launch {
+                previousCleanup?.join()
+                startMutex.withLock {
+                    if (shutdownEngine) {
+                        // Startup may have created the engine before it noticed cancellation.
+                        closeEngine(engine)
+                    } else {
+                        stopDetachedStream(detached)
+                    }
+                }
+            }
         }
     }
 
-    private suspend fun stopStreamNow(shutdownEngine: Boolean) {
-        cleanupJob?.join()
-        cleanupDetachedStream(detachActiveStream(), shutdownEngine)
+    private suspend fun <T> withEngineLock(action: suspend () -> T): T {
+        while (true) {
+            // A queued stop needs the same mutex, so join it before acquiring the mutex.
+            val cleanup = synchronized(lifecycleLock) { cleanupJob }
+            cleanup?.join()
+            startMutex.withLock {
+                if (synchronized(lifecycleLock) { cleanupJob === cleanup }) {
+                    return action()
+                }
+            }
+        }
     }
 
     private fun detachActiveStream(): DetachedStream {
@@ -270,11 +288,8 @@ class TorrentService @Inject constructor(
         return detached?.first
     }
 
-    private suspend fun cleanupDetachedStream(detached: DetachedStream, shutdownEngine: Boolean) {
+    private suspend fun stopDetachedStream(detached: DetachedStream) {
         detached.streamId?.let { streamId -> stopPreparedStream(detached.engine, streamId) }
-        if (shutdownEngine) {
-            closeEngine(detached.engine)
-        }
     }
 
     private suspend fun cleanupFailedStart(
@@ -286,7 +301,7 @@ class TorrentService @Inject constructor(
     ) {
         if (attached) {
             detachGenerationIfCurrent(generation, terminalState)?.let { detached ->
-                cleanupDetachedStream(detached, shutdownEngine = false)
+                stopDetachedStream(detached)
             }
         } else {
             preparedStream?.let { stream -> stopPreparedStream(activeEngine, stream.id) }

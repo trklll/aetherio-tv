@@ -75,7 +75,9 @@ internal fun PlayerRuntimeController.startInitialPlaybackIfNeeded() {
                             R.string.player_error_failed_start_torrent,
                             e.message ?: context.getString(R.string.error_unknown)
                         ),
-                        showLoadingOverlay = false
+                        isBuffering = false,
+                        showLoadingOverlay = false,
+                        loadingProgress = null
                     )
                 }
             }

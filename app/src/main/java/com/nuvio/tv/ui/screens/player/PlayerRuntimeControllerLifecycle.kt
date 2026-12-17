@@ -71,6 +71,9 @@ internal fun PlayerRuntimeController.releasePlayer(
     seekSourceLogJob = null
     frameRateProbeJob?.cancel()
     cancelAfrPreflight()
+    playbackInitializationJob?.cancel()
+    playbackInitializationJob = null
+    mpvInitializationInProgress = false
     hideStreamSourceIndicatorJob?.cancel()
     hideStreamSourceIndicatorJob = null
     _uiState.update { it.copy(showStreamSourceIndicator = false) }

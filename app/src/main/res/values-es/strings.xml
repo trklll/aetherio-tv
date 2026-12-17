@@ -3206,6 +3206,7 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <!-- Torrent service / TorrServer binary errors -->
 
     <!-- Player runtime: stream / external link errors -->
+    <string name="player_torrent_start_timeout">El torrent tardó demasiado en arrancar. Prueba con otra fuente.</string>
     <string name="player_torrent_starting_engine">Iniciando motor P2P…</string>
     <string name="player_torrent_rebuffer_status">%1$s en búfer</string>
     <string name="player_stream_error_invalid_external_url">URL externa no válida</string>

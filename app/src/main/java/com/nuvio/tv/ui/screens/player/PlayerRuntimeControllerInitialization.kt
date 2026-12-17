@@ -80,6 +80,7 @@ import com.nuvio.tv.data.local.LibassRenderMode
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.repository.PlaybackIssueErrorInput
 import com.nuvio.tv.domain.model.Subtitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -173,7 +174,8 @@ internal fun PlayerRuntimeController.initializePlayer(
     mpvMediaLoadPrepared = false
     val afrPreflightToken = afrPreflightGate.token()
 
-    scope.launch {
+    playbackInitializationJob?.cancel()
+    playbackInitializationJob = scope.launch {
         try {
             if (allowEngineFailover) {
                 startupEngineFailoverTriggered = false
@@ -323,7 +325,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                     initializeMpvPlayer(url = url, headers = headers, allowEngineFailover = allowEngineFailover)
                     fetchAddonSubtitles()
                 } finally {
-                    mpvInitializationInProgress = false
+                    if (afrPreflightGate.isCurrent(afrPreflightToken)) {
+                        mpvInitializationInProgress = false
+                    }
                 }
                 return@launch
             }
@@ -1923,7 +1927,10 @@ internal fun PlayerRuntimeController.initializePlayer(
             if (!startupSubtitlePreparation.fetchCompleted) {
                 fetchAddonSubtitles()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (!afrPreflightGate.isCurrent(afrPreflightToken)) return@launch
             if (
                 maybeAutoSwitchInternalPlayerOnStartupError(
                     detailedError = e.message ?: context.getString(com.nuvio.tv.R.string.player_error_initialize_failed),

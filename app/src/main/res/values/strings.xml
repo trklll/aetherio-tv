@@ -3213,6 +3213,7 @@
     <string name="torrent_error_start_timeout">Torrent stream did not start within %1$ds</string>
 
     <!-- Player runtime: stream / external link errors -->
+    <string name="player_torrent_start_timeout">The torrent took too long to start. Try another source.</string>
     <string name="player_torrent_starting_engine">Starting P2P engine…</string>
     <string name="player_torrent_rebuffer_status">%1$s buffered</string>
     <string name="player_stream_error_invalid_external_url">Invalid external URL</string>

@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
@@ -900,11 +901,13 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         return
     }
 
+    debridResolveJob?.cancel()
+    debridResolveJob = null
     if (stream.serverTarget != null && stream.getStreamUrl().isNullOrBlank()) {
-        debridResolveJob?.cancel()
         _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
         debridResolveJob = scope.launch {
             val prepared = prepareServerStream(stream)
+            ensureActive()
             debridResolveJob = null
             if (prepared != null) {
                 switchToSourceStream(prepared)
@@ -916,10 +919,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     }
 
     if (stream.youTubeIdToResolve() != null) {
-        debridResolveJob?.cancel()
         _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
         debridResolveJob = scope.launch {
             val resolved = resolveYouTubeStream(stream)
+            ensureActive()
             debridResolveJob = null
             if (resolved != null) {
                 switchToSourceStream(resolved)
@@ -936,10 +939,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     }
 
     if (stream.isTorrent()) {
-        debridResolveJob?.cancel()
         _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
         debridResolveJob = scope.launch {
             val resolved = resolveDirectDebridStreamIfNeeded(stream, currentSeason, currentEpisode)
+            ensureActive()
             debridResolveJob = null
             if (resolved != null && !resolved.getStreamUrl().isNullOrBlank()) {
                 switchToSourceStream(resolved)
@@ -960,10 +963,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     val url = stream.getStreamUrl()
     if (url.isNullOrBlank()) {
         if (stream.isDirectDebrid()) {
-            debridResolveJob?.cancel()
             _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
             debridResolveJob = scope.launch {
                 val resolved = resolveDirectDebridStreamIfNeeded(stream, currentSeason, currentEpisode)
+                ensureActive()
                 if (resolved != null && !resolved.getStreamUrl().isNullOrBlank()) {
                     debridResolveJob = null
                     switchToSourceStream(resolved)
@@ -983,8 +986,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         return
     }
 
-    // Stop any active torrent before switching to HTTP stream
-    stopTorrentStream()
+    stopTorrentStream(shutdownEngine = true)
 
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
@@ -996,7 +998,6 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         stream.behaviorHints?.proxyHeaders?.request
     )
 
-    resetLoadingOverlayForNewStream()
     releasePlayer(flushPlaybackState = false)
 
     applySelectedStreamState(
@@ -1018,7 +1019,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     subtitleAddonRestoredByPersistedPreference = false
     pendingRestoredAddonSubtitle = null
     lastSavedPosition = 0L
-    _exoPlayer?.stop()
+    pendingResumeProgress = null
     resetLoadingOverlayForNewStream()
 
     _uiState.update {
@@ -1040,61 +1041,24 @@ internal fun PlayerRuntimeController.switchToSourceStream(
             showSourcesPanel = false,
             isLoadingSourceStreams = false,
             sourceStreamsError = null,
+            pendingSeekPosition = resumePositionMs.takeIf { it > 0L },
             isTorrentStream = false
         )
-    }
-    if (resumePositionMs > 0L) {
-        pendingResumeProgress = null
-        _uiState.update { it.copy(pendingSeekPosition = resumePositionMs) }
     }
     clearChapterSkipState()
     recomputeMergedSkipIntervals()
     showStreamSourceIndicator(stream)
     resetPostPlayOverlayState(clearEpisode = false)
 
-    _exoPlayer?.let { player ->
-        scope.launch {
-            try {
-                val playerSettings = playerSettingsDataStore.playerSettings.first()
-                runAfrPreflightIfEnabled(
-                    url = playbackUrl,
-                    headers = playbackHeaders,
-                    frameRateMatchingMode = playerSettings.frameRateMatchingMode,
-                    resolutionMatchingEnabled = playerSettings.resolutionMatchingEnabled,
-                    mimeType = currentStreamMimeType
-                )
-                player.setMediaSource(
-                    mediaSourceFactory.createMediaSource(
-                        context = context,
-                        url = playbackUrl,
-                        headers = playbackHeaders,
-                        filename = currentFilename,
-                        responseHeaders = currentStreamResponseHeaders,
-                        mimeTypeOverride = currentStreamMimeType,
-                        audioDelayUsProvider = audioDelayUs::get,
-                        cacheKey = currentStreamCacheKey
-                    )
-                )
-                player.playWhenReady = true
-                player.prepare()
-                recordDistinctPluginPlay(
-                    bingeGroup = stream.behaviorHints?.bingeGroup,
-                    playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
-                )
-            } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: context.getString(com.nuvio.tv.R.string.player_error_play_stream_failed)) }
-            }
-        }
-    } ?: initializePlayer(playbackUrl, playbackHeaders).also {
-        if (playbackUrl.isNotEmpty()) {
-            recordDistinctPluginPlay(
-                bingeGroup = stream.behaviorHints?.bingeGroup,
-                playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
-            )
-        }
-    }
-
-    loadSavedProgressFor(currentSeason, currentEpisode)
+    preparePlaybackBeforeStart(
+        url = playbackUrl,
+        headers = playbackHeaders,
+        loadSavedProgress = resumePositionMs == 0L
+    )
+    recordDistinctPluginPlay(
+        bingeGroup = stream.behaviorHints?.bingeGroup,
+        playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
+    )
 }
 
 internal fun PlayerRuntimeController.dismissEpisodesPanel() {
@@ -1790,8 +1754,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
         isAutoPlay = isAutoPlay,
     )
 
-    // Stop any active torrent before switching to HTTP stream
-    stopTorrentStream()
+    stopTorrentStream(shutdownEngine = true)
 
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null

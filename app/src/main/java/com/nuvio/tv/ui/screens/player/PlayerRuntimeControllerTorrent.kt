@@ -9,8 +9,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 
 private const val TAG = "PlayerTorrent"
+private const val TORRENT_START_TIMEOUT_MS = 60_000L
 
 internal suspend fun PlayerRuntimeController.startTorrentStream(
     infoHash: String,
@@ -37,17 +40,26 @@ internal suspend fun PlayerRuntimeController.startTorrentStream(
     }
 
     val effectiveFilename = filename ?: currentFilename
-    return torrentService.startStream(infoHash, fileIdx, effectiveFilename, trackers)
+    try {
+        return withTimeoutOrNull(TORRENT_START_TIMEOUT_MS) {
+            torrentService.startStream(infoHash, fileIdx, effectiveFilename, trackers)
+        } ?: throw IOException(context.getString(R.string.player_torrent_start_timeout))
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        torrentService.shutdown()
+        throw error
+    }
 }
 
-internal fun PlayerRuntimeController.stopTorrentStream() {
+internal fun PlayerRuntimeController.stopTorrentStream(shutdownEngine: Boolean = false) {
     torrentStreamJob?.cancel()
     torrentStreamJob = null
     torrentStateObserverJob?.cancel()
     torrentStateObserverJob = null
 
     if (isTorrentStream) {
-        torrentService.stopStream()
+        if (shutdownEngine) torrentService.shutdown() else torrentService.stopStream()
     }
 
     isTorrentStream = false
@@ -217,6 +229,7 @@ internal fun PlayerRuntimeController.launchTorrentSourceStream(
                         R.string.player_error_failed_start_torrent,
                         e.message ?: context.getString(R.string.error_unknown)
                     ),
+                    isBuffering = false,
                     showLoadingOverlay = false,
                     loadingProgress = null
                 )
