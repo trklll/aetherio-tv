@@ -413,15 +413,17 @@ internal fun BigPictureHomeContent(
                             }
                         }
                         val (cardWidth, cardHeight) = when {
-                            chronological -> 510f to 297.6f
-                            horizontal -> TvMediaRows.LANDSCAPE_WIDTH to TvMediaRows.LANDSCAPE_HEIGHT
+                            row.key == MODERN_CONTINUE_WATCHING_ROW_KEY ->
+                                TvMediaRows.COMPACT_LANDSCAPE_WIDTH to TvMediaRows.COMPACT_LANDSCAPE_HEIGHT
+                            horizontal -> 510f to 297.6f
                             else -> TvMediaRows.POSTER_WIDTH to TvMediaRows.POSTER_HEIGHT
                         }
-                        val width = if (chronological) (cardWidth * scale).dp else TvMediaRows.dp(cardWidth, scale)
-                        val height = if (chronological) (cardHeight * scale).dp else TvMediaRows.dp(cardHeight, scale)
+                        val width = if (horizontal) (cardWidth * scale).dp else TvMediaRows.dp(cardWidth, scale)
+                        val height = if (horizontal) (cardHeight * scale).dp else TvMediaRows.dp(cardHeight, scale)
                         val shelfTitle = remember(row.title) { normalizeBigPictureShelfTitle(row.title) }
                         BigPictureShelf(
-                            shelfTitle, scale, state = rowState, preserveWatchingGeometry = chronological,
+                            shelfTitle, scale, state = rowState, preserveLandscapeGeometry = horizontal,
+                            landscapeGap = if (chronological) 33.6f else 21.6f,
                             horizontalBringIntoViewSpec = horizontalBringIntoView
                         ) {
                             itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
@@ -444,12 +446,12 @@ internal fun BigPictureHomeContent(
                                     BigPictureCard(
                                         width, height, scale,
                                         modifier = focus.onGloballyPositioned { bounds = it.boundsInWindow() },
-                                        cornerRadius = if (chronological) (21.6f * scale).dp else TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale),
-                                        focusedScale = when {
-                                            chronological -> 1.045f
-                                            horizontal -> TvMediaRows.LANDSCAPE_FOCUS_SCALE
-                                            else -> TvMediaRows.POSTER_FOCUS_SCALE
+                                        cornerRadius = when {
+                                            chronological -> (21.6f * scale).dp
+                                            horizontal -> (14.4f * scale).dp
+                                            else -> TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale)
                                         },
+                                        focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
                                         keepFocusAppearance = optionsKey == card.key,
                                         focusTitle = card.title.takeIf { !horizontal && !ranked },
                                         onClick = {
@@ -554,6 +556,7 @@ internal fun BigPictureHomeContent(
                                 item(allKey) {
                                     BigPictureCard(
                                         width, height, scale,
+                                        focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
                                         modifier = if (restoreKey == allKey) Modifier.focusRequester(restoreFocus) else Modifier,
                                         onClick = { onNavigateToCatalogSeeAll(catalogId, addonId, type) },
                                         onFocused = { recordFocus(row.key, allKey) }
@@ -572,13 +575,14 @@ internal fun BigPictureHomeContent(
                         stringResource(R.string.big_picture_explore_platforms),
                         scale,
                         headingAlwaysBright = true,
+                        preserveLandscapeGeometry = true,
                         horizontalBringIntoViewSpec = horizontalBringIntoView
                     ) {
                         items(StreamingPlatform.entries, key = { it.id }) { platform ->
                             val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
                             BigPictureCard(
-                                TvMediaRows.dp(TvMediaRows.LANDSCAPE_WIDTH, scale),
-                                TvMediaRows.dp(TvMediaRows.LANDSCAPE_HEIGHT, scale),
+                                (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
+                                (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
                                 scale,
                                 modifier = when {
                                     restoreKey == key -> Modifier.focusRequester(restoreFocus)
@@ -586,6 +590,8 @@ internal fun BigPictureHomeContent(
                                     else -> Modifier
                                 },
                                 accent = Color(platform.accent),
+                                cornerRadius = (21.6f * scale).dp,
+                                focusedScale = 1.07f,
                                 onClick = { onOpenPlatform(platform) },
                                 onFocused = { recordFocus(PLATFORMS_KEY, key) }
                             ) {

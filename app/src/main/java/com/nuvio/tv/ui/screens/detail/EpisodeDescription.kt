@@ -84,7 +84,7 @@ internal fun EpisodeDescriptionCard(
     val layout = currentBigPictureDetailLayout()
     val context = LocalContext.current
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.09f else 1f, label = "episodeDescriptionScale")
+    val scale by animateFloatAsState(if (focused) layout.episodeCardFocusScale else 1f, label = "episodeDescriptionScale")
     val backgroundAlpha by animateFloatAsState(
         if (focused) 0.20f else if (thumbnailFocused) 0.10f else 0f,
         label = "episodeDescriptionTint"

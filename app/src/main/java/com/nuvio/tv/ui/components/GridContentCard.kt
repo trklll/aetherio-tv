@@ -78,17 +78,18 @@ fun GridContentCard(
     depthSurface: CardDepthSurface = CardDepthSurface.POSTERS,
     showReleaseInfo: Boolean = false,
     onLongPress: (() -> Unit)? = null,
+    useExplicitCardSize: Boolean = false,
     onFocused: () -> Unit = {}
 ) {
     val cardShape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val cardDepthStyle = LocalCardDepthStyle.current
     val density = LocalDensity.current
-    val globalLandscape = LocalLandscapePosterMode.current
+    val globalLandscape = LocalLandscapePosterMode.current && !useExplicitCardSize
     val effectivePosterShape = if (globalLandscape) PosterShape.LANDSCAPE else item.posterShape
 
     // Derive card height from item's posterShape aspect ratio while keeping width from posterCardStyle.
     // This ensures grids and rows display landscape/square shapes correctly.
-    val cardHeight = when (effectivePosterShape) {
+    val cardHeight = if (useExplicitCardSize) posterCardStyle.height else when (effectivePosterShape) {
         PosterShape.POSTER -> posterCardStyle.height
         PosterShape.LANDSCAPE -> {
             val landscapeWidth = if (globalLandscape) posterCardStyle.height else posterCardStyle.width

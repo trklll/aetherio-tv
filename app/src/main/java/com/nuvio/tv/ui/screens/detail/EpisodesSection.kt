@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -90,7 +89,6 @@ import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.LightweightCard
-import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -583,7 +581,7 @@ internal fun EpisodesRow(
                 }
                 horizontalFocusJob = coroutineScope.launch {
                     // Keep the current card laid out until its neighbor can take focus.
-                    lazyListState.scrollToItem(minOf(index, targetIndex))
+                    lazyListState.animateScrollToItem(minOf(index, targetIndex))
                     requesters[target.id]?.requestFocusAfterFrames(frames = 1)
                 }
             }
@@ -788,7 +786,7 @@ private fun EpisodeCard(
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
     val cardWidth = layout.episodeCardWidth
-    val cardHeight = cardWidth * (9f / 16f)
+    val cardHeight = layout.episodeCardHeight
     val shape = RoundedCornerShape(layout.dp(14))
     val thumbnailWidthPx = with(density) { cardWidth.roundToPx() }
     val thumbnailHeightPx = with(density) { cardHeight.roundToPx() }
@@ -803,7 +801,7 @@ private fun EpisodeCard(
     }
 
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        if (isFocused) TvMediaRows.LANDSCAPE_FOCUS_SCALE else 1f, label = "detailEpisodeFocus"
+        if (isFocused) layout.episodeCardFocusScale else 1f, label = "detailEpisodeFocus"
     )
     LightweightCard(
         onClick = {
@@ -816,7 +814,6 @@ private fun EpisodeCard(
         modifier = modifier
             .width(cardWidth)
             .graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, 1f)
                 scaleX = scale
                 scaleY = scale
             }

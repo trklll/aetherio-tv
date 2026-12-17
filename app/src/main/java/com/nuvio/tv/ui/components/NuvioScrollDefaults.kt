@@ -38,11 +38,15 @@ object NuvioScrollDefaults {
 }
 
 /** Moves a focused shelf to its page anchor while retaining a gradual stop. */
-internal suspend fun LazyListState.animateContentRowTo(index: Int, topOffsetPx: Int = 0) {
-    val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-    if (row == null) {
+internal suspend fun LazyListState.animateContentRowTo(
+    index: Int,
+    topOffsetPx: Int = 0,
+    offscreenOffsetPx: Int? = null
+) {
+    val offset = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset ?: offscreenOffsetPx
+    if (offset == null) {
         animateScrollToItem(index, scrollOffset = -topOffsetPx)
     } else {
-        animateScrollBy((row.offset - topOffsetPx).toFloat(), verticalFocusScrollAnimation)
+        animateScrollBy((offset - topOffsetPx).toFloat(), verticalFocusScrollAnimation)
     }
 }

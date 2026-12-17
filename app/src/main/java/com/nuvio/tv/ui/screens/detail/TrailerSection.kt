@@ -38,7 +38,6 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.MetaTrailer
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.ui.components.GridContentCard
-import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.PosterCardStyle
 
@@ -156,11 +155,11 @@ fun TrailerSection(
     val layout = currentBigPictureDetailLayout()
     val cardStyle = remember(posterCardCornerRadius, layout) {
         PosterCardStyle(
-            width = layout.mediaDp(TvMediaRows.LANDSCAPE_WIDTH),
-            height = layout.mediaDp(TvMediaRows.LANDSCAPE_HEIGHT),
+            width = layout.mediaDp(410f),
+            height = layout.mediaDp(280f),
             cornerRadius = posterCardCornerRadius,
             focusedBorderWidth = 0.dp,
-            focusedScale = TvMediaRows.LANDSCAPE_FOCUS_SCALE
+            focusedScale = layout.episodeCardFocusScale
         )
     }
 
@@ -222,6 +221,7 @@ fun TrailerSection(
                         upFocusRequester = upFocusRequester,
                         downFocusRequester = downFocusRequester,
                         depthSurface = CardDepthSurface.TRAILERS,
+                        useExplicitCardSize = true,
                         onFocused = {
                             onLastFocusedTrailerIdChange(item.preview.id)
                             onTrailerFocused(item.trailer)

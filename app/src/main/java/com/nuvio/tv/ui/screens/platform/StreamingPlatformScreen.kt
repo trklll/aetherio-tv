@@ -332,7 +332,9 @@ private fun BigPictureSagaShelf(
     ) {
         items(sagas, key = { it.id }) { saga ->
             BigPictureCard(
-                TvMediaRows.dp(TvMediaRows.LANDSCAPE_WIDTH, scale), TvMediaRows.dp(TvMediaRows.LANDSCAPE_HEIGHT, scale), scale,
+                (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
+                (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
+                scale,
                 modifier = focusModifier("saga:${saga.id}"),
                 onClick = { onOpen(saga.id) }
             ) {

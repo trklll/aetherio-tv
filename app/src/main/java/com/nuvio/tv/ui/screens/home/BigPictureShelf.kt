@@ -59,7 +59,8 @@ internal fun BigPictureShelf(
     title: String,
     scale: Float,
     state: LazyListState = rememberLazyListState(),
-    preserveWatchingGeometry: Boolean = false,
+    preserveLandscapeGeometry: Boolean = false,
+    landscapeGap: Float = 33.6f,
     headingAlwaysBright: Boolean = false,
     subtitle: String? = null,
     horizontalBringIntoViewSpec: BringIntoViewSpec = LocalBringIntoViewSpec.current,
@@ -68,10 +69,10 @@ internal fun BigPictureShelf(
 ) {
     var focused by remember { mutableStateOf(false) }
     val titleLift by animateFloatAsState(
-        if (focused && !preserveWatchingGeometry) 20f else 0f,
+        if (focused && !preserveLandscapeGeometry) 20f else 0f,
         tween(180), label = "Shelf title focus"
     )
-    val inset = if (preserveWatchingGeometry) (BIG_PICTURE_GUTTER * scale).dp
+    val inset = if (preserveLandscapeGeometry) (BIG_PICTURE_GUTTER * scale).dp
         else TvMediaRows.dp(TvMediaRows.GUTTER, scale)
     Column(
         modifier
@@ -83,8 +84,8 @@ internal fun BigPictureShelf(
         Text(
             title,
             color = contentRowTitleColor(focused),
-            fontSize = if (preserveWatchingGeometry) (24 * scale).sp else TvMediaRows.sp(32f, scale),
-            lineHeight = if (preserveWatchingGeometry) (29 * scale).sp else TvMediaRows.sp(38f, scale),
+            fontSize = if (preserveLandscapeGeometry) (24 * scale).sp else TvMediaRows.sp(32f, scale),
+            lineHeight = if (preserveLandscapeGeometry) (29 * scale).sp else TvMediaRows.sp(38f, scale),
             fontWeight = if (headingAlwaysBright) FontWeight.Bold else FontWeight.ExtraBold,
             modifier = Modifier
                 .padding(horizontal = inset)
@@ -103,11 +104,11 @@ internal fun BigPictureShelf(
                 contentPadding = PaddingValues(
                     start = inset,
                     end = inset,
-                    top = if (preserveWatchingGeometry) (31f * scale).dp else TvMediaRows.dp(TvMediaRows.HEADING_GAP, scale),
-                    bottom = if (preserveWatchingGeometry) (51f * scale).dp else TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
+                    top = if (preserveLandscapeGeometry) (31f * scale).dp else TvMediaRows.dp(TvMediaRows.HEADING_GAP, scale),
+                    bottom = if (preserveLandscapeGeometry) (51f * scale).dp else TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
                 ),
                 horizontalArrangement = Arrangement.spacedBy(
-                    if (preserveWatchingGeometry) (33.6f * scale).dp else TvMediaRows.dp(TvMediaRows.CARD_GAP, scale)
+                    if (preserveLandscapeGeometry) (landscapeGap * scale).dp else TvMediaRows.dp(TvMediaRows.CARD_GAP, scale)
                 ),
                 content = content
             )

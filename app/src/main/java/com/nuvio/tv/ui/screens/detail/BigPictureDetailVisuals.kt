@@ -68,7 +68,9 @@ internal data class BigPictureDetailLayout(val scale: Float) {
 
     val shelfGutter get() = mediaDp(TvMediaRows.GUTTER)
     val shelfItemGap get() = mediaDp(TvMediaRows.CARD_GAP)
-    val episodeCardWidth get() = mediaDp(TvMediaRows.LANDSCAPE_WIDTH)
+    val episodeCardWidth get() = mediaDp(410f)
+    val episodeCardHeight get() = mediaDp(232f)
+    val episodeCardFocusScale get() = 1.10f
     val rowGap get() = mediaDp(TvMediaRows.ROW_GAP)
     /** Big Picture detail heroes leave the first content row peeking below. */
     fun heroHeight(viewportHeight: Dp): Dp =

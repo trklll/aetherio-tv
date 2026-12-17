@@ -15,8 +15,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+
+internal val LocalKeepShelfFocusInsidePadding = staticCompositionLocalOf { false }
 
 private val horizontalFocusScrollAnimation = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -33,12 +38,30 @@ internal fun NuvioLazyRow(
     content: LazyListScope.() -> Unit
 ) {
     val parentSpec = LocalBringIntoViewSpec.current
-    val rowSpec = remember(parentSpec) {
+    val keepInsets = LocalKeepShelfFocusInsidePadding.current
+    val direction = LocalLayoutDirection.current
+    val (leftInset, rightInset) = with(LocalDensity.current) {
+        contentPadding.calculateLeftPadding(direction).toPx() to
+            contentPadding.calculateRightPadding(direction).toPx()
+    }
+    val rowSpec = remember(parentSpec, keepInsets, leftInset, rightInset) {
         object : BringIntoViewSpec by parentSpec {
             // Keep the row's existing focus target. A spring preserves velocity
             // when held D-pad repeats shift that target before scrolling settles.
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
             override val scrollAnimationSpec: AnimationSpec<Float> = horizontalFocusScrollAnimation
+
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                if (!keepInsets || size > containerSize - leftInset - rightInset) {
+                    return parentSpec.calculateScrollDistance(offset, size, containerSize)
+                }
+                val end = offset + size
+                return when {
+                    offset < leftInset -> offset - leftInset
+                    end > containerSize - rightInset -> end - (containerSize - rightInset)
+                    else -> 0f
+                }
+            }
         }
     }
 
