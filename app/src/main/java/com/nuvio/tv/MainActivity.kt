@@ -95,6 +95,7 @@ import com.nuvio.tv.domain.model.MemberAccess
 import com.nuvio.tv.domain.model.ProfileBackgroundSelection
 import com.nuvio.tv.domain.model.resolveProfileBackgroundSelection
 import com.nuvio.tv.domain.model.SettingsUiStyle
+import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.domain.model.resolveAppTheme
 import com.nuvio.tv.domain.model.resolveCustomThemeColors
 import com.nuvio.tv.domain.deeplink.AppDeepLink
@@ -105,7 +106,6 @@ import com.nuvio.tv.ui.components.LocalLandscapePosterMode
 import com.nuvio.tv.ui.components.LocalAlwaysBackdropWithLogo
 import com.nuvio.tv.ui.navigation.LocalNavViewModelStoreOwner
 import com.nuvio.tv.ui.navigation.Screen
-import com.nuvio.tv.ui.navigation.requiresFreshPlatformNavigation
 import com.nuvio.tv.ui.navigation.rememberNavSessionViewModelStoreOwner
 import com.nuvio.tv.ui.membership.LocalMemberAccess
 import com.nuvio.tv.ui.screens.addon.EssentialAddonSetupScreen
@@ -1116,40 +1116,41 @@ open class MainActivity : ComponentActivity() {
 
 internal fun navigateToDrawerRoute(
     navController: NavHostController,
-    currentRoute: String?,
     targetRoute: String
-) {
-    // The rail can optimistically highlight its parent destination (Home while
-    // a detail page is still active). Only the NavController reflects the route
-    // that should decide whether this navigation is actually a no-op.
-    val activeDestinationRoute = navController.currentDestination?.route ?: currentRoute
-    if (activeDestinationRoute == targetRoute) {
+): Boolean {
+    val entry = navController.currentBackStackEntry ?: return false
+    val activeRoute = if (entry.destination.route == Screen.Platform.route) {
+        val platformId = entry.arguments?.getString("platformId")
+        val sagaId = entry.arguments?.getInt("sagaId") ?: 0
+        StreamingPlatform.entries.firstOrNull { it.id == platformId }
+            ?.let { Screen.Platform.createRoute(it, sagaId) }
+    } else {
+        entry.destination.route
+    }
+    if (activeRoute == targetRoute) {
         if (targetRoute == Screen.Home.route) {
-            // Scroll Home to top by clearing saved focus/scroll state on the ViewModel.
-            val homeEntry = try {
-                navController.getBackStackEntry(Screen.Home.route)
-            } catch (_: IllegalArgumentException) {
-                // "home" not yet on the back stack (e.g. nav graph not fully initialized).
-                return
-            }
-            val homeViewModel = androidx.lifecycle.ViewModelProvider(homeEntry)[com.nuvio.tv.ui.screens.home.HomeViewModel::class.java]
+            val homeViewModel = androidx.lifecycle.ViewModelProvider(entry)[
+                com.nuvio.tv.ui.screens.home.HomeViewModel::class.java
+            ]
             homeViewModel.requestScrollToTop()
         }
-        return
+        return false
     }
     try {
-        // Platform routes share one destination pattern; restoring its saved state can
-        // bring back the previously selected platform argument.
-        val restoreDestinationState = !requiresFreshPlatformNavigation(targetRoute)
-        navController.navigate(targetRoute) {
-            popUpTo(navController.graph.startDestinationId) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = restoreDestinationState
+        if (targetRoute == Screen.Home.route && navController.popBackStack(targetRoute, inclusive = false)) {
+            return true
         }
+
+        // A sidebar selection opens a section root. Restoring a saved stack
+        // here can put its last detail page back on top of that section.
+        navController.navigate(targetRoute) {
+            popUpTo(navController.graph.startDestinationId)
+            launchSingleTop = true
+        }
+        return true
     } catch (e: IllegalArgumentException) {
         Log.w("NuvioNavigation", "Route not found in nav graph: $targetRoute", e)
+        return false
     }
 }
 

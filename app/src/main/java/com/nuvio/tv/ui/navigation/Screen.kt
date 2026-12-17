@@ -230,8 +230,3 @@ sealed class Screen(val route: String) {
         }
     }
 }
-
-internal fun requiresFreshPlatformNavigation(targetRoute: String): Boolean {
-    val targetPath = targetRoute.substringBefore('?')
-    return targetPath.startsWith("platform/")
-}

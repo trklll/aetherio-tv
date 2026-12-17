@@ -340,16 +340,13 @@ internal fun BigPictureNavigation(
                 },
                 onSelectItem = { item ->
                     keyboard?.hide()
-                    if (item == selectedItem) {
-                        close()
-                        if (item.destination == Screen.Home.route) {
-                            navigateToDrawerRoute(navController, currentRoute, item.route)
-                        }
-                    } else {
+                    if (navigateToDrawerRoute(navController, item.route)) {
                         detailRailFocus?.clear()
+                        restoreContent = false
                         expanded = false
                         onNavigate(item.route)
-                        navigateToDrawerRoute(navController, currentRoute, item.route)
+                    } else {
+                        close()
                     }
                 }
             )
