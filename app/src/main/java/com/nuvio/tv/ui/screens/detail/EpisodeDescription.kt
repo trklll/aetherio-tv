@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalConfiguration
@@ -100,7 +101,11 @@ internal fun EpisodeDescriptionCard(
         modifier = Modifier.padding(top = layout.dp(6))
             .width(layout.episodeCardWidth)
             .zIndex(if (focused) 1f else 0f)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                transformOrigin = TransformOrigin(0.5f, 0f)
+                scaleX = scale
+                scaleY = scale
+            }
             .bigPictureRailFocusTarget(requester)
             .onFocusChanged {
                 focused = it.isFocused

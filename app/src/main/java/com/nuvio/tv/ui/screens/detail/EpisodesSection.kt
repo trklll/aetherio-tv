@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -833,7 +834,11 @@ private fun EpisodeCard(
         },
         modifier = Modifier
             .width(cardWidth)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                transformOrigin = TransformOrigin(0.5f, 1f)
+                scaleX = scale
+                scaleY = scale
+            }
             .bigPictureRailFocusTarget(focusRequester)
             .onFocusChanged {
                 isFocused = it.isFocused

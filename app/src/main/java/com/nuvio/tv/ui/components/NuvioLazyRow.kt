@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 private val horizontalFocusScrollAnimation = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 80f
+    stiffness = 35f
 )
 
 @OptIn(ExperimentalFoundationApi::class)

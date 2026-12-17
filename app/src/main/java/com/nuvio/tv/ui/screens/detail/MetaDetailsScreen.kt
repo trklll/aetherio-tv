@@ -1467,6 +1467,7 @@ private fun MetaDetailsContent(
             ): Float = 0f
         }
     }
+    val explicitSeriesScroll = rememberUpdatedState(suppressSeriesEntryBringIntoView)
     val detailPageBringIntoViewSpec = remember(defaultBringIntoViewSpec) {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
@@ -1477,7 +1478,7 @@ private fun MetaDetailsContent(
                 size: Float,
                 containerSize: Float
             ): Float {
-                if (detailFastScrollingState.value) return 0f
+                if (detailFastScrollingState.value || explicitSeriesScroll.value) return 0f
                 return defaultBringIntoViewSpec.calculateScrollDistance(offset, size, containerSize)
             }
         }
@@ -1998,10 +1999,18 @@ private fun MetaDetailsContent(
     fun focusSeriesZone(index: Int, requester: FocusRequester) {
         if (suppressSeriesEntryBringIntoView) return
         suppressSeriesEntryBringIntoView = true
+        pinnedPageIndex = -1
         coroutineScope.launch {
             try {
+                // Move focus directly if the shelf is already composed. Otherwise
+                // bring it on screen before requesting its focus.
+                withFrameNanos { }
+                val focused = index == firstShelfIndex &&
+                    listState.layoutInfo.visibleItemsInfo.any { it.index == index } &&
+                    runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)
                 listState.animateContentRowTo(index)
-                requester.requestFocusAfterFrames()
+                if (!focused) requester.requestFocusAfterFrames()
+                withFrameNanos { }
             } finally {
                 suppressSeriesEntryBringIntoView = false
             }
@@ -2621,6 +2630,7 @@ private fun MetaDetailsContent(
                         shuffleActionPending = stoppingShuffle,
                         hideLogoDuringTrailer = hideLogoDuringTrailer,
                         isTrailerPlaying = isTrailerPlaying,
+                        isBackgroundTrailerPlaying = isBackgroundTrailerPlaying,
                         playButtonFocusRequester = heroPlayButtonFocusRequester,
                         onHeroActionFocused = {
                             focusedDetailRowKey = null

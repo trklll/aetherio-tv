@@ -3,7 +3,9 @@ package com.nuvio.tv.ui.screens.detail
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -120,6 +122,7 @@ internal fun HeroContentSection(
     onLoadArtwork: suspend (Boolean) -> List<String>,
     onSetArtwork: (Boolean, String?) -> Unit,
     isTrailerPlaying: Boolean,
+    isBackgroundTrailerPlaying: Boolean,
     playButtonFocusRequester: FocusRequester,
     restorePlayFocusToken: Int,
     onHeroActionFocused: () -> Unit,
@@ -143,6 +146,17 @@ internal fun HeroContentSection(
         if (isTrailerPlaying) viewportHeight else detailHeroHeight,
         tween(500), label = "detailHeroHeight"
     )
+    val trailerLogoProgress by animateFloatAsState(
+        targetValue = if (isTrailerPlaying && !hideLogoDuringTrailer) 1f else 0f,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "detailTrailerLogo"
+    )
+    val backgroundTrailerOffset by animateDpAsState(
+        targetValue = if (isBackgroundTrailerPlaying) layout.dp(32) else 0.dp,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "detailBackgroundTrailerCopy"
+    )
+    val trailerLogoTravel = layout.dp(96)
     val menuFocus = remember { FocusRequester() }
     val firstMenuItem = remember { FocusRequester() }
     val synopsisFocus = remember { FocusRequester() }
@@ -158,7 +172,8 @@ internal fun HeroContentSection(
     val titleFade = Modifier.graphicsLayer {
         val progress = scrollFade()
         alpha = 1f - progress
-        translationY = -layout.dp(26).toPx() * progress
+        translationY = (trailerLogoTravel * trailerLogoProgress + backgroundTrailerOffset).toPx() -
+            layout.dp(26).toPx() * progress
     }
     val resumePosition = nextToWatch?.takeIf { it.isResume }?.watchProgress?.position?.takeIf { it > 0 }
     val playLabel = when {
@@ -174,6 +189,9 @@ internal fun HeroContentSection(
                 Column(
                     Modifier.align(Alignment.TopStart)
                         .padding(start = layout.gutter, top = logoTop.coerceAtLeast(0.dp))
+                        .graphicsLayer {
+                            translationY = (trailerLogoTravel * trailerLogoProgress + backgroundTrailerOffset).toPx()
+                        }
                 ) {
                     DetailHeroArtworkTitle(meta.name, meta.logo)
                     Text(

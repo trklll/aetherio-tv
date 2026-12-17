@@ -353,7 +353,7 @@ fun ProfileSelectionScreen(
     val systemFontScale = LocalDensity.current.fontScale
     CompositionLocalProvider(
         LocalDensity provides remember(systemFontScale) {
-            Density(density = 1f, fontScale = systemFontScale)
+            Density(density = 1.15f, fontScale = systemFontScale)
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -1116,12 +1116,7 @@ private fun ProfileGrid(
                 cardWidth = ProfileSelectionSpacing.CardWidth,
                 itemGap = ProfileSelectionSpacing.GridItemGap
             )
-            val compactGridWidth = profileGridWidth(
-                itemCount = totalItems,
-                cardWidth = ProfileSelectionSpacing.CompactCardWidth,
-                itemGap = ProfileSelectionSpacing.CompactGridItemGap
-            )
-            val useCompactCards = defaultGridWidth > maxWidth && compactGridWidth <= maxWidth
+            val useCompactCards = defaultGridWidth > maxWidth
             val gap = if (useCompactCards) {
                 ProfileSelectionSpacing.CompactGridItemGap
             } else {

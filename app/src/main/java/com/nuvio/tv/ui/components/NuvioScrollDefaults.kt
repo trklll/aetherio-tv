@@ -11,7 +11,7 @@ import com.nuvio.tv.ui.theme.NuvioFocus
 
 private val verticalFocusScrollAnimation = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 110f
+    stiffness = 45f
 )
 
 @OptIn(ExperimentalFoundationApi::class)
