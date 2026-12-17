@@ -43,9 +43,6 @@ import com.nuvio.tv.ui.screens.settings.LayoutSettingsScreen
 import com.nuvio.tv.ui.screens.settings.LicensesAttributionsScreen
 import com.nuvio.tv.ui.screens.settings.PlaybackSettingsScreen
 import com.nuvio.tv.ui.screens.settings.SettingsScreen
-import com.nuvio.tv.ui.screens.account.SyncCodeClaimScreen
-import com.nuvio.tv.ui.screens.account.SyncCodeGenerateScreen
-import com.nuvio.tv.ui.screens.settings.SupportersContributorsScreen
 import com.nuvio.tv.ui.screens.settings.ThemeSettingsScreen
 import com.nuvio.tv.ui.screens.settings.TrackingSettingsScreen
 import com.nuvio.tv.ui.screens.settings.TmdbSettingsScreen
@@ -1219,11 +1216,6 @@ private fun PlaybackNavHost(
                 onManageProfile = { id -> navController.navigate(Screen.ManageProfiles.createRoute(id)) },
                 onCreateProfile = { navController.navigate(Screen.CreateProfile.route) },
                 onSwitchProfile = onSwitchProfile,
-                onClaimSyncCode = { navController.navigate(Screen.SyncCodeClaim.route) },
-                onGenerateSyncCode = { navController.navigate(Screen.SyncCodeGenerate.route) },
-                onNavigateToSupportersContributors = {
-                    navController.navigate(Screen.SupportersContributors.route)
-                },
                 onNavigateToLicensesAttributions = {
                     navController.navigate(Screen.LicensesAttributions.route)
                 },
@@ -1254,14 +1246,6 @@ private fun PlaybackNavHost(
             )
         }
 
-        composable(Screen.SyncCodeClaim.route) {
-            SyncCodeClaimScreen(onBackPress = { navController.popBackStack() })
-        }
-
-        composable(Screen.SyncCodeGenerate.route) {
-            SyncCodeGenerateScreen(onBackPress = { navController.popBackStack() })
-        }
-
         composable(Screen.Tracking.route) {
             TrackingSettingsScreen(
                 onBackPress = { navController.popBackStack() }
@@ -1289,21 +1273,10 @@ private fun PlaybackNavHost(
         composable(Screen.About.route) {
             AboutScreen(
                 onBackPress = { navController.popBackStack() },
-                onNavigateToSupportersContributors = {
-                    navController.navigate(Screen.SupportersContributors.route)
-                },
                 onNavigateToLicensesAttributions = {
                     navController.navigate(Screen.LicensesAttributions.route)
                 }
             )
-        }
-
-        if (AppFeaturePolicy.supportNuvioEnabled) {
-            composable(Screen.SupportersContributors.route) {
-                SupportersContributorsScreen(
-                    onBackPress = { navController.popBackStack() }
-                )
-            }
         }
 
         composable(Screen.LicensesAttributions.route) {

@@ -2367,15 +2367,6 @@ private fun EditProfileOverlay(
                                 textAlign = TextAlign.Center
                             )
 
-                            Text(
-                                text = stringResource(R.string.profile_custom_avatar_web_panel_note),
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NuvioTheme.colors.TextTertiary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
-                            )
-
                             if (avatarCatalog.isNotEmpty()) {
                                 AvatarPickerGrid(
                                     avatars = avatarCatalog,
@@ -2432,15 +2423,6 @@ private fun EditProfileOverlay(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = NuvioTheme.colors.TextSecondary,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Text(
-                                text = stringResource(R.string.profile_background_member_note),
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NuvioTheme.colors.TextTertiary,
-                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.Center
                             )

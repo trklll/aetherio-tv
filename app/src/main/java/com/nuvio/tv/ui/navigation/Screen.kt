@@ -160,7 +160,6 @@ sealed class Screen(val route: String) {
     data object ThemeSettings : Screen("theme_settings")
     data object PlaybackSettings : Screen("playback_settings")
     data object About : Screen("about")
-    data object SupportersContributors : Screen("supporters_contributors")
     data object LicensesAttributions : Screen("licenses_attributions")
     data object AddonManager : Screen("addon_manager")
     data object CatalogOrder : Screen("catalog_order")
@@ -171,8 +170,6 @@ sealed class Screen(val route: String) {
         fun createRoute(profileId: Int) = "manage_profiles?selectedProfileId=$profileId"
     }
     data object CreateProfile : Screen("create_profile")
-    data object SyncCodeGenerate : Screen("sync_code_generate")
-    data object SyncCodeClaim : Screen("sync_code_claim")
     data object CatalogSeeAll : Screen("catalog_see_all/{catalogId}/{addonId}/{type}?fromSearch={fromSearch}") {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")

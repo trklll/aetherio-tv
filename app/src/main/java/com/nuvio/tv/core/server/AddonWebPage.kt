@@ -3,6 +3,7 @@ package com.nuvio.tv.core.server
 import android.content.Context
 import android.content.res.Configuration
 import com.nuvio.tv.R
+import com.nuvio.tv.domain.model.COLLECTIONS_EXPORT_FILENAME
 import java.util.Locale
 
 object AddonWebPage {
@@ -3211,7 +3212,7 @@ function exportCollections() {
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
   a.href = url;
-  a.download = 'nuvio-collections.json';
+  a.download = '$COLLECTIONS_EXPORT_FILENAME';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

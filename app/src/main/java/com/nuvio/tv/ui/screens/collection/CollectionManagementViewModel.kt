@@ -7,6 +7,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.sync.CollectionSyncService
 import com.nuvio.tv.data.local.CollectionsDataStore
 import com.nuvio.tv.data.local.ValidationResult
+import com.nuvio.tv.domain.model.COLLECTIONS_EXPORT_FILENAME
 import com.nuvio.tv.domain.model.Collection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+private const val LEGACY_COLLECTIONS_FILENAME = "nuvio-collections.json"
 
 enum class ImportMode { PASTE, FILE, URL }
 
@@ -268,10 +271,12 @@ class CollectionManagementViewModel @Inject constructor(
             _uiState.update { it.copy(isLoadingImport = true, importError = null) }
             try {
                 val content = withContext(Dispatchers.IO) {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                        loadFromMediaStoreDownloads(context)
-                    } else {
-                        loadFromDownloadsDirectory()
+                    listOf(COLLECTIONS_EXPORT_FILENAME, LEGACY_COLLECTIONS_FILENAME).firstNotNullOfOrNull { filename ->
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            loadFromMediaStoreDownloads(context, filename)
+                        } else {
+                            loadFromDownloadsDirectory(filename)
+                        }
                     }
                 }
                 if (content == null) {
@@ -304,12 +309,12 @@ class CollectionManagementViewModel @Inject constructor(
     }
 
     @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
-    private fun loadFromMediaStoreDownloads(context: android.content.Context): String? {
+    private fun loadFromMediaStoreDownloads(context: Context, filename: String): String? {
         val resolver = context.contentResolver
         val uri = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val projection = arrayOf(android.provider.MediaStore.Downloads._ID)
         val selection = "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ?"
-        val selectionArgs = arrayOf("nuvio-collections.json")
+        val selectionArgs = arrayOf(filename)
         return resolver.query(uri, projection, selection, selectionArgs, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val id = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Downloads._ID))
@@ -319,11 +324,11 @@ class CollectionManagementViewModel @Inject constructor(
         }
     }
 
-    private fun loadFromDownloadsDirectory(): String? {
+    private fun loadFromDownloadsDirectory(filename: String): String? {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(
             android.os.Environment.DIRECTORY_DOWNLOADS
         )
-        val file = java.io.File(downloadsDir, "nuvio-collections.json")
+        val file = java.io.File(downloadsDir, filename)
         return if (file.exists()) file.readText() else null
     }
 }

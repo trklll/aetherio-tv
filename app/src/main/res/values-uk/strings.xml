@@ -346,26 +346,26 @@
     <string name="about_licenses_attributions">Ліцензії та зазначення авторства</string>
     <string name="about_licenses_attributions_subtitle">Джерела даних, подяки та ліцензії Android</string>
     <string name="licenses_attributions_title">Ліцензії та зазначення авторства</string>
-    <string name="licenses_attributions_subtitle">Постачальники даних, кредити сервісів та ліцензії відтворення Android, що використовуються Nuvio TV.</string>
+    <string name="licenses_attributions_subtitle">Постачальники даних, кредити сервісів та ліцензії відтворення Android, що використовуються Aetherio TV.</string>
     <string name="licenses_attributions_section_app">ЛІЦЕНЗІЯ ЗАСТОСУНКУ</string>
     <string name="licenses_attributions_section_data">ДАНІ ТА СЕРВІСИ</string>
     <string name="licenses_attributions_section_playback">ЛІЦЕНЗІЇ ВІДТВОРЕННЯ ANDROID</string>
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
     <string name="licenses_attributions_nuvio_body">Вихідний код та умови ліцензії доступні в репозиторії проєкту. Ліцензовано під GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
-    <string name="licenses_attributions_tmdb_body">Nuvio використовує API TMDB для метаданих фільмів та ТВ, ілюстрацій, трейлерів, акторів, виробничих деталей, колекцій та рекомендацій. Цей продукт використовує API TMDB, але не схвалений та не сертифікований TMDB.</string>
+    <string name="licenses_attributions_tmdb_body">Aetherio TV використовує API TMDB для метаданих фільмів та ТВ, ілюстрацій, трейлерів, акторів, виробничих деталей, колекцій та рекомендацій. Цей продукт використовує API TMDB, але не схвалений та не сертифікований TMDB.</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
-    <string name="licenses_attributions_trakt_body">Nuvio підключається до Trakt для авторизації, історії переглядів, синхронізації прогресу, даних бібліотеки, рейтингів, списків та коментарів. Nuvio не афілійований з Trakt та не схвалений ним.</string>
+    <string name="licenses_attributions_trakt_body">Aetherio TV підключається до Trakt для авторизації, історії переглядів, синхронізації прогресу, даних бібліотеки, рейтингів, списків та коментарів. Aetherio TV не афілійований з Trakt та не схвалений ним.</string>
     <string name="licenses_attributions_premiumize_title">Premiumize</string>
-    <string name="licenses_attributions_premiumize_body">Nuvio підключається до Premiumize для авторизації акаунту, доступу до хмарної бібліотеки, перевірки кешу та хмарного відтворення. Nuvio не афілійований з Premiumize та не схвалений ним.</string>
+    <string name="licenses_attributions_premiumize_body">Aetherio TV підключається до Premiumize для авторизації акаунту, доступу до хмарної бібліотеки, перевірки кешу та хмарного відтворення. Aetherio TV не афілійований з Premiumize та не схвалений ним.</string>
     <string name="licenses_attributions_torbox_title">TorBox</string>
-    <string name="licenses_attributions_torbox_body">Nuvio підключається до TorBox для авторизації акаунту, доступу до хмарної бібліотеки, перевірки кешу та хмарного відтворення. Nuvio не афілійований з TorBox та не схвалений ним.</string>
+    <string name="licenses_attributions_torbox_body">Aetherio TV підключається до TorBox для авторизації акаунту, доступу до хмарної бібліотеки, перевірки кешу та хмарного відтворення. Aetherio TV не афілійований з TorBox та не схвалений ним.</string>
     <string name="licenses_attributions_mdblist_title">MDBList</string>
-    <string name="licenses_attributions_mdblist_body">Nuvio використовує MDBList для рейтингів та даних зовнішніх провайдерів оцінок. Nuvio не афілійований з MDBList та не схвалений ним.</string>
+    <string name="licenses_attributions_mdblist_body">Aetherio TV використовує MDBList для рейтингів та даних зовнішніх провайдерів оцінок. Aetherio TV не афілійований з MDBList та не схвалений ним.</string>
     <string name="licenses_attributions_introdb_title">IntroDB</string>
-    <string name="licenses_attributions_introdb_body">Nuvio використовує API IntroDB для наданих спільнотою таймкодів вступів, рекапів, титрів та прев\'ю. Nuvio не афілійований з IntroDB та не схвалений ним.</string>
+    <string name="licenses_attributions_introdb_body">Aetherio TV використовує API IntroDB для наданих спільнотою таймкодів вступів, рекапів, титрів та прев\'ю. Aetherio TV не афілійований з IntroDB та не схвалений ним.</string>
     <string name="licenses_attributions_imdb_title">IMDb Non-Commercial Datasets</string>
-    <string name="licenses_attributions_imdb_body">Nuvio використовує некомерційні набори даних IMDb, включаючи title.ratings.tsv.gz, для рейтингів та кількості голосів. Інформація надана IMDb (https://www.imdb.com). Використовується з дозволу для особистого та некомерційного використання.</string>
+    <string name="licenses_attributions_imdb_body">Aetherio TV використовує некомерційні набори даних IMDb, включаючи title.ratings.tsv.gz, для рейтингів та кількості голосів. Інформація надана IMDb (https://www.imdb.com). Використовується з дозволу для особистого та некомерційного використання.</string>
     <string name="licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
     <string name="licenses_attributions_exoplayer_body">Використовується як рушій відтворення Android. Ліцензовано під Apache License, Version 2.0.</string>
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
@@ -465,8 +465,8 @@
     <string name="advanced_section_dv_diagnostics" translatable="false">DV Diagnostics</string>
     <string name="advanced_fast_horizontal_navigation">Швидка горизонтальна навігація</string>
     <string name="advanced_fast_horizontal_navigation_subtitle">Збільшити швидкість повторення D-pad у рядках зі збереженням дроселювання повторень.</string>
-    <string name="advanced_nuvio_focus_scroll">Прокручування фокусу Nuvio</string>
-    <string name="advanced_nuvio_focus_scroll_subtitle">Використовувати власну глобальну анімацію прокручування та позиціонування фокусу Nuvio.</string>
+    <string name="advanced_nuvio_focus_scroll">Прокручування фокусу Aetherio TV</string>
+    <string name="advanced_nuvio_focus_scroll_subtitle">Використовувати власну глобальну анімацію прокручування та позиціонування фокусу Aetherio TV.</string>
     <string name="advanced_memory_only_vertical_scroll">Вертикальне прокручування тільки з пам\'яті</string>
     <string name="advanced_memory_only_vertical_scroll_subtitle">Пропускати запити зображень з диска та мережі при вертикальному прокручуванні рядків головного екрана.</string>
     <string name="advanced_compose_highlighter">Підсвічування Compose</string>
@@ -584,8 +584,8 @@
     <string name="playback_player_ask_desc">Обирати плеєр щоразу</string>
     <string name="playback_player_auto">Авто (Найкраще для контенту)</string>
     <string name="playback_player_auto_desc">ExoPlayer для фільмів та серіалів · MPV для аніме</string>
-    <string name="playback_engine_exoplayer_desc">Найкраща сумісність з поточними функціями Nuvio.</string>
-    <string name="playback_engine_mvplayer_desc">Використовує libmpv з інтерфейсом керування Nuvio. Експериментальний.</string>
+    <string name="playback_engine_exoplayer_desc">Найкраща сумісність з поточними функціями Aetherio TV.</string>
+    <string name="playback_engine_mvplayer_desc">Використовує libmpv з інтерфейсом керування Aetherio TV. Експериментальний.</string>
 
     <string name="video_section">Відео</string>
     <string name="audio_trailer_section">Трейлер</string>
@@ -922,7 +922,7 @@
     <string name="debrid_disconnect">Відключити</string>
     <string name="debrid_device_auth_connected">%1$s підключено на цьому пристрої.</string>
     <string name="debrid_device_auth_starting">Запуск безпечного входу...</string>
-    <string name="debrid_device_auth_instructions">Відскануйте QR та введіть цей код для підтвердження Nuvio.</string>
+    <string name="debrid_device_auth_instructions">Відскануйте QR та введіть цей код для підтвердження Aetherio TV.</string>
     <string name="debrid_device_auth_code_copied">Код скопійовано.</string>
     <string name="debrid_device_auth_waiting">Очікування підтвердження...</string>
     <string name="debrid_device_auth_failed">Не вдалося запустити вхід.</string>
@@ -1109,21 +1109,21 @@
     <string name="trakt_watch_progress_title">Прогрес перегляду</string>
     <string name="trakt_watch_progress_subtitle">Оберіть джерело прогресу для продовження перегляду</string>
     <string name="trakt_watch_progress_dialog_title">Прогрес перегляду</string>
-    <string name="trakt_watch_progress_dialog_subtitle">Оберіть, чи повинен розділ «Продовжити перегляд» використовувати Trakt або Nuvio Sync (скроблінг у Trakt залишиться активним).</string>
+    <string name="trakt_watch_progress_dialog_subtitle">Оберіть, чи повинен розділ «Продовжити перегляд» використовувати Trakt або Aetherio TV (скроблінг у Trakt залишиться активним).</string>
     <string name="trakt_watch_progress_source_trakt">Trakt</string>
-    <string name="trakt_watch_progress_source_nuvio">Nuvio Sync</string>
+    <string name="trakt_watch_progress_source_nuvio">Aetherio TV</string>
     <string name="trakt_library_source_title">Джерело бібліотеки</string>
     <string name="trakt_library_source_subtitle">Оберіть бібліотеку для збереження та перегляду колекції</string>
     <string name="trakt_library_source_dialog_title">Джерело бібліотеки</string>
     <string name="trakt_library_source_dialog_subtitle">Оберіть, де зберігати та керувати елементами бібліотеки</string>
     <string name="trakt_library_source_trakt">Trakt</string>
-    <string name="trakt_library_source_nuvio">Бібліотека Nuvio</string>
+    <string name="trakt_library_source_nuvio">Бібліотека Aetherio TV</string>
     <string name="trakt_library_source_trakt_selected">Обрано бібліотеку Trakt</string>
-    <string name="trakt_library_source_nuvio_selected">Обрано бібліотеку Nuvio</string>
+    <string name="trakt_library_source_nuvio_selected">Обрано бібліотеку Aetherio TV</string>
     <string name="trakt_setting_on">Увімк</string>
     <string name="trakt_setting_off">Вимк</string>
     <string name="trakt_watch_progress_trakt_selected">Джерело прогресу перегляду встановлено на Trakt</string>
-    <string name="trakt_watch_progress_nuvio_selected">Джерело прогресу перегляду встановлено на Nuvio Sync</string>
+    <string name="trakt_watch_progress_nuvio_selected">Джерело прогресу перегляду встановлено на Aetherio TV</string>
     <string name="trakt_continue_watching_window">Вікно «Продовжити перегляд»</string>
     <string name="trakt_continue_watching_subtitle">Історія Trakt, що враховується для розділу «Продовжити перегляд»</string>
     <string name="trakt_unaired_next_up">Невипущені епізоди «На черзі»</string>
@@ -1151,7 +1151,7 @@
     <string name="trakt_stat_watched_hours">Годин переглянуто</string>
     <string name="trakt_disconnect">Відключити</string>
     <string name="trakt_disconnect_title">Відключити Trakt?</string>
-    <string name="trakt_disconnect_subtitle">Це відключить ваш акаунт Trakt від Nuvio.</string>
+    <string name="trakt_disconnect_subtitle">Це відключить ваш акаунт Trakt від Aetherio TV.</string>
     <string name="trakt_login">Увійти</string>
     <string name="trakt_retry">Повторити</string>
     <string name="trakt_back">Назад</string>
@@ -1606,7 +1606,7 @@
     <string name="library_delete_subtitle">Це видалить список та всі його елементи з Trakt.</string>
     <string name="library_delete_confirm">Видалити</string>
     <string name="library_source_local">ЛОКАЛЬНО</string>
-    <string name="library_source_nuvio">NUVIO</string>
+    <string name="library_source_nuvio">Aetherio TV</string>
     <string name="library_source_trakt">TRAKT</string>
     <string name="library_source_saved">Збережене</string>
     <string name="library_source_cloud">Хмара</string>
@@ -2007,7 +2007,7 @@
     <string name="collections_paste_clipboard">Вставити з буфера обміну</string>
     <string name="collections_validate">Перевірити</string>
     <string name="collections_paste_hint">Вставте JSON колекцій сюди…</string>
-    <string name="collections_file_description">Читає nuvio-collections.json з папки Завантаження.</string>
+    <string name="collections_file_description">Читає aetherio-collections.json з папки Завантаження.</string>
     <string name="collections_load_file">Завантажити файл</string>
     <string name="collections_file_loaded">Файл завантажено (%1$d символів)</string>
     <string name="collections_fetch_url">Завантажити URL</string>
@@ -2114,7 +2114,7 @@
     <string name="collections_editor_tmdb_list_helper">Приклад: https://www.themoviedb.org/list/8504994 або 8504994.</string>
     <string name="collections_editor_tmdb_person_id">ID персони</string>
     <string name="collections_editor_tmdb_person_helper">Приклад: https://www.themoviedb.org/person/31-tom-hanks або 31.</string>
-    <string name="collections_editor_tmdb_title_helper">Відображається як назва рядка/вкладки. Якщо порожньо, Nuvio створить назву з джерела.</string>
+    <string name="collections_editor_tmdb_title_helper">Відображається як назва рядка/вкладки. Якщо порожньо, Aetherio TV створить назву з джерела.</string>
     <string name="collections_editor_tmdb_quick_genres">Швидкі жанри</string>
     <string name="collections_editor_tmdb_quick_languages">Швидкі мови</string>
     <string name="collections_editor_tmdb_quick_countries">Швидкі країни</string>
@@ -2287,7 +2287,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">Без REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">Використовувати вбудований плеєр NuvioTV</string>
+    <string name="playback_player_internal_desc">Використовувати вбудований плеєр Aetherio TV</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d сідів · %2$d пірів</string>

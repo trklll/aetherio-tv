@@ -1,42 +1,27 @@
 package com.nuvio.tv.ui.screens.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Text
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
 import com.nuvio.tv.core.build.AppFeaturePolicy
-import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.UserProfile
 import com.nuvio.tv.domain.repository.AddonRepository
-import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.ProfileAvatarCircle
-import com.nuvio.tv.ui.screens.account.AccountSignOutConfirmationDialog
-import com.nuvio.tv.ui.screens.account.AccountViewModel
-import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -66,9 +51,6 @@ internal fun PcSettingsPageContent(
     onManageProfile: (Int) -> Unit,
     onCreateProfile: () -> Unit,
     onSwitchProfile: () -> Unit,
-    onClaimSyncCode: () -> Unit,
-    onGenerateSyncCode: () -> Unit,
-    onNavigateToSupportersContributors: () -> Unit,
     onNavigateToLicensesAttributions: () -> Unit
 ) {
     @Composable
@@ -116,9 +98,6 @@ internal fun PcSettingsPageContent(
         }
 
         PcSettingsPage.ACCOUNT -> {
-            val account: AccountViewModel = hiltViewModel()
-            val state by account.uiState.collectAsStateWithLifecycle()
-            val signedIn = state.authState as? AuthState.FullAccount
             val aetherioAccount: AetherioCloudAccountViewModel = hiltViewModel()
             val aetherioState by aetherioAccount.uiState.collectAsStateWithLifecycle()
             link(
@@ -133,23 +112,12 @@ internal fun PcSettingsPageContent(
                     }
                 )
             )
-            link(
-                PcSettingsPage.CONNECTION,
-                if (signedIn == null) R.string.bp_settings_local else R.string.bp_settings_account,
-                if (signedIn == null) R.string.bp_settings_local_help else R.string.bp_settings_account_help,
-                signedIn?.email ?: stringResource(R.string.cloud_library_connect_action)
-            )
             link(PcSettingsPage.PROFILES, R.string.settings_profiles, R.string.bp_settings_profiles_help)
             link(PcSettingsPage.INTEGRATIONS, R.string.settings_integrations_section, R.string.bp_settings_integrations_help)
         }
 
-        PcSettingsPage.CONNECTION -> PcSettingsConnection(
-            onClaimSyncCode = { onExternal("claim", onClaimSyncCode) },
-            onGenerateSyncCode = { onExternal("generate", onGenerateSyncCode) },
-            rowFocus = rowFocus
-        )
-
-        PcSettingsPage.AETHERIO_CLOUD -> AetherioCloudAccountSettingsContent(rowFocus = rowFocus)
+        PcSettingsPage.CONNECTION, PcSettingsPage.AETHERIO_CLOUD ->
+            AetherioCloudAccountSettingsContent(rowFocus = rowFocus)
 
         PcSettingsPage.PROFILES -> {
             if (activeProfileId == 1) {
@@ -262,7 +230,6 @@ internal fun PcSettingsPageContent(
             rowFocus = rowFocus,
             onOpen = onOpen,
             onExternal = onExternal,
-            onContributors = onNavigateToSupportersContributors,
             onLicenses = onNavigateToLicensesAttributions
         )
         PcSettingsPage.UPDATES -> if (AppFeaturePolicy.inAppUpdatesEnabled) {
@@ -279,10 +246,8 @@ private fun PcAboutPanel(
     rowFocus: (String) -> FocusRequester,
     onOpen: (PcSettingsPage) -> Unit,
     onExternal: (String, () -> Unit) -> Unit,
-    onContributors: () -> Unit,
     onLicenses: () -> Unit
 ) {
-    val context = LocalContext.current
     var showVersion by remember { mutableStateOf(false) }
     val version = stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -312,27 +277,11 @@ private fun PcAboutPanel(
                     onClick = { onOpen(PcSettingsPage.SYSTEM) }
                 )
             }
-            if (AppFeaturePolicy.supportNuvioEnabled) {
-                PcPillRow(
-                    title = stringResource(R.string.bp_settings_contributors),
-                    description = stringResource(R.string.about_supporters_contributors_subtitle),
-                    modifier = Modifier.focusRequester(rowFocus("contributors")),
-                    onClick = { onExternal("contributors", onContributors) }
-                )
-            }
             PcPillRow(
                 title = stringResource(R.string.about_licenses_attributions),
                 description = stringResource(R.string.about_licenses_attributions_subtitle),
                 modifier = Modifier.focusRequester(rowFocus("licenses")),
                 onClick = { onExternal("licenses", onLicenses) }
-            )
-            PcPillRow(
-                title = stringResource(R.string.about_privacy_policy),
-                description = stringResource(R.string.about_privacy_policy_subtitle),
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://nuvio.tv/privacy-policy"))
-                    if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
-                }
             )
             if (showPcSettingsDebug(BuildConfig.IS_DEBUG_BUILD, essential)) {
                 PcPillRow(
@@ -346,83 +295,5 @@ private fun PcAboutPanel(
     }
     if (showVersion) {
         AetherioVersionDialog(onDismiss = { showVersion = false })
-    }
-}
-
-@Composable
-private fun PcSettingsConnection(
-    onClaimSyncCode: () -> Unit,
-    onGenerateSyncCode: () -> Unit,
-    rowFocus: (String) -> FocusRequester,
-    viewModel: AccountViewModel = hiltViewModel()
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val account = state.authState as? AuthState.FullAccount
-    var showQr by remember { mutableStateOf(false) }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    if (account == null) {
-        PcPillRow(
-            title = stringResource(R.string.cloud_library_connect_action),
-            description = stringResource(R.string.qr_login_scan_prompt),
-            modifier = Modifier.focusRequester(rowFocus("connect")),
-            enabled = state.authState != AuthState.Loading,
-            onClick = { showQr = true }
-        )
-    } else {
-        PcPillRow(
-            title = stringResource(R.string.bp_settings_generate_code),
-            description = stringResource(R.string.account_sync_code_description),
-            modifier = Modifier.focusRequester(rowFocus("generate")),
-            onClick = onGenerateSyncCode
-        )
-        PcPillRow(
-            title = stringResource(R.string.bp_settings_enter_code),
-            description = stringResource(R.string.account_sync_code_description),
-            modifier = Modifier.focusRequester(rowFocus("claim")),
-            onClick = onClaimSyncCode
-        )
-        PcPillRow(
-            title = stringResource(R.string.account_sign_out),
-            description = stringResource(R.string.account_sign_out_confirm_subtitle),
-            value = account.email,
-            modifier = Modifier.focusRequester(rowFocus("sign_out")),
-            onClick = { confirmSignOut = true }
-        )
-    }
-
-    if (confirmSignOut) {
-        AccountSignOutConfirmationDialog(
-            onConfirm = { viewModel.signOut(); confirmSignOut = false },
-            onDismiss = { confirmSignOut = false }
-        )
-    }
-    if (showQr && account == null) {
-        val closeFocus = remember { FocusRequester() }
-        DisposableEffect(viewModel) {
-            viewModel.startQrLogin()
-            onDispose { viewModel.clearQrLoginSession() }
-        }
-        NuvioDialog(
-            title = stringResource(R.string.cloud_library_connect_action),
-            subtitle = stringResource(R.string.qr_login_scan_prompt),
-            onDismiss = { showQr = false }
-        ) {
-            state.qrLoginBitmap?.let { bitmap ->
-                Image(
-                    bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-                    contentDescription = stringResource(R.string.cd_qr_login),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).size(144.dp)
-                )
-            }
-            Text(state.error ?: state.qrLoginStatus ?: stringResource(R.string.qr_login_preparing))
-            PcPillRow(
-                title = stringResource(R.string.action_close),
-                description = null,
-                modifier = Modifier.focusRequester(closeFocus),
-                chevron = false,
-                onClick = { showQr = false }
-            )
-            LaunchedEffect(Unit) { closeFocus.requestFocusAfterFrames() }
-        }
     }
 }

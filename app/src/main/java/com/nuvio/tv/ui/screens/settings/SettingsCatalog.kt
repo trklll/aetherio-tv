@@ -22,7 +22,7 @@ internal enum class PcSettingsPage(
     ADDONS(PcSettingsCategory.ADDONS, ROOT),
     PLAYBACK(PcSettingsCategory.PLAYBACK, ROOT),
     ABOUT(PcSettingsCategory.ABOUT, ROOT),
-    CONNECTION(parent = ACCOUNT),
+    CONNECTION(parent = ACCOUNT), // Restored from older saved Settings state.
     AETHERIO_CLOUD(parent = ACCOUNT),
     PROFILES(parent = ACCOUNT),
     MANAGE_PROFILES(parent = PROFILES),

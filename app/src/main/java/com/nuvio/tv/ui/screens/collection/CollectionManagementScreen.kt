@@ -69,6 +69,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.nuvio.tv.data.local.ValidationResult
+import com.nuvio.tv.domain.model.COLLECTIONS_EXPORT_FILENAME
 import com.nuvio.tv.domain.model.Collection
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioDialog
@@ -211,11 +212,11 @@ fun CollectionManagementScreen(
                                     resolver.delete(
                                         existingUri,
                                         "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ?",
-                                        arrayOf("nuvio-collections.json")
+                                        arrayOf(COLLECTIONS_EXPORT_FILENAME)
                                     )
                                     // Write new file
                                     val values = android.content.ContentValues().apply {
-                                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "nuvio-collections.json")
+                                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, COLLECTIONS_EXPORT_FILENAME)
                                         put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
                                     }
                                     val uri = resolver.insert(existingUri, values)

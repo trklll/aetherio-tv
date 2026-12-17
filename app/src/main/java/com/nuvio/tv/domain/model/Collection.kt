@@ -2,6 +2,8 @@ package com.nuvio.tv.domain.model
 
 import androidx.compose.runtime.Immutable
 
+internal const val COLLECTIONS_EXPORT_FILENAME = "aetherio-collections.json"
+
 @Immutable
 data class CollectionCatalogSource(
     val addonId: String,

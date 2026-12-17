@@ -569,8 +569,8 @@
     <string name="playback_player_ask_desc">ஒவ்வொரு முறையும் பிளேயரை தேர்வு செய்</string>
     <string name="playback_player_auto">தானாக (உள்ளடக்கத்திற்கு சிறந்தது)</string>
     <string name="playback_player_auto_desc">திரைப்படங்கள் &amp; தொடர்களுக்கு ExoPlayer · Anime-க்கு MPV</string>
-    <string name="playback_engine_exoplayer_desc">தற்போதைய Nuvio அம்சங்களுடன் சிறந்த பொருத்தம்.</string>
-    <string name="playback_engine_mvplayer_desc">Nuvio OSD கட்டுப்பாடுகளுடன் libmpv பயன்படுத்துகிறது. சோதனை நிலையில் உள்ளது.</string>
+    <string name="playback_engine_exoplayer_desc">தற்போதைய Aetherio TV அம்சங்களுடன் சிறந்த பொருத்தம்.</string>
+    <string name="playback_engine_mvplayer_desc">Aetherio TV OSD கட்டுப்பாடுகளுடன் libmpv பயன்படுத்துகிறது. சோதனை நிலையில் உள்ளது.</string>
 
         <!-- PlaybackAudioSettings -->
     <string name="audio_trailer_section">ட்ரெய்லர்</string>
@@ -1780,7 +1780,7 @@
     <string name="collections_paste_clipboard">கிளிப்போர்டிலிருந்து ஒட்டு</string>
     <string name="collections_validate">சரிபார்</string>
     <string name="collections_paste_hint">தொகுப்பு ஜேசனை இங்கே ஒட்டுங்கள்…</string>
-    <string name="collections_file_description">பதிவிறக்க கோப்பகத்திலிருந்து nuvio-collections.json படிக்கப்படுகிறது.</string>
+    <string name="collections_file_description">பதிவிறக்க கோப்பகத்திலிருந்து aetherio-collections.json படிக்கப்படுகிறது.</string>
     <string name="collections_load_file">கோப்பை ஏற்று</string>
     <string name="collections_file_loaded">கோப்பு ஏற்றப்பட்டது (%1$d எழுத்துகள்)</string>
     <string name="collections_fetch_url">யுஆர்எல் பெறு</string>

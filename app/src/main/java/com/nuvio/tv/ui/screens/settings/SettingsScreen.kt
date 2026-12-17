@@ -46,9 +46,6 @@ fun SettingsScreen(
     onManageProfile: (Int) -> Unit,
     onCreateProfile: () -> Unit,
     onSwitchProfile: () -> Unit,
-    onClaimSyncCode: () -> Unit,
-    onGenerateSyncCode: () -> Unit,
-    onNavigateToSupportersContributors: () -> Unit,
     onNavigateToLicensesAttributions: () -> Unit
 ) {
     val profilesViewModel: ProfileSelectionViewModel = hiltViewModel()
@@ -158,9 +155,6 @@ fun SettingsScreen(
                         onManageProfile = onManageProfile,
                         onCreateProfile = onCreateProfile,
                         onSwitchProfile = onSwitchProfile,
-                        onClaimSyncCode = onClaimSyncCode,
-                        onGenerateSyncCode = onGenerateSyncCode,
-                        onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                         onNavigateToLicensesAttributions = onNavigateToLicensesAttributions
                     )
                 }
