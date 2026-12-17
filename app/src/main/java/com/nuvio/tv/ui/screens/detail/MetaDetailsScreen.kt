@@ -401,7 +401,7 @@ fun MetaDetailsScreen(
         runtime: Int?,
         contentLanguage: String?,
         episodeThumbnail: String?
-    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
     onPlayManuallyClick: (
         videoId: String,
         contentType: String,
@@ -418,7 +418,7 @@ fun MetaDetailsScreen(
         runtime: Int?,
         contentLanguage: String?,
         episodeThumbnail: String?
-    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
     onPlayStartFromBeginningClick: (
         videoId: String,
         contentType: String,
@@ -435,7 +435,7 @@ fun MetaDetailsScreen(
         runtime: Int?,
         contentLanguage: String?,
         episodeThumbnail: String?
-    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
