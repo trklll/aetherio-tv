@@ -1156,9 +1156,8 @@ internal fun ConfirmAddonChangesDialog(
                                     .padding(bottom = NuvioTheme.spacing.xs)
                             )
                             pendingChange.addedUrls.forEach { url ->
-                                val displayName = pendingChange.addedNames[url] ?: url
                                 Text(
-                                    text = "+ $displayName",
+                                    text = "+ $url",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = NuvioTheme.colors.Success,
                                     modifier = Modifier

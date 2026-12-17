@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.data.local.AetherioAddonPolicy.canonicalizeUrl
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,20 +50,6 @@ class AddonPreferences @Inject constructor(
     private val legacyUrlsKey = stringSetPreferencesKey("installed_addon_urls")
     private val userSetNamesKey = stringPreferencesKey("addon_user_set_names")
     private val addonEnabledStatesKey = stringPreferencesKey("installed_addon_enabled_states")
-    private val manifestSuffix = "/manifest.json"
-
-    private fun canonicalizeUrl(url: String): String {
-        val trimmed = url.trim().trimEnd('/')
-        val queryStart = trimmed.indexOf('?')
-        val path = if (queryStart >= 0) trimmed.substring(0, queryStart) else trimmed
-        val query = if (queryStart >= 0) trimmed.substring(queryStart) else ""
-        val cleanPath = if (path.endsWith(manifestSuffix, ignoreCase = true)) {
-            path.dropLast(manifestSuffix.length).trimEnd('/')
-        } else {
-            path.trimEnd('/')
-        }
-        return cleanPath + query
-    }
 
     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data
@@ -181,7 +168,7 @@ class AddonPreferences @Inject constructor(
         var changed = false
         store().edit { preferences ->
             val current = getCurrentList(preferences)
-            if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
+            if (normalizedUrl in current) return@edit
             preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
             val states = getCurrentEnabledStates(preferences).toMutableMap()
             states[normalizedUrl] = true
@@ -199,9 +186,7 @@ class AddonPreferences @Inject constructor(
             val current = getCurrentList(preferences).toMutableList()
             val normalizedUrl = canonicalizeUrl(url)
 
-            val indexToRemove = current.indexOfFirst {
-                canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true)
-            }
+            val indexToRemove = current.indexOf(normalizedUrl)
             if (indexToRemove != -1) {
                 current.removeAt(indexToRemove)
             }

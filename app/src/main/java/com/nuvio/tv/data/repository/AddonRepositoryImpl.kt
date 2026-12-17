@@ -7,6 +7,7 @@ import com.google.gson.reflect.TypeToken
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.network.safeApiCall
 import com.nuvio.tv.data.local.AetherioAddonPolicy
+import com.nuvio.tv.data.local.AetherioAddonPolicy.canonicalizeUrl
 import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.mapper.toDomain
 import com.nuvio.tv.data.remote.api.AddonApi
@@ -83,30 +84,12 @@ class AddonRepositoryImpl(
         private const val MANIFEST_CACHE_PREFS = "addon_manifest_cache"
         private const val MANIFEST_CACHE_KEY = "manifests_v2"
         private const val LEGACY_MANIFEST_CACHE_KEY = "manifests"
-        private const val MANIFEST_SUFFIX = "/manifest.json"
         private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L 
     }
 
     private val syncScope = CoroutineScope(SupervisorJob() + dispatcher)
     private var syncJob: Job? = null
     var isSyncingFromRemote = false
-
-    private fun canonicalizeUrl(url: String): String {
-        val trimmed = url.trim().trimEnd('/')
-        // Separate path from query string so we can detect /manifest.json
-        // even when the URL carries query parameters (e.g. configurable addons).
-        val queryStart = trimmed.indexOf('?')
-        val path = if (queryStart >= 0) trimmed.substring(0, queryStart) else trimmed
-        val query = if (queryStart >= 0) trimmed.substring(queryStart) else ""
-        val cleanPath = if (path.endsWith(MANIFEST_SUFFIX, ignoreCase = true)) {
-            path.dropLast(MANIFEST_SUFFIX.length).trimEnd('/')
-        } else {
-            path.trimEnd('/')
-        }
-        return cleanPath + query
-    }
-
-    private fun normalizeUrl(url: String): String = canonicalizeUrl(url).lowercase()
 
     private fun triggerRemoteSync() {
         if (isSyncingFromRemote) {
@@ -299,7 +282,7 @@ class AddonRepositoryImpl(
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
         val cleanBaseUrl = canonicalizeUrl(baseUrl)
         if (!AetherioAddonPolicy.isAllowedAddonUrl(cleanBaseUrl)) {
-            return NetworkResult.Error(context.getString(com.nuvio.tv.R.string.addon_error_unsupported_source))
+            return NetworkResult.Error(context.getString(com.nuvio.tv.R.string.addon_error_invalid_url))
         }
         val queryStart = cleanBaseUrl.indexOf('?')
         val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl
@@ -310,12 +293,12 @@ class AddonRepositoryImpl(
             is NetworkResult.Success -> {
                 val addon = result.data.toDomain(cleanBaseUrl)
                 if (putCachedManifestIfChanged(cleanBaseUrl, addon)) {
-                    Log.d(TAG, "Updated addon manifest cache url=$cleanBaseUrl version=${addon.version} configVersion=${addon.configVersion}")
+                    Log.d(TAG, "Updated addon manifest cache id=${addon.id} version=${addon.version} configVersion=${addon.configVersion}")
                 }
                 NetworkResult.Success(addon)
             }
             is NetworkResult.Error -> {
-                Log.w(TAG, "Failed to fetch addon manifest for url=$manifestUrl code=${result.code} message=${result.message}")
+                Log.w(TAG, "Failed to fetch addon manifest: code=${result.code}")
                 result
             }
             NetworkResult.Loading -> NetworkResult.Loading
@@ -359,11 +342,10 @@ class AddonRepositoryImpl(
         val normalizedRemote = remoteUrls
             .map { canonicalizeUrl(it) }
             .filter { it.isNotBlank() && AetherioAddonPolicy.isAllowedAddonUrl(it) }
-            .distinctBy { normalizeUrl(it) }
-        val remoteSet = normalizedRemote.map { normalizeUrl(it) }.toSet()
+            .distinct()
+        val remoteSet = normalizedRemote.toSet()
 
         val initialLocalUrls = preferences.installedAddonUrls.first()
-        val initialLocalSet = initialLocalUrls.map { normalizeUrl(it) }.toSet()
         val shouldRemoveMissingLocal = if (removeMissingLocal && normalizedRemote.isEmpty() && initialLocalUrls.isNotEmpty()) {
             Log.w(
                 TAG,
@@ -375,27 +357,15 @@ class AddonRepositoryImpl(
         }
 
      
-        val localByNormalized = linkedMapOf<String, String>()
-        initialLocalUrls.forEach { url ->
-            localByNormalized.putIfAbsent(normalizeUrl(url), canonicalizeUrl(url))
-        }
-
-        val remoteOrdered = normalizedRemote.map { remote ->
-            localByNormalized[normalizeUrl(remote)] ?: remote
-        }
-
         val finalList = if (shouldRemoveMissingLocal) {
-            remoteOrdered
+            normalizedRemote
         } else {
-            val extras = initialLocalUrls
-                .map { canonicalizeUrl(it) }
-                .filter { normalizeUrl(it) !in remoteSet }
-            remoteOrdered + extras
+            normalizedRemote + initialLocalUrls.filterNot { it in remoteSet }
         }
 
         if (shouldRemoveMissingLocal) {
             val removedAny = initialLocalUrls
-                .filter { normalizeUrl(it) !in remoteSet }
+                .filterNot { it in remoteSet }
                 .map { canonicalizeUrl(it) }
                 .fold(false) { removed, url -> removeCachedManifest(url) || removed }
             if (removedAny) {

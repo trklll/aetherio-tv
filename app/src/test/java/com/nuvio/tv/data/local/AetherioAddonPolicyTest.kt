@@ -18,39 +18,49 @@ class AetherioAddonPolicyTest {
     }
 
     @Test
-    fun acceptsOnlyTheTwoDefaultManifestUrls() {
+    fun acceptsDefaultAndCustomHttpManifestUrls() {
         assertTrue(AetherioAddonPolicy.isAllowedAddonUrl("https://aetherio-provider-hub.xoolinnbeats.workers.dev/manifest.json"))
         assertTrue(AetherioAddonPolicy.isAllowedAddonUrl(
             "https://opensubtitles.stremio.homes/ea%7Ces%7Csp/ai-translated=true%7Cfrom=all%7Cauto-adjustment=true/manifest.json"
         ))
-        assertFalse(AetherioAddonPolicy.isAllowedAddonUrl("https://v3-cinemeta.strem.io/manifest.json"))
-        assertFalse(AetherioAddonPolicy.isAllowedAddonUrl("https://other.example/manifest.json"))
+        assertTrue(AetherioAddonPolicy.isAllowedAddonUrl("https://other.example/manifest.json"))
+        assertTrue(AetherioAddonPolicy.isAllowedAddonUrl("http://addon.local:8080/manifest.json"))
     }
 
     @Test
-    fun migratesPreviousDefaultsAndDropsOtherSources() {
+    fun rejectsInvalidManifestUrls() {
+        assertFalse(AetherioAddonPolicy.isAllowedAddonUrl("file:///manifest.json"))
+        assertFalse(AetherioAddonPolicy.isAllowedAddonUrl("https://"))
+        assertFalse(AetherioAddonPolicy.isAllowedAddonUrl("https://user:pass@addon.example/manifest.json"))
+        assertFalse(AetherioAddonPolicy.isAllowedAddonUrl("https://addon.example/manifest.json#fragment"))
+    }
+
+    @Test
+    fun keepsCustomUrlsAndPreservesCaseSensitiveConfiguration() {
+        val providerHub = AetherioAddonPolicy.defaultUrls.first()
+
         assertEquals(
-            AetherioAddonPolicy.defaultUrls,
+            listOf(
+                providerHub,
+                "https://addon.example/Setup?config=AbC/",
+                "https://addon.example/Setup?config=abc/"
+            ),
             AetherioAddonPolicy.normalizeConfiguredUrls(
                 listOf(
-                    "https://v3-cinemeta.strem.io",
-                    "https://opensubtitles-v3.strem.io",
-                    "https://other.example"
+                    providerHub,
+                    "https://addon.example/Setup/manifest.json?config=AbC/",
+                    "https://addon.example/Setup?config=AbC/",
+                    "file:///manifest.json",
+                    "https://addon.example/Setup/manifest.json/?config=abc/"
                 )
             )
         )
     }
 
     @Test
-    fun dropsUnsupportedSourcesWhenAnApprovedSourceIsPresent() {
-        val providerHub = AetherioAddonPolicy.defaultUrls.first()
-
-        assertEquals(
-            listOf(providerHub),
-            AetherioAddonPolicy.normalizeConfiguredUrls(
-                listOf(providerHub, "https://other.example")
-            )
-        )
+    fun excludesCustomUrlsFromAetherioCloudSync() {
+        assertTrue(AetherioAddonPolicy.defaultUrls.all(AetherioAddonPolicy::isCloudAddonUrl))
+        assertFalse(AetherioAddonPolicy.isCloudAddonUrl("https://addon.example/Setup?config=AbC"))
     }
 
     @Test

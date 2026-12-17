@@ -29,7 +29,6 @@ data class PendingChangeInfo(
     val catalogsReordered: Boolean = false,
     val disabledCatalogNames: List<String> = emptyList(),
     val enabledCatalogNames: List<String> = emptyList(),
-    val addedNames: Map<String, String> = emptyMap(),
     val removedNames: Map<String, String> = emptyMap(),
     val collectionsChanged: Boolean = false,
     val proposedCollectionsJson: String? = null,

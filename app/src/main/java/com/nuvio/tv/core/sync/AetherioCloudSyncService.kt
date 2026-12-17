@@ -1107,8 +1107,7 @@ private fun secondsToMillis(value: Any?): Long? {
 }
 
 private fun normalizeCloudAddonUrl(value: String): String? {
-    if (!AetherioAddonPolicy.isAllowedAddonUrl(value)) return null
-    return AetherioAddonPolicy.normalizeConfiguredUrls(listOf(value)).singleOrNull()
+    return AetherioAddonPolicy.canonicalizeUrl(value).takeIf(AetherioAddonPolicy::isCloudAddonUrl)
 }
 
 private const val MAX_MEDIA_TEXT_LENGTH = 500

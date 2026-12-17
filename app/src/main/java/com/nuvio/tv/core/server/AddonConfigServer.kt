@@ -3,6 +3,7 @@ package com.nuvio.tv.core.server
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.nuvio.tv.data.local.AetherioAddonPolicy
 import fi.iki.elonen.NanoHTTPD
 import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -167,6 +168,14 @@ class AddonConfigServer(
         val change: PendingAddonChange = try {
             val parsed = gson.fromJson<Map<String, Any>>(body, object : TypeToken<Map<String, Any>>() {}.type)
             val urls = parseStringList(parsed["urls"])
+            if (webConfigMode.allowAddonManagement && !urls.all(AetherioAddonPolicy::isAllowedAddonUrl)) {
+                val error = mapOf("error" to context.getString(com.nuvio.tv.R.string.addon_error_invalid_url))
+                    return newFixedLengthResponse(
+                        Response.Status.BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        gson.toJson(error)
+                    )
+            }
             val catalogOrderKeys = parseStringList(parsed["catalogOrderKeys"])
             val disabledCatalogKeys = parseStringList(parsed["disabledCatalogKeys"])
             val collectionsRaw = parsed["collections"]
@@ -176,7 +185,7 @@ class AddonConfigServer(
             sanitizePendingAddonChange(
                 mode = webConfigMode,
                 proposedChange = PendingAddonChange(
-                    proposedUrls = urls,
+                    proposedUrls = AetherioAddonPolicy.normalizeConfiguredUrls(urls),
                     proposedCatalogOrderKeys = catalogOrderKeys,
                     proposedDisabledCatalogKeys = disabledCatalogKeys,
                     proposedCollectionsJson = collectionsJson,

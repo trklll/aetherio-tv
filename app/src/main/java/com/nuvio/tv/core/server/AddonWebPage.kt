@@ -1912,16 +1912,19 @@ async function addAddon() {
   let url = input.value.trim();
   if (!url) return;
 
-  if (url.startsWith('stremio://')) {
-    url = url.replace(/^stremio:\/\//, 'https://');
-  }
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+  url = url.replace(/^stremio:\/\//i, 'https://');
+  if (!/^https?:\/\//i.test(url)) {
+    if (url.includes('://')) {
+      errorEl.textContent = '${context.getString(R.string.addon_error_invalid_url).replace("'", "\\'")}';
+      errorEl.style.display = 'block';
+      return;
+    }
     url = 'https://' + url;
   }
-  if (url.endsWith('/manifest.json')) {
-    url = url.replace(/\/manifest\.json$/, '');
-  }
-  url = url.replace(/\/+$/, '');
+  const queryIndex = url.indexOf('?');
+  const path = queryIndex === -1 ? url : url.slice(0, queryIndex);
+  const query = queryIndex === -1 ? '' : url.slice(queryIndex);
+  url = path.replace(/\/+$/, '').replace(/\/manifest\.json$/i, '').replace(/\/+$/, '') + query;
 
   if (addons.some(function(a) { return a.url === url; })) {
     errorEl.textContent = '${context.getString(R.string.web_error_addon_exists).replace("'", "\\'")}';

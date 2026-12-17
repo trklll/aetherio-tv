@@ -39,6 +39,7 @@ import com.nuvio.tv.data.local.CollectionsDataStore
 import com.nuvio.tv.data.local.ExperienceModeDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.domain.model.Addon
+import com.nuvio.tv.data.local.AetherioAddonPolicy
 import com.nuvio.tv.domain.model.Collection
 import com.nuvio.tv.domain.model.AddonCatalogCollectionSource
 import com.nuvio.tv.domain.model.ExperienceMode
@@ -49,7 +50,6 @@ import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,9 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 @HiltViewModel
@@ -184,21 +182,12 @@ class AddonManagerViewModel @Inject constructor(
         if (trimmed.startsWith("stremio://")) {
             trimmed = trimmed.replaceFirst("stremio://", "https://")
         }
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-            return null
-        }
-
-        val withoutManifest = if (trimmed.endsWith("/manifest.json")) {
-            trimmed.removeSuffix("/manifest.json")
-        } else {
-            trimmed
-        }
-
-        return withoutManifest.trimEnd('/')
+        return trimmed.takeIf(AetherioAddonPolicy::isAllowedAddonUrl)
+            ?.let(AetherioAddonPolicy::canonicalizeUrl)
     }
 
     private fun normalizeUrlForComparison(url: String): String {
-        return url.trim().trimEnd('/').lowercase()
+        return AetherioAddonPolicy.canonicalizeUrl(url)
     }
 
     fun removeAddon(baseUrl: String) {
@@ -381,27 +370,6 @@ class AddonManagerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun fetchAddonInfo(url: String): AddonInfo? {
-        return withContext(Dispatchers.IO) {
-            try {
-                val result = withTimeoutOrNull(15_000L) {
-                    addonRepository.fetchAddon(url)
-                } ?: return@withContext null
-
-                when (result) {
-                    is NetworkResult.Success -> AddonInfo(
-                        url = result.data.baseUrl,
-                        name = result.data.name.ifBlank { url },
-                        description = result.data.description
-                    )
-                    else -> null
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
     private fun stopServerInternal() {
         server?.stop()
         server = null
@@ -567,30 +535,10 @@ class AddonManagerViewModel @Inject constructor(
                 )
             )
         }
-
-        if (added.isNotEmpty()) {
-            viewModelScope.launch {
-                val addedNames = withContext(Dispatchers.IO) {
-                    added.associateWith { url ->
-                        fetchAddonInfo(url)?.name ?: url
-                    }
-                }
-                _uiState.update { state ->
-                    val pending = state.pendingChange
-                    if (pending == null || pending.changeId != change.id) {
-                        state
-                    } else {
-                        state.copy(
-                            pendingChange = pending.copy(addedNames = addedNames)
-                        )
-                    }
-                }
-            }
-        }
     }
 
     fun confirmPendingChange() {
-        val pending = _uiState.value.pendingChange ?: return
+        val pending = _uiState.value.pendingChange?.takeUnless { it.isApplying } ?: return
 
         _uiState.update { it.copy(pendingChange = pending.copy(isApplying = true)) }
 
