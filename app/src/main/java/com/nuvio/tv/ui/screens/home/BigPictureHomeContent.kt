@@ -261,8 +261,8 @@ internal fun BigPictureHomeContent(
                 trailerStarted = true
             }
         }
-        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, options, showPreview) {
-            if (!railOpen && options == null && !showPreview && heroes.size > 1) {
+        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, showPreview) {
+            if (!railOpen && optionsKey == null && !showPreview && heroes.size > 1) {
                 val hold = when {
                     trailerFinished -> 2500L
                     trailersEnabled && trailerUrl != null -> 35_000L
