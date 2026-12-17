@@ -34,18 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
 import com.nuvio.tv.core.build.AppFeaturePolicy
-import com.nuvio.tv.ui.components.MemberBrandWordmark
 
 @Composable
 fun AboutScreen(
@@ -75,7 +70,9 @@ fun AboutSettingsContent(
     val context = LocalContext.current
     val aboutScrollState = rememberScrollState()
     var firstRowFocused by remember { mutableStateOf(false) }
+    var showVersionDialog by remember { mutableStateOf(false) }
     val firstRowModifier = Modifier.onFocusChanged { firstRowFocused = it.isFocused }
+        .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val aboutBringIntoViewSpec = remember(aboutScrollState, defaultBringIntoViewSpec) {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -119,43 +116,24 @@ fun AboutSettingsContent(
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
                             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
 
-                            MemberBrandWordmark(
-                                height = 40.dp,
-                                contentDescription = stringResource(R.string.cd_nuvio_logo)
-                            )
-
-                            Text(
-                                text = stringResource(R.string.about_made_with_love),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NuvioTheme.colors.TextSecondary,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Text(
-                                text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NuvioTheme.colors.TextSecondary,
-                                textAlign = TextAlign.Center
+                            SettingsActionRow(
+                                title = stringResource(R.string.app_name),
+                                value = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                                subtitle = null,
+                                modifier = firstRowModifier,
+                                onClick = { showVersionDialog = true }
                             )
 
                             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
 
                             if (AppFeaturePolicy.inAppUpdatesEnabled) {
-                                UpdateChannelSettings(initialFocusRequester, modifier = firstRowModifier)
+                                UpdateChannelSettings(initialFocusRequester = null)
                             }
 
                             SettingsActionRow(
                                 title = stringResource(R.string.about_privacy_policy),
                                 subtitle = stringResource(R.string.about_privacy_policy_subtitle),
                                 trailingIcon = Icons.Default.OpenInNew,
-                                modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
-                                    firstRowModifier.then(
-                                        if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester)
-                                        else Modifier
-                                    )
-                                } else {
-                                    Modifier
-                                },
                                 onClick = {
                                     val intent = Intent(
                                         Intent.ACTION_VIEW,
@@ -186,5 +164,9 @@ fun AboutSettingsContent(
                 SettingsVerticalScrollIndicators(state = aboutScrollState)
             }
         }
+    }
+
+    if (showVersionDialog) {
+        AetherioVersionDialog(onDismiss = { showVersionDialog = false })
     }
 }

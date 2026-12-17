@@ -19,6 +19,25 @@
 -keep class com.google.gson.reflect.TypeToken { *; }
 -keep class * extends com.google.gson.reflect.TypeToken
 
+# Gson reads these cloud-sync DTOs and persisted queue models by Java field name.
+# Preserve the fields so R8 cannot rename or remove the JSON wire/storage keys.
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudPairingStart { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudPairingPoll { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudPairedDevice { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudRecord { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudSnapshotPage { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudChangesPage { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudMutation { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudWriteResult { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudWriteRevision { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudConflict { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudSession { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudProfileBinding { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudAccountState { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudMetadata { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.PendingProgressUpsert { <fields>; }
+-keepclassmembers class com.nuvio.tv.core.sync.PendingWatchedUpsert { <fields>; }
+
 # ── Retrofit ───────────────────────────────────────────────────────────────────
 # Keep generic signatures for Retrofit service methods
 -keepattributes Signature

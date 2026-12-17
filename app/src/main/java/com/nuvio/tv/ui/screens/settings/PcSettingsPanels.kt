@@ -32,7 +32,6 @@ import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.UserProfile
 import com.nuvio.tv.domain.repository.AddonRepository
-import com.nuvio.tv.ui.components.MemberBrandWordmark
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.ProfileAvatarCircle
 import com.nuvio.tv.ui.screens.account.AccountSignOutConfirmationDialog
@@ -284,7 +283,6 @@ private fun PcAboutPanel(
     onLicenses: () -> Unit
 ) {
     val context = LocalContext.current
-    val style = checkNotNull(LocalPcSettingsStyle.current)
     var showVersion by remember { mutableStateOf(false) }
     val version = stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -347,21 +345,7 @@ private fun PcAboutPanel(
         }
     }
     if (showVersion) {
-        val doneFocus = remember { FocusRequester() }
-        NuvioDialog(title = "Aetherio", subtitle = version, onDismiss = { showVersion = false }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(style.rowGap)) {
-                MemberBrandWordmark(height = 40.dp, contentDescription = null)
-                Text(stringResource(R.string.about_made_with_love))
-                PcPillRow(
-                    title = stringResource(R.string.action_close),
-                    description = null,
-                    modifier = Modifier.focusRequester(doneFocus),
-                    chevron = false,
-                    onClick = { showVersion = false }
-                )
-            }
-            LaunchedEffect(Unit) { doneFocus.requestFocusAfterFrames() }
-        }
+        AetherioVersionDialog(onDismiss = { showVersion = false })
     }
 }
 
