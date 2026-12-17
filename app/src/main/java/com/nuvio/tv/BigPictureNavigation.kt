@@ -189,6 +189,9 @@ internal fun BigPictureNavigation(
         { past -> if (isDetail) detailPastHero = past else pastHero = past }
     }
     val railPastHero = if (isDetail) detailPastHero else currentRoute == Screen.Home.route && pastHero
+    // The compact pill does not need a live copy of the whole platform/detail screen.
+    val useRailBlur = showRail && supportsBlur &&
+        (expanded || (!isDetail && currentRoute != Screen.Platform.route))
     val needsPillFocus = showRail && !isDetail && !expanded && !contentHasFocus && !railPastHero
 
     fun open() {
@@ -263,7 +266,7 @@ internal fun BigPictureNavigation(
         }
         Box(
             Modifier.fillMaxSize()
-                .then(if (showRail && supportsBlur) Modifier.hazeSource(haze) else Modifier)
+                .then(if (useRailBlur) Modifier.hazeSource(haze) else Modifier)
                 .focusRequester(contentFocus)
                 .onFocusChanged { contentHasFocus = it.hasFocus }
                 .focusGroup()
@@ -327,7 +330,7 @@ internal fun BigPictureNavigation(
                             false
                         }
                     },
-                hazeState = haze.takeIf { supportsBlur },
+                hazeState = haze.takeIf { useRailBlur },
                 scale = scale,
                 panelMaxHeight = maxHeight - railTop - 16.dp * scale,
                 modifier = Modifier.align(Alignment.TopStart).offset(railStart, railTop),

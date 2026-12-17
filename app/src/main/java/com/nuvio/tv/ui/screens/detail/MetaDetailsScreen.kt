@@ -54,9 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -73,6 +70,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -110,6 +108,8 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.request.transformations
+import com.nuvio.tv.ui.util.BlurTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
@@ -2277,14 +2277,11 @@ private fun MetaDetailsContent(
     }
 
     val localContext = LocalContext.current
-    val screenWidthDp = configuration.screenWidthDp.dp
-    val screenHeightDp = configuration.screenHeightDp.dp
-    val backdropWidthPx = remember(screenWidthDp, localDensity) {
-        with(localDensity) { screenWidthDp.roundToPx() }
-    }
-    val backdropHeightPx = remember(screenHeightDp, localDensity) {
-        with(localDensity) { screenHeightDp.roundToPx() }
-    }
+    val windowSize = LocalWindowInfo.current.containerSize
+    val backdropWidthPx = windowSize.width.takeIf { it > 0 }
+        ?: with(localDensity) { configuration.screenWidthDp.dp.roundToPx().coerceAtLeast(1) }
+    val backdropHeightPx = windowSize.height.takeIf { it > 0 }
+        ?: with(localDensity) { configuration.screenHeightDp.dp.roundToPx().coerceAtLeast(1) }
     val hasHeroBackdrop = !heroBackdropUrl.isNullOrBlank()
     val seedBackdropUrl = heroBackdropUrl?.takeIf { it.isNotBlank() }
     val backdropDataUrl = meta.backdropUrl ?: meta.poster
@@ -2324,13 +2321,26 @@ private fun MetaDetailsContent(
         }
     }
 
+    val softenedBackdropRequest = remember(localContext, backdropDataUrl, backdropWidthPx, backdropHeightPx) {
+        backdropDataUrl?.takeIf(String::isNotBlank)?.let { url ->
+            ImageRequest.Builder(localContext)
+                .data(url)
+                .size((backdropWidthPx / 4).coerceAtLeast(1), (backdropHeightPx / 4).coerceAtLeast(1))
+                .transformations(BlurTransformation(radius = 7))
+                .crossfade(false)
+                .build()
+        }
+    }
+
     val detailGlassHaze = remember { HazeState() }
     val heroGlassHaze = remember { HazeState() }
     val glassOverlayRegistry = remember { DetailGlassOverlayRegistry() }
     val supportsDetailGlass = NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)
     val detailGlassVisible = openEpisodeDescription != null || glassOverlayRegistry.hasActiveOverlay
     val detailGlassHazeForOverlay = detailGlassHaze.takeIf { supportsDetailGlass && detailGlassVisible }
-    val detailHeroHaze = heroGlassHaze.takeIf { supportsDetailGlass && !isScrolledPastHero && !isTrailerPlaying }
+    val detailHeroHaze = heroGlassHaze.takeIf {
+        supportsDetailGlass && !isScrolledPastHero && !isTrailerPlaying && !listState.isScrollInProgress
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -2354,6 +2364,7 @@ private fun MetaDetailsContent(
         // Sticky background — backdrop or trailer
         BackdropLayer(
             backdropRequest = backdropRequest,
+            softenedBackdropRequest = softenedBackdropRequest,
             heroBackdropRequest = if (shouldShowSeedBackdropUnderlay) heroBackdropRequest else null,
             trailerUrl = trailerUrl,
             trailerAudioUrl = trailerAudioUrl,
@@ -3345,6 +3356,7 @@ private fun Modifier.fadeBelowHero(
 @Composable
 private fun BackdropLayer(
     backdropRequest: ImageRequest,
+    softenedBackdropRequest: ImageRequest?,
     heroBackdropRequest: ImageRequest? = null,
     trailerUrl: String?,
     trailerAudioUrl: String?,
@@ -3362,9 +3374,6 @@ private fun BackdropLayer(
     scrollCssPx: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    var showHeroBackdropUnderlay by remember(heroBackdropRequest, backdropRequest) {
-        mutableStateOf(heroBackdropRequest != null)
-    }
     val isBackgroundTrailerPaused =
         isBackgroundTrailerPlaying && pauseBackgroundTrailerOnScroll && isScrolledPastHero
     val isBackgroundTrailerVisible = isBackgroundTrailerPlaying && !isBackgroundTrailerPaused
@@ -3393,37 +3402,13 @@ private fun BackdropLayer(
         animationSpec = tween(durationMillis = if (isScrolledPastHero) 300 else 800),
         label = "trailerFade"
     )
-    val layout = currentBigPictureDetailLayout()
-    val blur by remember(layout) {
-        derivedStateOf { (scrollCssPx() / 12f).roundToInt().coerceIn(0, 28) }
-    }
-    val imageTreatment = Modifier.fillMaxSize()
-        .graphicsLayer {
-            scaleX = 1f + blur * 0.0018f
-            scaleY = scaleX
-        }
-        .blur(layout.dp(blur), BlurredEdgeTreatment.Unbounded)
     Box(modifier = modifier.fillMaxSize()) {
-        // Show hero backdrop from previous screen as persistent underlay
-        // to prevent flash/re-render during navigation transition
-        if (showHeroBackdropUnderlay && heroBackdropRequest != null) {
-            AsyncImage(
-                model = heroBackdropRequest,
-                contentDescription = null,
-                modifier = imageTreatment,
-                alpha = backdropAlphaState.value,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.Center
-            )
-        }
-        AsyncImage(
-            model = backdropRequest,
-            contentDescription = null,
-            modifier = imageTreatment,
-            alpha = backdropAlphaState.value,
-            onSuccess = { showHeroBackdropUnderlay = false },
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.Center
+        DetailBackdropArtwork(
+            backdropRequest = backdropRequest,
+            softenedBackdropRequest = softenedBackdropRequest,
+            heroBackdropRequest = heroBackdropRequest,
+            opacity = backdropAlphaState,
+            scrollCssPx = scrollCssPx
         )
         TrailerPlayer(
             trailerUrl = trailerUrl,
@@ -3445,14 +3430,60 @@ private fun BackdropLayer(
                     alpha = if (isAnyTrailerPlaying) trailerAlphaState.value else 1f
                 }
         )
-        Box(Modifier.fillMaxSize().drawWithContent {
-            drawContent()
-            if (!isTrailerPlaying || !isTrailerRendered) {
-                val scroll = scrollCssPx()
-                drawDetailVignette((1f - scroll / 240f).coerceIn(0f, 1f))
-                drawRect(Color.Black.copy(alpha = (scroll / 400f).coerceIn(0f, 0.55f)))
+        Box(Modifier.fillMaxSize().drawWithCache {
+            val vignette = detailVignetteBrush(size)
+            onDrawBehind {
+                if (!isTrailerPlaying || !isTrailerRendered) {
+                    val scroll = scrollCssPx()
+                    drawDetailVignette((1f - scroll / 240f).coerceIn(0f, 1f), vignette)
+                    drawRect(Color.Black.copy(alpha = (scroll / 400f).coerceIn(0f, 0.55f)))
+                }
             }
         })
+    }
+}
+
+@Composable
+private fun DetailBackdropArtwork(
+    backdropRequest: ImageRequest,
+    softenedBackdropRequest: ImageRequest?,
+    heroBackdropRequest: ImageRequest?,
+    opacity: State<Float>,
+    scrollCssPx: () -> Float
+) {
+    var backdropReady by remember(backdropRequest) { mutableStateOf(false) }
+    var softenedReady by remember(softenedBackdropRequest) { mutableStateOf(false) }
+    val reveal by remember(scrollCssPx) {
+        derivedStateOf { (scrollCssPx() / 336f).coerceIn(0f, 1f) }
+    }
+
+    if (!backdropReady && heroBackdropRequest != null) {
+        AsyncImage(
+            model = heroBackdropRequest,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            alpha = opacity.value,
+            contentScale = ContentScale.Crop
+        )
+    }
+    AsyncImage(
+        model = backdropRequest,
+        contentDescription = null,
+        modifier = Modifier.fillMaxSize(),
+        alpha = if (softenedReady && reveal >= 1f) 0f else opacity.value,
+        onSuccess = { backdropReady = true },
+        contentScale = ContentScale.Crop
+    )
+    if (backdropReady && softenedBackdropRequest != null) {
+        // Reuse a small pre-blurred image instead of changing a full-screen GPU blur on scroll.
+        AsyncImage(
+            model = softenedBackdropRequest,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            alpha = if (softenedReady) reveal * opacity.value else 0f,
+            onSuccess = { softenedReady = true },
+            contentScale = ContentScale.Crop
+        )
     }
 }
 

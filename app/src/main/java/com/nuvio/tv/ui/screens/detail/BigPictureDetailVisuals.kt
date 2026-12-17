@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
@@ -349,7 +351,15 @@ internal fun DetailRowTitle(title: String, modifier: Modifier = Modifier, focuse
     )
 }
 
-internal fun DrawScope.drawDetailVignette(alpha: Float = 1f) {
+internal fun detailVignetteBrush(size: Size): Brush = Brush.radialGradient(
+    0.44f to Color.Transparent,
+    0.68f to Color.Black.copy(alpha = 0.28f),
+    1f to Color.Black.copy(alpha = 0.9f),
+    center = Offset(size.width / 2f, size.height / 2f),
+    radius = (size.width * 0.55f).coerceAtLeast(1f)
+)
+
+internal fun DrawScope.drawDetailVignette(alpha: Float = 1f, brush: Brush = detailVignetteBrush(size)) {
     if (alpha <= 0f) return
     val radius = size.width * 0.55f
     val scaleY = size.height * 0.85f / radius
@@ -358,12 +368,7 @@ internal fun DrawScope.drawDetailVignette(alpha: Float = 1f) {
         scale(scaleX = 1f, scaleY = scaleY, pivot = center)
     }) {
         drawRect(
-            brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                0.44f to Color.Transparent,
-                0.68f to Color.Black.copy(alpha = 0.28f),
-                1f to Color.Black.copy(alpha = 0.9f),
-                center = center, radius = radius
-            ),
+            brush = brush,
             topLeft = Offset(0f, center.y - center.y / scaleY),
             size = androidx.compose.ui.geometry.Size(size.width, size.height / scaleY),
             alpha = alpha

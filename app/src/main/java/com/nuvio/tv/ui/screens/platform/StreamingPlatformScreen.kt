@@ -38,14 +38,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -110,26 +115,10 @@ internal fun StreamingPlatformScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF08090C))) {
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
         val gutter = (BIG_PICTURE_GUTTER * scale).dp
+        Box(Modifier.fillMaxSize().platformBackdrop(accent))
         AnimatedVisibility(visible = !intro, enter = fadeIn(tween(420))) {
             LazyColumn(
-                Modifier.fillMaxSize().drawWithCache {
-                    val base = Brush.verticalGradient(listOf(Color(0xFF111116), Color(0xFF08090C), Color(0xFF050609)))
-                    val upper = Brush.radialGradient(
-                        listOf(accent.copy(alpha = 0.36f), Color.Transparent),
-                        center = Offset(size.width, 0f),
-                        radius = size.width * 0.55f
-                    )
-                    val side = Brush.radialGradient(
-                        listOf(accent.copy(alpha = 0.17f), Color.Transparent),
-                        center = Offset(size.width * 0.08f, size.height * 0.32f),
-                        radius = size.width * 0.39f
-                    )
-                    onDrawBehind {
-                        drawRect(base)
-                        drawRect(upper)
-                        drawRect(side)
-                    }
-                },
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = maxHeight * 0.05f + (93.6f * scale).dp, bottom = (72 * scale).dp)
             ) {
                 if (sagaId != null) {
@@ -259,6 +248,27 @@ internal fun StreamingPlatformScreen(
             }
         }
     }
+}
+
+private fun Modifier.platformBackdrop(accent: Color): Modifier = drawWithCache {
+    // The gradients have no fine detail. Rasterize them once and use one texture behind the list.
+    val width = size.width.toInt().coerceAtLeast(1)
+    val height = size.height.toInt().coerceAtLeast(1)
+    val image = ImageBitmap((width / 8).coerceAtLeast(1), (height / 8).coerceAtLeast(1))
+    val imageSize = Size(image.width.toFloat(), image.height.toFloat())
+    CanvasDrawScope().draw(this, layoutDirection, Canvas(image), imageSize) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF111116), Color(0xFF08090C), Color(0xFF050609))))
+        drawRect(Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.36f), Color.Transparent),
+            center = Offset(size.width, 0f), radius = size.width * 0.55f
+        ))
+        drawRect(Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.17f), Color.Transparent),
+            center = Offset(size.width * 0.08f, size.height * 0.32f), radius = size.width * 0.39f
+        ))
+    }
+    val viewport = IntSize(width, height)
+    onDrawBehind { drawImage(image, dstSize = viewport) }
 }
 
 private fun LazyListScope.platformShelves(
