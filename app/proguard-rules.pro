@@ -20,23 +20,23 @@
 -keep class * extends com.google.gson.reflect.TypeToken
 
 # Gson reads these cloud-sync DTOs and persisted queue models by Java field name.
-# Preserve the fields so R8 cannot rename or remove the JSON wire/storage keys.
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudPairingStart { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudPairingPoll { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudPairedDevice { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudRecord { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudSnapshotPage { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudChangesPage { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudMutation { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudWriteResult { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudWriteRevision { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudConflict { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudSession { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudProfileBinding { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudAccountState { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.AetherioCloudMetadata { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.PendingProgressUpsert { <fields>; }
--keepclassmembers class com.nuvio.tv.core.sync.PendingWatchedUpsert { <fields>; }
+# Keep the complete DTO classes so R8 cannot abstract them or remove/rename their wire fields.
+-keep class com.nuvio.tv.core.sync.AetherioCloudPairingStart { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudPairingPoll { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudPairedDevice { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudRecord { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudSnapshotPage { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudChangesPage { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudMutation { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudWriteResult { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudWriteRevision { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudConflict { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudSession { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudProfileBinding { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudAccountState { *; }
+-keep class com.nuvio.tv.core.sync.AetherioCloudMetadata { *; }
+-keep class com.nuvio.tv.core.sync.PendingProgressUpsert { *; }
+-keep class com.nuvio.tv.core.sync.PendingWatchedUpsert { *; }
 
 # ── Retrofit ───────────────────────────────────────────────────────────────────
 # Keep generic signatures for Retrofit service methods
