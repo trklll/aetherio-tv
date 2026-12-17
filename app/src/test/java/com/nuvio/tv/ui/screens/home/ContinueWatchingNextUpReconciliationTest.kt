@@ -138,6 +138,31 @@ class ContinueWatchingNextUpReconciliationTest {
         assertEquals(null, snapshot.single().thumbnail)
     }
 
+    @Test
+    fun `completed episode replaces its older resume`() {
+        val resume = inProgress("series").progress
+        val completed = resume.copy(position = resume.duration, lastWatched = resume.lastWatched + 1)
+
+        assertFalse(shouldKeepContinueWatchingResume(resume, listOf(completed), nextUpFromFurthestEpisode = true))
+        assertTrue(
+            shouldKeepContinueWatchingResume(
+                resume.copy(lastWatched = completed.lastWatched + 1),
+                listOf(completed),
+                nextUpFromFurthestEpisode = true
+            )
+        )
+    }
+
+    @Test
+    fun `removing next up uses the completed episode as its dismissal key`() {
+        val item = nextUp("series", season = 2, episode = 1, seedSeason = 1, seedEpisode = 12)
+
+        assertEquals(
+            HomeEvent.OnRemoveContinueWatching("series", season = 1, episode = 12, isNextUp = true),
+            item.removeFromContinueWatchingEvent()
+        )
+    }
+
     private fun nextUp(
         contentId: String,
         season: Int,

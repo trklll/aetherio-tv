@@ -65,8 +65,6 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -264,108 +262,84 @@ internal fun HeroContentSection(
                             onClick = { menuOpen = true }
                         )
                         if (menuOpen) {
-                            TrackDetailGlassOverlay()
                             fun closeMenu() {
                                 menuOpen = false
                                 runCatching { menuFocus.requestFocus() }
                             }
-                            Popup(
-                                popupPositionProvider = detailMenuPosition(),
-                                onDismissRequest = ::closeMenu,
-                                properties = PopupProperties(focusable = true)
-                            ) {
-                                LaunchedEffect(Unit) { firstMenuItem.requestFocusAfterFrames() }
-                                val panel = layout
-                                val panelShape = RoundedCornerShape(panel.dp(16))
-                                val hazeState = LocalDetailGlassHazeState.current
-                                Column(
-                                    Modifier.width(panel.dp(238))
-                                        .playerGlassSurface(
-                                            hazeState = hazeState,
-                                            shape = panelShape,
-                                            scale = panel.scale,
-                                            fallbackBackground = Color(0xF2262627)
-                                        )
-                                        .background(
-                                            Color.Black.copy(alpha = if (hazeState != null) 0.36f else 0.12f),
-                                            panelShape
-                                        )
-                                        .padding(panel.dp(5))
+                            DetailContextMenu(onDismiss = ::closeMenu, firstItem = firstMenuItem) {
+                                DetailMenuItem(
+                                    icon = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
+                                    label = stringResource(
+                                        if (isInLibrary) R.string.hero_remove_from_library
+                                        else R.string.hero_add_to_library
+                                    ),
+                                    modifier = Modifier.focusRequester(firstMenuItem)
                                 ) {
+                                    closeMenu()
+                                    onToggleLibrary()
+                                }
+                                onPlayManually?.let { playManually ->
                                     DetailMenuItem(
-                                        icon = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
-                                        label = stringResource(
-                                            if (isInLibrary) R.string.hero_remove_from_library
-                                            else R.string.hero_add_to_library
-                                        ),
-                                        modifier = Modifier.focusRequester(firstMenuItem)
+                                        Icons.Rounded.PlayArrow,
+                                        stringResource(R.string.play_manually)
                                     ) {
                                         closeMenu()
-                                        onToggleLibrary()
+                                        playManually()
                                     }
-                                    onPlayManually?.let { playManually ->
-                                        DetailMenuItem(
-                                            Icons.Rounded.PlayArrow,
-                                            stringResource(R.string.play_manually)
-                                        ) {
-                                            closeMenu()
-                                            playManually()
-                                        }
-                                    }
-                                    DetailMenuItem(Icons.Default.Image, stringResource(R.string.big_picture_detail_background)) {
+                                }
+                                DetailMenuItem(Icons.Default.Image, stringResource(R.string.big_picture_detail_background)) {
+                                    closeMenu()
+                                    pickLogo = false
+                                }
+                                DetailMenuItem(Icons.Default.Image, stringResource(R.string.big_picture_detail_logo)) {
+                                    closeMenu()
+                                    pickLogo = true
+                                }
+                                if (meta.type == ContentType.MOVIE) {
+                                    DetailMenuItem(
+                                        icon = if (isMovieWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
+                                        label = stringResource(
+                                            if (isMovieWatched) R.string.hero_mark_unwatched
+                                            else R.string.hero_mark_watched
+                                        ),
+                                        enabled = !isMovieWatchedPending
+                                    ) {
                                         closeMenu()
-                                        pickLogo = false
+                                        onToggleMovieWatched()
                                     }
-                                    DetailMenuItem(Icons.Default.Image, stringResource(R.string.big_picture_detail_logo)) {
+                                }
+                                onToggleWholeSeries?.let { toggle ->
+                                    DetailMenuItem(
+                                        icon = if (seriesMarkedWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
+                                        label = stringResource(
+                                            if (seriesMarkedWatched) R.string.big_picture_detail_series_unwatch
+                                            else R.string.big_picture_detail_series_watch
+                                        )
+                                    ) {
                                         closeMenu()
-                                        pickLogo = true
+                                        toggle(!seriesMarkedWatched)
                                     }
-                                    if (meta.type == ContentType.MOVIE) {
-                                        DetailMenuItem(
-                                            icon = if (isMovieWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
-                                            label = stringResource(
-                                                if (isMovieWatched) R.string.hero_mark_unwatched
-                                                else R.string.hero_mark_watched
-                                            ),
-                                            enabled = !isMovieWatchedPending
-                                        ) {
-                                            closeMenu()
-                                            onToggleMovieWatched()
-                                        }
-                                    }
-                                    onToggleWholeSeries?.let { toggle ->
-                                        DetailMenuItem(
-                                            icon = if (seriesMarkedWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
-                                            label = stringResource(
-                                                if (seriesMarkedWatched) R.string.big_picture_detail_series_unwatch
-                                                else R.string.big_picture_detail_series_watch
-                                            )
-                                        ) {
-                                            closeMenu()
-                                            toggle(!seriesMarkedWatched)
-                                        }
-                                    }
-                                    DetailMenuItem(Icons.Default.List, stringResource(R.string.library_manage_lists)) {
+                                }
+                                DetailMenuItem(Icons.Default.List, stringResource(R.string.library_manage_lists)) {
+                                    closeMenu()
+                                    onLibraryLongPress()
+                                }
+                                if (trailerAvailable) {
+                                    DetailMenuItem(Icons.Rounded.PlayArrow, stringResource(R.string.hero_play_trailer)) {
                                         closeMenu()
-                                        onLibraryLongPress()
+                                        onTrailerClick()
                                     }
-                                    if (trailerAvailable) {
-                                        DetailMenuItem(Icons.Rounded.PlayArrow, stringResource(R.string.hero_play_trailer)) {
-                                            closeMenu()
-                                            onTrailerClick()
-                                        }
-                                    }
-                                    if (showRandomEpisodeButton) {
-                                        DetailMenuItem(
-                                            icon = if (episodeShuffle.enabled) Icons.Default.Stop else Icons.Default.Shuffle,
-                                            label = stringResource(
-                                                if (episodeShuffle.enabled) R.string.shuffle_stop else R.string.random_episode_title
-                                            ),
-                                            enabled = !shuffleActionPending
-                                        ) {
-                                            closeMenu()
-                                            onRandomEpisodeClick()
-                                        }
+                                }
+                                if (showRandomEpisodeButton) {
+                                    DetailMenuItem(
+                                        icon = if (episodeShuffle.enabled) Icons.Default.Stop else Icons.Default.Shuffle,
+                                        label = stringResource(
+                                            if (episodeShuffle.enabled) R.string.shuffle_stop else R.string.random_episode_title
+                                        ),
+                                        enabled = !shuffleActionPending
+                                    ) {
+                                        closeMenu()
+                                        onRandomEpisodeClick()
                                     }
                                 }
                             }
@@ -438,7 +412,7 @@ internal fun DetailMenuItem(
     val shape = RoundedCornerShape(layout.dp(10))
     val contentColor = Color.White.copy(alpha = if (enabled) 0.9f else 0.45f)
     Row(
-        modifier.fillMaxWidth().height(layout.dp(36))
+        modifier.fillMaxWidth().height(layout.dp(44))
             .onFocusChanged { focused = it.isFocused }
             .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.Transparent, shape)
             .semantics { contentDescription = label }
@@ -448,13 +422,11 @@ internal fun DetailMenuItem(
     ) {
         Text(
             label, Modifier.weight(1f), color = contentColor,
-            style = detailTextStyle(13, 18, FontWeight.SemiBold).copy(
-                fontSize = layout.sp(13), lineHeight = layout.sp(15)
-            ),
+            style = detailTextStyle(16, 18, FontWeight.SemiBold),
             maxLines = 2, overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.width(layout.dp(9)))
-        Icon(icon, null, Modifier.size(layout.dp(15)), tint = contentColor)
+        Icon(icon, null, Modifier.size(layout.dp(19)), tint = contentColor)
     }
 }
 

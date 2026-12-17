@@ -54,6 +54,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.SoftShadowText
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Video
@@ -134,27 +135,27 @@ internal fun EpisodeDescriptionCard(
             verticalArrangement = Arrangement.spacedBy(layout.dp(2))
         ) {
             val label = stringResource(R.string.episodes_episode)
-            Text(
+            SoftShadowText(
                 (episode.episode?.let { "$label $it" } ?: label).uppercase(),
                 style = detailTextStyle(15, 18), color = episodeSecondary
             )
-            Text(
+            SoftShadowText(
                 episode.title.localizeEpisodeTitle(context),
                 style = detailTextStyle(16, 20, FontWeight.Medium), color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
             else episode.overview?.trim().orEmpty()
-            Text(
+            SoftShadowText(
                 overview, style = detailTextStyle(15, 20), color = episodeSecondary,
                 minLines = 5, maxLines = 5, overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
                 if (date != null) {
-                    Text(date, style = detailTextStyle(14, 18), color = episodeSecondary)
+                    SoftShadowText(date, style = detailTextStyle(14, 18), color = episodeSecondary)
                 }
                 ageRating?.takeIf { it.isNotBlank() }?.let {
-                    Text(
+                    SoftShadowText(
                         it, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
                             .padding(horizontal = layout.dp(4)),
                         style = detailTextStyle(14, 17), color = episodeSecondary

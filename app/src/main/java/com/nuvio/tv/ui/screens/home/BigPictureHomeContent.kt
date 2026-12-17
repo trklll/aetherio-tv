@@ -31,6 +31,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +74,14 @@ import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.animateContentRowTo
-import com.nuvio.tv.ui.components.ContinueWatchingOptionsDialog
+import com.nuvio.tv.ui.components.LocalPlaybackAvailability
+import com.nuvio.tv.ui.components.canStream
+import com.nuvio.tv.ui.components.continueWatchingImageModel
+import com.nuvio.tv.ui.components.continueWatchingShouldBlur
+import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
+import com.nuvio.tv.ui.screens.detail.DetailContextMenu
+import com.nuvio.tv.ui.screens.detail.DetailMenuItem
+import com.nuvio.tv.ui.screens.detail.LocalBigPictureDetailLayout
 import com.nuvio.tv.ui.screens.platform.cardArt
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioQualityPolicy
@@ -81,6 +94,8 @@ import kotlinx.coroutines.delay
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
 private const val HOME_TITLE_PREVIEW_ENABLED = false
+
+private data class RemovedWatchingCard(val rowKey: String, val cardKey: String, val index: Int)
 
 private val PreviewBoundsSaver = listSaver<Rect?, Float>(
     save = { bounds -> bounds?.let { listOf(it.left, it.top, it.right, it.bottom) }.orEmpty() },
@@ -161,7 +176,8 @@ internal fun BigPictureHomeContent(
     val reportPastHero = LocalBigPicturePastHero.current
     val openRail = LocalBigPictureOpenRail.current
     val horizontalBringIntoView = LocalBringIntoViewSpec.current
-    var options by remember { mutableStateOf<ContinueWatchingItem?>(null) }
+    var optionsKey by remember { mutableStateOf<String?>(null) }
+    var removedWatchingCard by remember { mutableStateOf<RemovedWatchingCard?>(null) }
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var focusedRow by rememberSaveable { mutableStateOf<String?>(null) }
     var previewRowKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -191,7 +207,7 @@ internal fun BigPictureHomeContent(
         )
     }
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
-    var previewRestoreRow by remember { mutableStateOf<String?>(null) }
+    var deferredRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
     val rowOrder = remember(personalRows, catalogRows) {
         // The hero slot still exists as a spacer while there is no featured title.
@@ -202,7 +218,9 @@ internal fun BigPictureHomeContent(
     }
 
     fun recordFocus(row: String, key: String) {
-        if (row != focusedRow && focusedRow != null && restoreKey == null) rowToAlign = row
+        if (row != focusedRow && focusedRow != null && restoreKey == null && removedWatchingCard == null) {
+            rowToAlign = row
+        }
         focusedRow = row
         focusedKey = key
         viewModel.setLiveFocusedRowKey(row.takeUnless { it == HERO_KEY || it == PLATFORMS_KEY })
@@ -254,6 +272,7 @@ internal fun BigPictureHomeContent(
                 advance()
             }
         }
+        val menuHaze = heroHaze.takeIf { optionsKey != null }
         val backdrop = hero?.background ?: hero?.landscapePoster ?: hero?.poster
         val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !pastHero && !showPreview }
         BigPictureHomeBackdrop(
@@ -265,7 +284,7 @@ internal fun BigPictureHomeContent(
             trailerAudioUrl = hero?.id?.let { viewModel.trailerPreviewAudioUrls[it] },
             trailerMuted = uiState.focusedPosterBackdropTrailerMuted,
             onTrailerFinished = { trailerFinished = true },
-            modifier = if (heroButtonHaze != null) Modifier.hazeSource(heroButtonHaze) else Modifier
+            modifier = (menuHaze ?: heroButtonHaze)?.let { Modifier.hazeSource(it) } ?: Modifier
         )
 
         var lastScrollRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -286,14 +305,36 @@ internal fun BigPictureHomeContent(
             sidebarWasExpanded = railOpen
             if (nextRestoreKey != restoreKey) restoreKey = nextRestoreKey
         }
-        LaunchedEffect(restoreKey, previewRestoreRow, railOpen, showPreview) {
-            if (restoreKey != null && previewRestoreRow == null && !railOpen && !showPreview) {
+        LaunchedEffect(restoreKey, deferredRestoreRow, railOpen, showPreview) {
+            if (restoreKey != null && deferredRestoreRow == null && !railOpen && !showPreview) {
                 repeat(2) { withFrameNanos { } }
                 if (!runCatching { restoreFocus.requestFocus() }.getOrDefault(false)) {
                     runCatching { defaultFocus.requestFocus() }
                 }
                 restoreKey = null
             }
+        }
+        LaunchedEffect(removedWatchingCard, personalRows, railOpen) {
+            val removed = removedWatchingCard ?: return@LaunchedEffect
+            if (railOpen) return@LaunchedEffect
+            val sameRow = personalRows.firstOrNull { it.key == removed.rowKey }
+            val remaining = sameRow?.items?.list.orEmpty()
+            if (remaining.any { it.key == removed.cardKey }) return@LaunchedEffect
+
+            val nextRow = if (sameRow != null) sameRow else personalRows.firstOrNull()
+            val target = if (sameRow != null) {
+                remaining.getOrNull(removed.index) ?: remaining.lastOrNull()
+            } else {
+                nextRow?.items?.list?.firstOrNull()
+            }
+            val rowKey = nextRow?.key?.takeIf { target != null } ?: PLATFORMS_KEY
+            val rowIndex = rowOrder.indexOf(rowKey)
+            if (list.layoutInfo.visibleItemsInfo.none { it.key == rowKey }) {
+                list.scrollToItem(rowIndex)
+            }
+            deferredRestoreRow = rowKey.takeUnless { it == PLATFORMS_KEY }
+            restoreKey = target?.key ?: PLATFORMS_KEY
+            removedWatchingCard = null
         }
         LaunchedEffect(rowToAlign, rowOrder) {
             val index = rowOrder.indexOf(rowToAlign)
@@ -308,7 +349,7 @@ internal fun BigPictureHomeContent(
         // default TV pivot otherwise scrolls the Home on initial CTA focus.
         CompositionLocalProvider(LocalBringIntoViewSpec provides KeepHomeHeroAtTop) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier),
                 state = list,
                 contentPadding = PaddingValues(bottom = maxHeight * 0.2f)
             ) {
@@ -348,19 +389,19 @@ internal fun BigPictureHomeContent(
                         val horizontal = chronological || (uiState.modernLandscapePostersEnabled && !ranked)
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
                         val rowState = rememberLazyListState()
-                        LaunchedEffect(restoreKey, previewRestoreRow, railOpen) {
+                        LaunchedEffect(restoreKey, deferredRestoreRow, railOpen) {
                             val target = cards.indexOfFirst { it.key == restoreKey }
                             if (target >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
                                 rowState.scrollToItem(target)
                             }
-                            if (previewRestoreRow == row.key && !railOpen) {
+                            if (deferredRestoreRow == row.key && !railOpen) {
                                 // A wrap can select a poster outside the lazy row's composed window.
                                 // Wait for that poster to attach before handing it the remote focus.
                                 withFrameNanos { }
                                 if (runCatching { restoreFocus.requestFocus() }.getOrDefault(false)) {
                                     restoreKey = null
                                 }
-                                previewRestoreRow = null
+                                deferredRestoreRow = null
                             }
                         }
                         val loading = row.isLoading && row.items.list.firstOrNull()?.imageUrl.isPlaceholder()
@@ -383,73 +424,114 @@ internal fun BigPictureHomeContent(
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
                                 val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
                                 var bounds by remember { mutableStateOf<Rect?>(null) }
-                                val episodeArtwork = when (watching) {
-                                    is ContinueWatchingItem.InProgress -> watching.episodeThumbnail
-                                    is ContinueWatchingItem.NextUp -> watching.info.thumbnail
-                                    null -> null
-                                }?.takeUnless { it.isBlank() || it.isPlaceholder() }
-                                val artwork = resolveBigPictureCardArtwork(
-                                    episodeThumbnail = episodeArtwork,
-                                    backdrop = card.heroPreview.backdrop,
-                                    poster = card.imageUrl,
-                                    preferBackdrop = horizontal
-                                )
-                                BigPictureCard(
-                                    width, height, scale,
-                                    modifier = focus.onGloballyPositioned { bounds = it.boundsInWindow() },
-                                    cornerRadius = if (chronological) 21.6f else 14.4f,
-                                    focusTitle = card.title.takeIf { !horizontal && !ranked },
-                                    onClick = {
-                                        when (payload) {
-                                            is ModernPayload.Catalog -> if (!loading) {
-                                                if (card.imageUrl.isPlaceholder() || !HOME_TITLE_PREVIEW_ENABLED) {
-                                                    HeroBackdropState.update(card.heroPreview.backdrop)
-                                                    onNavigateToDetail(payload.itemId, payload.itemType, payload.addonBaseUrl)
-                                                } else {
-                                                    // Appending a catalog page must not change the slots of an open carousel.
-                                                    previewSessionItems = cards.previewableCards()
-                                                    previewRowKey = row.key
-                                                    previewCardKey = card.key
-                                                    previewSource = bounds
-                                                    previewReturning = false
-                                                    openingDetails = false
+                                val artwork = if (watching != null) {
+                                    continueWatchingImageModel(watching, uiState.useEpisodeThumbnailsInCw)
+                                } else {
+                                    resolveBigPictureCardArtwork(
+                                        episodeThumbnail = null,
+                                        backdrop = card.heroPreview.backdrop,
+                                        poster = card.imageUrl,
+                                        preferBackdrop = horizontal
+                                    )
+                                }
+                                Box {
+                                    BigPictureCard(
+                                        width, height, scale,
+                                        modifier = focus.onGloballyPositioned { bounds = it.boundsInWindow() },
+                                        cornerRadius = if (chronological) 21.6f else 14.4f,
+                                        keepFocusAppearance = optionsKey == card.key,
+                                        focusTitle = card.title.takeIf { !horizontal && !ranked },
+                                        onClick = {
+                                            when (payload) {
+                                                is ModernPayload.Catalog -> if (!loading) {
+                                                    if (card.imageUrl.isPlaceholder() || !HOME_TITLE_PREVIEW_ENABLED) {
+                                                        HeroBackdropState.update(card.heroPreview.backdrop)
+                                                        onNavigateToDetail(payload.itemId, payload.itemType, payload.addonBaseUrl)
+                                                    } else {
+                                                        // Appending a catalog page must not change the slots of an open carousel.
+                                                        previewSessionItems = cards.previewableCards()
+                                                        previewRowKey = row.key
+                                                        previewCardKey = card.key
+                                                        previewSource = bounds
+                                                        previewReturning = false
+                                                        openingDetails = false
+                                                    }
                                                 }
+                                                is ModernPayload.CollectionFolder -> onNavigateToFolderDetail(payload.collectionId, payload.folderId)
+                                                is ModernPayload.ContinueWatching -> onContinueWatchingClick(payload.item)
                                             }
-                                            is ModernPayload.CollectionFolder -> onNavigateToFolderDetail(payload.collectionId, payload.folderId)
-                                            is ModernPayload.ContinueWatching -> onContinueWatchingClick(payload.item)
+                                        },
+                                        onLongClick = when {
+                                            loading -> null
+                                            watching != null -> { { optionsKey = card.key } }
+                                            meta != null && payload is ModernPayload.Catalog -> {
+                                                { onCatalogItemLongPress(meta, payload.addonBaseUrl) }
+                                            }
+                                            else -> null
+                                        },
+                                        onFocused = {
+                                            recordFocus(row.key, card.key)
+                                            if (index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
+                                                catalogId != null && addonId != null && type != null
+                                            ) {
+                                                viewModel.onEvent(HomeEvent.OnLoadMoreCatalog(catalogId, addonId, type))
+                                            }
                                         }
-                                    },
-                                    onLongClick = when {
-                                        loading -> null
-                                        watching != null -> { { options = watching } }
-                                        meta != null && payload is ModernPayload.Catalog -> {
-                                            { onCatalogItemLongPress(meta, payload.addonBaseUrl) }
+                                    ) {
+                                        BigPictureMediaArtwork(
+                                            artwork = artwork,
+                                            title = card.title,
+                                            logo = card.heroPreview.logo.takeIf { chronological || (horizontal && uiState.alwaysShowLandscapeClearlogo) },
+                                            subtitle = card.subtitle.takeIf { chronological },
+                                            scale = scale,
+                                            progress = (watching as? ContinueWatchingItem.InProgress)?.progress?.progressPercentage,
+                                            rank = (index + 1).takeIf { ranked },
+                                            blurArtwork = watching != null && continueWatchingShouldBlur(
+                                                watching, uiState.blurUnwatchedEpisodes, uiState.useEpisodeThumbnailsInCw
+                                            ),
+                                            watchedLabel = if (meta != null && isCatalogItemWatched(meta)) {
+                                                stringResource(R.string.big_picture_watched)
+                                            } else null
+                                        )
+                                    }
+                                    if (watching != null && optionsKey == card.key) {
+                                        fun closeMenu() {
+                                            optionsKey = null
+                                            deferredRestoreRow = row.key
+                                            restoreKey = card.key
                                         }
-                                        else -> null
-                                    },
-                                    onFocused = {
-                                        recordFocus(row.key, card.key)
-                                        if (index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
-                                            catalogId != null && addonId != null && type != null
-                                        ) {
-                                            viewModel.onEvent(HomeEvent.OnLoadMoreCatalog(catalogId, addonId, type))
+                                        CompositionLocalProvider(LocalBigPictureDetailLayout provides BigPictureDetailLayout(scale)) {
+                                            ContinueWatchingContextMenu(
+                                                item = watching,
+                                                hazeState = menuHaze,
+                                                showPlayManually = showContinueWatchingManualPlayOption,
+                                                onDismiss = ::closeMenu,
+                                                onRemove = {
+                                                    rowToAlign = null
+                                                    removedWatchingCard = RemovedWatchingCard(row.key, card.key, index)
+                                                    optionsKey = null
+                                                    viewModel.onEvent(watching.removeFromContinueWatchingEvent())
+                                                },
+                                                onDetails = {
+                                                    closeMenu()
+                                                    HeroBackdropState.update(null)
+                                                    onNavigateToDetail(watching.contentId(), watching.contentType(), "")
+                                                },
+                                                onStartFromBeginning = {
+                                                    closeMenu()
+                                                    onContinueWatchingStartFromBeginning(watching)
+                                                },
+                                                onPlayManually = {
+                                                    closeMenu()
+                                                    onContinueWatchingPlayManually(watching)
+                                                },
+                                                onMarkWatched = {
+                                                    closeMenu()
+                                                    viewModel.onEvent(HomeEvent.OnMarkContinueWatchingWatched(watching))
+                                                }
+                                            )
                                         }
                                     }
-                                ) {
-                                    BigPictureMediaArtwork(
-                                        artwork = artwork,
-                                        title = card.title,
-                                        logo = card.heroPreview.logo.takeIf { chronological || (horizontal && uiState.alwaysShowLandscapeClearlogo) },
-                                        subtitle = card.subtitle.takeIf { chronological },
-                                        scale = scale,
-                                        progress = (watching as? ContinueWatchingItem.InProgress)?.progress?.progressPercentage,
-                                        rank = (index + 1).takeIf { ranked },
-                                        blurArtwork = watching is ContinueWatchingItem.NextUp &&
-                                            uiState.blurUnwatchedEpisodes && episodeArtwork != null,
-                                        watchedLabel = if (meta != null && isCatalogItemWatched(meta)) {
-                                            stringResource(R.string.big_picture_watched)
-                                        } else null
-                                    )
                                 }
                             }
                             if (row.hasMore && catalogId != null && addonId != null && type != null) {
@@ -528,7 +610,7 @@ internal fun BigPictureHomeContent(
             viewModel = viewModel,
             onMove = { previewCardKey = previewItems[it].key },
             onDismiss = {
-                previewRestoreRow = previewRowKey
+                deferredRestoreRow = previewRowKey
                 restoreKey = previewItems[previewIndex].key
                 previewSessionItems = null
                 previewRowKey = null
@@ -547,33 +629,39 @@ internal fun BigPictureHomeContent(
         )
     }
 
-    options?.let { item ->
-        ContinueWatchingOptionsDialog(
-            item = item,
-            onDismiss = { options = null },
-            onRemove = {
-                viewModel.onEvent(HomeEvent.OnRemoveContinueWatching(item.contentId(), item.season(), item.episode(), item is ContinueWatchingItem.NextUp))
-                options = null
-            },
-            onDetails = {
-                options = null
-                HeroBackdropState.update(null)
-                onNavigateToDetail(item.contentId(), item.contentType(), "")
-            },
-            onStartFromBeginning = {
-                options = null
-                onContinueWatchingStartFromBeginning(item)
-            },
-            showPlayManually = showContinueWatchingManualPlayOption,
-            onPlayManually = {
-                options = null
-                onContinueWatchingPlayManually(item)
-            },
-            onMarkWatched = {
-                viewModel.onEvent(HomeEvent.OnMarkContinueWatchingWatched(item))
-                options = null
-            }
+}
+
+@Composable
+private fun ContinueWatchingContextMenu(
+    item: ContinueWatchingItem,
+    hazeState: HazeState?,
+    showPlayManually: Boolean,
+    onDismiss: () -> Unit,
+    onRemove: () -> Unit,
+    onDetails: () -> Unit,
+    onStartFromBeginning: () -> Unit,
+    onPlayManually: () -> Unit,
+    onMarkWatched: () -> Unit
+) {
+    val canPlay = LocalPlaybackAvailability.current.canStream(item)
+    val firstItem = remember { FocusRequester() }
+    DetailContextMenu(onDismiss, firstItem, hazeState) {
+        DetailMenuItem(
+            Icons.Default.Info,
+            stringResource(R.string.cw_action_go_to_details),
+            modifier = Modifier.focusRequester(firstItem),
+            onClick = onDetails
         )
+        if (showPlayManually && canPlay) {
+            DetailMenuItem(Icons.Default.PlayArrow, stringResource(R.string.play_manually), onClick = onPlayManually)
+        }
+        if (item is ContinueWatchingItem.InProgress && canPlay) {
+            DetailMenuItem(Icons.Default.Replay, stringResource(R.string.cw_action_start_from_beginning), onClick = onStartFromBeginning)
+        }
+        if (item.canMarkWatched()) {
+            DetailMenuItem(Icons.Default.Check, stringResource(R.string.hero_mark_watched), onClick = onMarkWatched)
+        }
+        DetailMenuItem(Icons.Default.DeleteOutline, stringResource(R.string.cw_action_remove), onClick = onRemove)
     }
 }
 

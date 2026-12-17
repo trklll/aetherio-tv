@@ -1298,12 +1298,8 @@ fun ModernHomeContent(
                 pendingRowFocusKey.value = if (targetIndex != null) "continue_watching" else null
                 pendingRowFocusIndex.value = targetIndex
                 pendingRowFocusNonce.intValue++
-                onRemoveContinueWatching(
-                    selectedOptionsItem.contentId(),
-                    selectedOptionsItem.season(),
-                    selectedOptionsItem.episode(),
-                    selectedOptionsItem is ContinueWatchingItem.NextUp
-                )
+                val removal = selectedOptionsItem.removeFromContinueWatchingEvent()
+                onRemoveContinueWatching(removal.contentId, removal.season, removal.episode, removal.isNextUp)
                 optionsItem.value = null
             },
             onDetails = {

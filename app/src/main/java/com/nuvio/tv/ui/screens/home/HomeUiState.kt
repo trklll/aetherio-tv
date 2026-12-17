@@ -275,3 +275,11 @@ internal fun ContinueWatchingItem.toCompletedProgress(
 fun homeItemStatusKey(itemId: String, itemType: String): String {
     return "${itemType.lowercase()}|$itemId"
 }
+
+internal fun ContinueWatchingItem.removeFromContinueWatchingEvent(): HomeEvent.OnRemoveContinueWatching =
+    when (this) {
+        is ContinueWatchingItem.InProgress -> HomeEvent.OnRemoveContinueWatching(progress.contentId)
+        is ContinueWatchingItem.NextUp -> HomeEvent.OnRemoveContinueWatching(
+            info.contentId, info.seedSeason, info.seedEpisode, isNextUp = true
+        )
+    }

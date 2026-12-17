@@ -16,9 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
@@ -27,7 +26,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
+import com.nuvio.tv.ui.components.SoftShadowText
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.theme.InterFamily
 import kotlinx.coroutines.delay
@@ -53,20 +52,20 @@ internal fun ParentalGuideOverlay(
         onComplete()
     }
 
-    val textStyle = TextStyle(
-        fontFamily = InterFamily,
-        shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), blurRadius = 14f)
-    )
+    val textStyle = TextStyle(fontFamily = InterFamily)
     Column(
         modifier = modifier
             .padding(start = 30.dp, top = 27.dp)
             .widthIn(max = 315.dp)
-            .graphicsLayer { this.alpha = alpha.value }
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                this.alpha = alpha.value
+            }
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.5.dp)
     ) {
         if (ageRating != null) {
-            Text(
+            SoftShadowText(
                 text = ageRating,
                 color = Color.White,
                 style = textStyle.copy(
@@ -79,7 +78,7 @@ internal fun ParentalGuideOverlay(
         }
         val warningStyle = textStyle.copy(fontSize = 9.75.sp, lineHeight = 14.14.sp)
         warnings.forEach { warning ->
-            Text(
+            SoftShadowText(
                 text = stringResource(R.string.player_content_warning_with_severity, warning.label, warning.severity),
                 color = Color.White.copy(alpha = 0.78f),
                 style = warningStyle

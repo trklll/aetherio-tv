@@ -7,8 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,8 +69,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.window.Popup
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -95,7 +90,6 @@ import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.ui.screens.player.playerGlassSurface
 import androidx.compose.ui.draw.shadow
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
@@ -689,84 +683,61 @@ private fun DetailEpisodeMenu(
     onStartFromBeginning: () -> Unit,
     onShowComments: () -> Unit
 ) {
-    val layout = currentBigPictureDetailLayout()
-    TrackDetailGlassOverlay()
-    val hazeState = LocalDetailGlassHazeState.current
     val first = remember(episode.id) { FocusRequester() }
-    val shape = RoundedCornerShape(layout.dp(12))
-    val menuWidth = layout.dp(220)
-    Popup(
-        popupPositionProvider = detailMenuPosition(),
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
-    ) {
-        LaunchedEffect(episode.id) { first.requestFocusAfterFrames() }
-        Column(
-            Modifier.width(menuWidth).heightIn(max = layout.dp(336))
-                .playerGlassSurface(
-                    hazeState = hazeState,
-                    shape = shape,
-                    scale = layout.scale,
-                    fallbackBackground = Color(0xF2262627)
-                )
-                .background(Color.Black.copy(alpha = if (hazeState != null) 0.36f else 0.12f), shape)
-                .padding(layout.dp(6))
-                .verticalScroll(rememberScrollState())
+    DetailContextMenu(onDismiss = onDismiss, firstItem = first) {
+        DetailMenuItem(
+            icon = if (isWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
+            label = stringResource(if (isWatched) R.string.episodes_mark_unwatched else R.string.episodes_mark_watched),
+            modifier = Modifier.focusRequester(first),
+            enabled = !pending
         ) {
+            onDismiss()
+            onToggleWatched()
+        }
+        DetailMenuItem(
+            icon = if (isSeasonFullyWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
+            label = stringResource(
+                if (isSeasonFullyWatched) R.string.episodes_mark_season_unwatched
+                else R.string.episodes_mark_season_watched
+            )
+        ) {
+            onDismiss()
+            onToggleSeasonWatched()
+        }
+        if (hasPreviousEpisodes) {
             DetailMenuItem(
-                icon = if (isWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
-                label = stringResource(if (isWatched) R.string.episodes_mark_unwatched else R.string.episodes_mark_watched),
-                modifier = Modifier.focusRequester(first),
-                enabled = !pending
-            ) {
-                onDismiss()
-                onToggleWatched()
-            }
-            DetailMenuItem(
-                icon = if (isSeasonFullyWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
+                icon = if (previousEpisodesWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
                 label = stringResource(
-                    if (isSeasonFullyWatched) R.string.episodes_mark_season_unwatched
-                    else R.string.episodes_mark_season_watched
+                    if (previousEpisodesWatched) R.string.big_picture_detail_previous_unwatched
+                    else R.string.episodes_mark_previous_watched
                 )
             ) {
                 onDismiss()
-                onToggleSeasonWatched()
+                onTogglePreviousEpisodes()
             }
-            if (hasPreviousEpisodes) {
-                DetailMenuItem(
-                    icon = if (previousEpisodesWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
-                    label = stringResource(
-                        if (previousEpisodesWatched) R.string.big_picture_detail_previous_unwatched
-                        else R.string.episodes_mark_previous_watched
-                    )
-                ) {
-                    onDismiss()
-                    onTogglePreviousEpisodes()
-                }
+        }
+        if (showComments) {
+            DetailMenuItem(Icons.Default.ChatBubbleOutline, stringResource(R.string.episodes_open_comments)) {
+                onDismiss()
+                onShowComments()
             }
-            if (showComments) {
-                DetailMenuItem(Icons.Default.ChatBubbleOutline, stringResource(R.string.episodes_open_comments)) {
-                    onDismiss()
-                    onShowComments()
-                }
+        }
+        if (canPlay && (showManualPlayOption || hasProgress)) {
+            DetailMenuItem(Icons.Default.PlayArrow, stringResource(R.string.episodes_play)) {
+                onDismiss()
+                onPlay()
             }
-            if (canPlay && (showManualPlayOption || hasProgress)) {
-                DetailMenuItem(Icons.Default.PlayArrow, stringResource(R.string.episodes_play)) {
-                    onDismiss()
-                    onPlay()
-                }
+        }
+        if (canPlay && showManualPlayOption) {
+            DetailMenuItem(Icons.Default.PlayArrow, stringResource(R.string.play_manually)) {
+                onDismiss()
+                onPlayManually()
             }
-            if (canPlay && showManualPlayOption) {
-                DetailMenuItem(Icons.Default.PlayArrow, stringResource(R.string.play_manually)) {
-                    onDismiss()
-                    onPlayManually()
-                }
-            }
-            if (canPlay && hasProgress) {
-                DetailMenuItem(Icons.Default.Replay, stringResource(R.string.cw_action_start_from_beginning)) {
-                    onDismiss()
-                    onStartFromBeginning()
-                }
+        }
+        if (canPlay && hasProgress) {
+            DetailMenuItem(Icons.Default.Replay, stringResource(R.string.cw_action_start_from_beginning)) {
+                onDismiss()
+                onStartFromBeginning()
             }
         }
     }

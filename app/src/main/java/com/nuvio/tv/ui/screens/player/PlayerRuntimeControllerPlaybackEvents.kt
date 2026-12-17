@@ -911,7 +911,7 @@ internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
     if (contentType.equals("cloud", ignoreCase = true)) {
         saveCloudLibraryProgress(position, duration, completed = true)
     } else {
-        saveWatchProgress()
+        saveWatchProgressInternal(position = duration, duration = duration)
     }
     resetPostPlayStateAfterPlaybackEnded()
 }

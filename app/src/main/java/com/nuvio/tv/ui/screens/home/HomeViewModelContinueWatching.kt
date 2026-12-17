@@ -352,6 +352,11 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     .sortedByDescending { it.lastWatched }
                     .take(CW_MAX_RECENT_PROGRESS_ITEMS)
                     .toList()
+                val completedBySeries = (nextUpSeeds.asSequence() + recentItems.asSequence())
+                    .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
+                    .filter { shouldUseAsCompletedSeed(it) }
+                    .groupBy { it.contentId }
+
                 // All series that still have at least one watched-episode seed.
                 // Used to drop cached next-up items for series whose episodes
                 // have been fully unmarked as watched.
@@ -427,11 +432,18 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 }
                 val inProgressOnly = buildList {
                     val liveInProgress = deduplicateInProgress(
-                        recentItems.filter { shouldTreatAsInProgressForContinueWatching(it) }
+                        recentItems.filter { progress ->
+                            shouldKeepContinueWatchingResume(
+                                progress, completedBySeries[progress.contentId].orEmpty(), nextUpFromFurthestEpisode
+                            )
+                        }
                     )
                     if (liveInProgress.isNotEmpty()) {
                         liveInProgress.forEach { progress ->
                             val cached = cachedEnrichmentFromInProgress[progress.contentId]
+                            val episodeCache = cached?.takeIf {
+                                it.season == progress.season && it.episode == progress.episode
+                            }
                             val displayProgress = if (cached != null && (cached.backdrop != null || cached.poster != null || cached.logo != null || cached.name.isNotBlank())) {
                                 val sameEpisode = cached.season == progress.season && cached.episode == progress.episode
                                 progress.copy(
@@ -448,9 +460,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             add(
                                 ContinueWatchingItem.InProgress(
                                     progress = displayProgress,
-                                    episodeThumbnail = cached?.episodeThumbnail,
-                                    episodeDescription = cached?.episodeDescription,
-                                    episodeImdbRating = cached?.episodeImdbRating,
+                                    episodeThumbnail = episodeCache?.episodeThumbnail,
+                                    episodeDescription = episodeCache?.episodeDescription,
+                                    episodeImdbRating = episodeCache?.episodeImdbRating,
                                     genres = cached?.genres ?: emptyList(),
                                     releaseInfo = cached?.releaseInfo,
                                     contentLanguage = cached?.contentLanguage
@@ -495,6 +507,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             )
                         }
                     }
+                }.filter { item ->
+                    shouldKeepContinueWatchingResume(
+                        item.progress, completedBySeries[item.progress.contentId].orEmpty(), nextUpFromFurthestEpisode
+                    )
                 }
                 debug.recordInProgressCount(inProgressOnly.size)
 
@@ -502,7 +518,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 // Render in-progress items + cached next-up immediately
                 val currentSeedByContentId = nextUpSeeds
                     .filter { it.season != null && it.episode != null }
-                    .associateBy({ it.contentId }, { (it.season!! to it.episode!!) })
+                    .groupBy { it.contentId }
+                    .mapValues { (_, seeds) -> choosePreferredNextUpSeed(seeds, nextUpFromFurthestEpisode) }
                 val cachedNextUpItems = cachedNextUp.mapNotNull { cached ->
                     // Skip if this show is already in-progress (suppression)
                     if (inProgressOnly.any { it.progress.contentId == cached.contentId }) return@mapNotNull null
@@ -525,10 +542,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     }
                     val currentSeed = currentSeedByContentId[cached.contentId]
                     if (currentSeed != null && cached.seedSeason != null && cached.seedEpisode != null) {
-                        val (curSeason, curEpisode) = currentSeed
-                        val seedAdvanced = curSeason > cached.seedSeason ||
-                            (curSeason == cached.seedSeason && curEpisode > cached.seedEpisode)
-                        if (seedAdvanced) return@mapNotNull null
+                        if (currentSeed.season != cached.seedSeason || currentSeed.episode != cached.seedEpisode) {
+                            return@mapNotNull null
+                        }
                     }
                     ContinueWatchingItem.NextUp(
                         info = NextUpInfo(
@@ -621,7 +637,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 val publishedPartialNextUpCount = AtomicInteger(0)
                 val partialPublishMutex = Mutex()
                 val nextUpItems = buildLightweightNextUpItems(
-                    allProgress = recentItems,
                     nextUpSeeds = recentNextUpSeeds,
                     inProgressItems = inProgressOnly,
                     dismissedNextUp = dismissedNextUp,
@@ -1233,13 +1248,22 @@ internal fun HomeViewModel.shouldUseAsCompletedSeed(progress: WatchProgress): Bo
     return watchProgressRepository.shouldUseAsNextUpSeed(progress, System.currentTimeMillis())
 }
 
-private fun HomeViewModel.shouldTreatAsActiveInProgressForNextUpSuppression(
+internal fun shouldKeepContinueWatchingResume(
     progress: WatchProgress,
-    latestCompletedAt: Long?
+    completed: List<WatchProgress>,
+    nextUpFromFurthestEpisode: Boolean
 ): Boolean {
     if (!shouldTreatAsInProgressForContinueWatching(progress)) return false
-    if (latestCompletedAt == null || latestCompletedAt == Long.MIN_VALUE) return true
-    return progress.lastWatched >= latestCompletedAt
+    val season = progress.season ?: return true
+    val episode = progress.episode ?: return true
+    return completed.none { seed ->
+        val seedSeason = seed.season ?: return@none false
+        val seedEpisode = seed.episode ?: return@none false
+        val sameEpisode = seedSeason == season && seedEpisode == episode
+        val atOrPastResume = seedSeason > season || (seedSeason == season && seedEpisode >= episode)
+        (seed.lastWatched > progress.lastWatched && (!nextUpFromFurthestEpisode || atOrPastResume)) ||
+            (sameEpisode && seed.lastWatched == progress.lastWatched)
+    }
 }
 
 private fun logNextUpDecision(message: String) {
@@ -1378,7 +1402,6 @@ private fun resolveVideoForProgress(progress: WatchProgress, meta: CwMetaSummary
 }
 
 private suspend fun HomeViewModel.buildLightweightNextUpItems(
-    allProgress: List<WatchProgress>,
     nextUpSeeds: List<WatchProgress>,
     inProgressItems: List<ContinueWatchingItem.InProgress>,
     dismissedNextUp: Set<String>,
@@ -1389,26 +1412,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
 ): List<ContinueWatchingItem.NextUp> = coroutineScope {
     // Move seed filtering/grouping/sorting off the main thread.
     val (latestCompletedBySeries, inProgressIds) = withContext(Dispatchers.Default) {
-        val latestCompletedByContent = allProgress
-            .asSequence()
-            .filter { isSeriesTypeCW(it.contentType) }
-            .filter { it.contentId.isNotBlank() }
-            .filter { shouldUseAsCompletedSeed(it) }
-            .groupBy { it.contentId }
-            .mapValues { (_, items) ->
-                items.maxOfOrNull { it.lastWatched } ?: Long.MIN_VALUE
-            }
-
-        val ipIds = inProgressItems
-            .map { it.progress }
-            .filter { progress ->
-                shouldTreatAsActiveInProgressForNextUpSuppression(
-                    progress = progress,
-                    latestCompletedAt = latestCompletedByContent[progress.contentId]
-                )
-            }
-            .map { it.contentId }
-            .toSet()
+        val ipIds = inProgressItems.mapTo(mutableSetOf()) { it.progress.contentId }
 
         val seeds = nextUpSeeds
             .filter { progress ->

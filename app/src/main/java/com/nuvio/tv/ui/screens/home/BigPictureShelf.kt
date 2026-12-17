@@ -120,11 +120,13 @@ internal fun BigPictureCard(
     accent: Color? = null,
     cornerRadius: Float = if (accent != null) 21.6f else 14.4f,
     focusTitle: String? = null,
+    keepFocusAppearance: Boolean = false,
     content: @Composable () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val highlighted = focused || keepFocusAppearance
     val focusScale by animateFloatAsState(
-        targetValue = if (focused) (if (accent != null) 1.07f else 1.045f) else 1f,
+        targetValue = if (highlighted) (if (accent != null) 1.07f else 1.045f) else 1f,
         animationSpec = tween(180),
         label = "Big Picture card focus"
     )
@@ -138,7 +140,7 @@ internal fun BigPictureCard(
         Box(
             modifier
                 .size(width, height)
-                .zIndex(if (focused) 1f else 0f)
+                .zIndex(if (highlighted) 1f else 0f)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -162,8 +164,8 @@ internal fun BigPictureCard(
             content()
             Box(
                 Modifier.fillMaxSize().border(
-                    (scale * if (focused) 2f else 1.2f).dp,
-                    if (focused) Color.Transparent else Color.White.copy(alpha = 0.14f),
+                    (scale * if (highlighted) 2f else 1.2f).dp,
+                    if (highlighted) Color.Transparent else Color.White.copy(alpha = 0.14f),
                     shape
                 )
             )
