@@ -19,6 +19,14 @@ class SkipIntroVisibilityRulesTest {
 
     private val intervals = listOf(intro)
 
+    @Test
+    fun `Big Picture shows the prompt eight seconds early and hides it half a second before the end`() {
+        assertNull(findBigPictureSkipInterval(intervals, 1_999L))
+        assertEquals(intro, findBigPictureSkipInterval(intervals, 2_000L))
+        assertEquals(intro, findBigPictureSkipInterval(intervals, 69_499L))
+        assertNull(findBigPictureSkipInterval(intervals, 69_500L))
+    }
+
     // ── Interval matching (ViewModel) ──────────────────────────────────────
 
     @Test

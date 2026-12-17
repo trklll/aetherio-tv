@@ -14,6 +14,22 @@ import org.junit.Test
 
 class PlayerNextEpisodeRulesTest {
 
+    @Test
+    fun `Big Picture shows next at the outro only when the outro reaches the configured threshold`() {
+        fun readyAt(position: Long, outroEnd: Double) = PlayerNextEpisodeRules.shouldShowBigPictureNextEpisode(
+            positionMs = position,
+            durationMs = 1_000_000L,
+            skipIntervals = listOf(SkipInterval(950.0, outroEnd, "outro", "introdb")),
+            thresholdMode = NextEpisodeThresholdMode.PERCENTAGE,
+            thresholdPercent = 99f,
+            thresholdMinutesBeforeEnd = 2f,
+        )
+        assertFalse(readyAt(949_999L, 995.0))
+        assertTrue(readyAt(950_000L, 995.0))
+        assertFalse(readyAt(989_999L, 970.0))
+        assertTrue(readyAt(990_000L, 970.0))
+    }
+
     private fun ep(season: Int?, episode: Int?, id: String = "s${season}e${episode}") =
         Video(
             id = id,

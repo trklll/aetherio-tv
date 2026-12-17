@@ -12,6 +12,7 @@ import com.nuvio.tv.data.remote.api.AnimeSkipTimestamp
 import com.nuvio.tv.data.remote.api.IntroDbApi
 import com.nuvio.tv.data.remote.api.IntroDbSegment
 import com.nuvio.tv.data.remote.api.IntroDbSegmentsResponse
+import com.nuvio.tv.data.remote.api.TheIntroDbMediaResponse
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,6 +56,21 @@ private fun IntroDbSegment?.toSkipIntervalOrNull(type: String): SkipInterval? {
     val end = endSec ?: endTime ?: endMs?.let { it / 1000.0 } ?: return null
     if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) return null
     return SkipInterval(startTime = start, endTime = end, type = type, provider = "introdb")
+}
+
+internal fun TheIntroDbMediaResponse.toCreditsInterval(movie: Boolean): SkipInterval? {
+    val type = if (movie) "movie-credits" else "outro"
+    return credits.orEmpty().firstNotNullOfOrNull { segment ->
+        val start = segment.startMs?.takeIf { it >= 0L } ?: return@firstNotNullOfOrNull null
+        val end = segment.endMs
+        if (end != null && end <= start) return@firstNotNullOfOrNull null
+        SkipInterval(
+            startTime = start / 1_000.0,
+            endTime = end?.div(1_000.0) ?: Double.MAX_VALUE,
+            type = type,
+            provider = "theintrodb",
+        )
+    }
 }
 
 private fun introDbSegmentList(value: Any?): List<IntroDbSegment> = when (value) {
@@ -286,15 +302,42 @@ class SkipIntroRepository @Inject constructor(
         episode: Int? = null,
         isMovie: Boolean = false
     ): List<SkipInterval> {
+        return coroutineScope {
+            val public = async {
+                if (isMovie) emptyList() else readIntroDb(imdbId) {
+                    introDbApi.getPublicSegments(imdbId, season, episode).body()?.toSkipIntervals(isMovie).orEmpty()
+                }
+            }
+            val credits = async {
+                val direct = readIntroDb(imdbId) {
+                    listOfNotNull(introDbApi.getCredits(imdbId, season, episode).body()?.toCreditsInterval(isMovie))
+                }
+                if (direct.isNotEmpty()) direct else readIntroDb(imdbId) {
+                    introDbApi.getSegments(imdbId, season, episode).body()
+                        ?.toSkipIntervals(isMovie).orEmpty()
+                        .filter { it.type == "outro" || it.type == "movie-credits" }
+                }
+            }
+            val primary = public.await()
+            val alternate = credits.await()
+            // A measured ending is more useful than an open-ended credits marker.
+            val preferredCredits = alternate.filterNot { credit ->
+                credit.endTime == Double.MAX_VALUE && primary.any { it.type == credit.type }
+            }
+            (preferredCredits + primary).distinctBy { it.type }
+        }
+    }
+
+    private suspend fun readIntroDb(
+        imdbId: String,
+        request: suspend () -> List<SkipInterval>
+    ): List<SkipInterval> {
         return try {
-            val response = introDbApi.getSegments(imdbId, season, episode)
-            if (response.isSuccessful && response.body() != null) {
-                response.body()!!.toSkipIntervals(isMovie)
-            } else emptyList()
+            request()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.d("SkipIntro", "IntroDB: no data for $imdbId S${season}E${episode}")
+            Log.d("SkipIntro", "IntroDB: no data for $imdbId")
             emptyList()
         }
     }

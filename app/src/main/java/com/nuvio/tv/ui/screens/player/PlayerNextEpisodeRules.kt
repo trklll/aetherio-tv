@@ -8,6 +8,9 @@ import com.nuvio.tv.domain.model.Video
 import java.time.Clock
 import java.time.LocalDate
 
+internal fun NextEpisodeInfo.canShowBigPictureNextEpisode(): Boolean =
+    hasAired && parseEpisodeReleaseLocalDate(released) != null
+
 object PlayerNextEpisodeRules {
     fun resolveNextEpisode(
         videos: List<Video>,
@@ -123,6 +126,28 @@ object PlayerNextEpisodeRules {
                 remainingMs <= (clampedMinutes * 60_000f).toLong()
             }
         }
+    }
+
+    internal fun shouldShowBigPictureNextEpisode(
+        positionMs: Long,
+        durationMs: Long,
+        skipIntervals: List<SkipInterval>,
+        thresholdMode: NextEpisodeThresholdMode,
+        thresholdPercent: Float,
+        thresholdMinutesBeforeEnd: Float
+    ): Boolean {
+        if (durationMs <= 0L) return false
+        val threshold = userThresholdPositionMs(
+            durationMs, thresholdMode, thresholdPercent, thresholdMinutesBeforeEnd
+        )
+        val outros = skipIntervals.filter {
+            it.type in OUTRO_SEGMENT_TYPES && it.startTime.isFinite() &&
+                it.endTime.isFinite() && it.endTime > it.startTime
+        }
+        val latestEnd = outros.maxOfOrNull { it.endTime * 1_000 } ?: return positionMs >= threshold
+        val trigger = if (latestEnd < threshold) threshold.toDouble()
+            else outros.minOf { it.startTime * 1_000 }
+        return positionMs >= trigger
     }
 
     /** True when a reading is clearly before the end and outside the next-episode window. */

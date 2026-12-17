@@ -21,6 +21,16 @@ internal fun nextActiveSkipInterval(
     positionMs: Long,
 ): SkipInterval? = findActiveSkipInterval(intervals, positionMs)
 
+internal fun findBigPictureSkipInterval(intervals: List<SkipInterval>, positionMs: Long): SkipInterval? {
+    val position = positionMs / 1_000.0
+    return intervals.filter { interval ->
+        interval.type != "post-credits" && interval.startTime.isFinite() &&
+            interval.endTime > interval.startTime &&
+            position >= (interval.startTime - 8).coerceAtLeast(0.0) &&
+            position < interval.endTime - 0.5
+    }.minByOrNull { it.startTime }
+}
+
 internal fun SkipInterval.followingPostCreditsScene(
     intervals: List<SkipInterval>,
     durationMs: Long,

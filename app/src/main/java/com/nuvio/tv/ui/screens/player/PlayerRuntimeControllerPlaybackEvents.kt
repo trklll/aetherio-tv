@@ -209,17 +209,14 @@ internal fun PlayerRuntimeController.skipInterval(interval: SkipInterval): Boole
     val duration = currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
     val postCredits = interval.followingPostCreditsScene(skipIntervals, currentPlaybackDurationMs())
     val targetTime = postCredits?.startTime ?: interval.endTime
-    val seekMs = if (targetTime == Double.MAX_VALUE) {
+    val seekMs = if (targetTime >= (Long.MAX_VALUE - 150L) / 1000.0) {
         duration
     } else {
-        (targetTime * 1000).toLong()
+        (targetTime * 1000).toLong() + if (postCredits == null) 150L else 0L
     }
-    val seekParameters = if (postCredits != null || interval.type == "movie-credits") {
-        SeekParameters.EXACT
-    } else SeekParameters.NEXT_SYNC
     val requested = seekMs.coerceAtMost(duration)
     val target = if (isPartyControlLocked) ownSeekTarget(requested) ?: return false else requested
-    seekPlaybackTo(target, seekParameters)
+    seekPlaybackTo(target, SeekParameters.EXACT)
     scheduleProgressSyncAfterSeek()
     publishPartyPlayback(positionMs = target)
     _uiState.update { it.copy(activeSkipInterval = null, skipIntervalDismissed = true) }
@@ -304,18 +301,9 @@ internal fun PlayerRuntimeController.resetPostPlayStateAfterPlaybackEnded() {
         return
     }
 
-    // If auto-play is enabled and the user dismissed the card earlier,
-    // still auto-play the next episode when playback ends naturally.
-    val state = _uiState.value
-    val autoPlayEligible = streamAutoPlayNextEpisodeEnabledSetting &&
-        state.nextEpisode?.hasAired == true &&
-        nextEpisodeVideo != null
-    if (autoPlayEligible && (state.postPlayDismissedForCurrentEpisode || state.postPlayMode == null)) {
-        playNextEpisode()
-        return
+    if (!_uiState.value.postPlayDismissedForCurrentEpisode) {
+        resetPostPlayOverlayState(clearEpisode = false)
     }
-
-    resetPostPlayOverlayState(clearEpisode = false)
 }
 
 internal fun shouldResetPostPlayStateAfterPlaybackEnded(
@@ -1988,6 +1976,14 @@ fun PlayerRuntimeController.onEvent(
         }
         PlayerEvent.OnPlayNextEpisode -> {
             playNextEpisode(userInitiated = true)
+        }
+        PlayerEvent.OnAutoPlayNextEpisodePrompt -> {
+            val prompt = _uiState.value.postPlayMode as? PostPlayMode.AutoPlay
+            if (streamAutoPlayNextEpisodeEnabledSetting && prompt != null &&
+                !prompt.searching && prompt.countdownSec == null
+            ) {
+                playNextEpisode()
+            }
         }
         PlayerEvent.OnDismissNextEpisodeCard -> {
             nextEpisodeAutoPlayJob?.cancel()

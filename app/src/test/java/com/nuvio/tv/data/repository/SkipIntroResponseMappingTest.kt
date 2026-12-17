@@ -2,10 +2,20 @@ package com.nuvio.tv.data.repository
 
 import com.nuvio.tv.data.remote.api.IntroDbSegment
 import com.nuvio.tv.data.remote.api.IntroDbSegmentsResponse
+import com.nuvio.tv.data.remote.api.TheIntroDbMediaResponse
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SkipIntroResponseMappingTest {
+    @Test
+    fun `maps v2 credits with an unknown end to the end of playback`() {
+        val credits = TheIntroDbMediaResponse(
+            credits = listOf(IntroDbSegment(startMs = 2_828_449L))
+        ).toCreditsInterval(movie = false)
+
+        assertEquals(SkipInterval(2828.449, Double.MAX_VALUE, "outro", "theintrodb"), credits)
+    }
+
     @Test
     fun `maps proxy segments array into intro recap and outro`() {
         val intervals = IntroDbSegmentsResponse(

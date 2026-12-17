@@ -2,251 +2,242 @@
 
 package com.nuvio.tv.ui.screens.player
 
-import com.nuvio.tv.ui.theme.NuvioPrimitives
-import com.nuvio.tv.ui.theme.NuvioTheme
-
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.data.repository.SkipInterval
 import com.nuvio.tv.data.repository.segmentCategory
 
-/**
- * Skip Intro/Outro/Recap button for the player.
- * Appears at bottom-left when playback is within a skip interval.
- * Auto-hides after 10 seconds. Focusable for D-pad navigation.
- */
+private const val NextEpisodeCountdownMs = 12_000L
+
 @Composable
-fun SkipIntroButton(
-    interval: SkipInterval?,
-    dismissed: Boolean,
+internal fun SkipIntroButton(
+    interval: SkipInterval,
     controlsVisible: Boolean,
-    targetsPostCredits: Boolean = false,
-    suppressFocus: Boolean = false,
-    canFocus: Boolean = true,
+    height: Dp,
+    textSize: Float,
+    scale: Float,
+    focusRequester: FocusRequester,
+    timelineFocusRequester: FocusRequester,
     onSkip: () -> Unit,
-    onDismiss: () -> Unit,
-    onHideControls: (() -> Unit)? = null,
-    onVisibilityChanged: (Boolean) -> Unit = {},
-    onFocused: (() -> Unit)? = null,
-    focusRequester: FocusRequester? = null,
-    downFocusRequester: FocusRequester? = null,
-    upFocusRequester: FocusRequester? = null,
-    rightFocusRequester: FocusRequester? = null,
-    modifier: Modifier = Modifier
+    onControls: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-
-    var lastType by remember { mutableStateOf(interval?.type) }
-    if (interval != null) lastType = interval.type
-    val hasActiveInterval = interval != null
-    val shouldShow = hasActiveInterval && (!dismissed || controlsVisible)
-
-    var autoHidden by remember { mutableStateOf(false) }
-    var manuallyDismissed by remember { mutableStateOf(false) }
-    val internalFocusRequester = remember { FocusRequester() }
-    val activeFocusRequester = focusRequester ?: internalFocusRequester
-    var isFocused by remember { mutableStateOf(false) }
-    val progress = remember { Animatable(1f) }
-
-    // Reset auto-hide and progress when interval category changes (opening/ending/recap),
-    // but not when the same category switches provider (e.g. op[aniskip] -> intro[chapters]).
-    val intervalCategory = interval?.type?.let { segmentCategory(it) }
-    LaunchedEffect(intervalCategory) {
-        autoHidden = false
-        manuallyDismissed = false
-        progress.snapTo(0f)
-    }
-
-    LaunchedEffect(dismissed) {
-        if (!dismissed) {
-            if (!manuallyDismissed) {
-                autoHidden = false
-                progress.snapTo(0f)
-            }
-        } else {
-            manuallyDismissed = true
-        }
-    }
-
-    // Auto-hide after 10 seconds — pause countdown while controls are visible
-    LaunchedEffect(shouldShow, autoHidden, controlsVisible) {
-        if (shouldShow && !autoHidden && !controlsVisible) {
-            progress.animateTo(1f, animationSpec = tween(
-                durationMillis = skipIntroAutoHideRemainingMs(progress.value),
-                easing = LinearEasing
-            ))
-            autoHidden = true
-        }
-    }
-
-    // Re-show when controls become visible while auto-hidden — but don't restart countdown
-    // When controls hide again and we were auto-hidden, stay hidden
     LaunchedEffect(controlsVisible) {
-        if (!controlsVisible && autoHidden) {
-            // controls closed, stay hidden — nothing to do
+        if (!controlsVisible) {
+            withFrameNanos { }
+            runCatching { focusRequester.requestFocus() }
         }
     }
-
-    val isVisible = isSkipIntroButtonVisible(
-        hasActiveInterval = hasActiveInterval,
-        dismissed = dismissed,
-        controlsVisible = controlsVisible,
-        autoHidden = autoHidden,
-    )
-
-    LaunchedEffect(isVisible) { onVisibilityChanged(isVisible) }
-
-    // Request focus when becoming visible or when controls hide
-    // but not when the next episode card has priority, and not when focus is
-    // reserved for an overlay (e.g. subtitle selection — #2874).
-    LaunchedEffect(isVisible, controlsVisible, suppressFocus, canFocus) {
-        if (isVisible && !controlsVisible && !suppressFocus && canFocus) {
-            try { activeFocusRequester.requestFocus() } catch (_: Exception) {}
+    val label = when {
+        interval.type == "movie-credits" -> R.string.player_skip_outro
+        else -> when (segmentCategory(interval.type)) {
+            "opening" -> R.string.player_skip_intro
+            "recap" -> R.string.skip_recap
+            "ending" -> R.string.player_skip_outro
+            else -> R.string.skip_generic
         }
     }
-
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.8f),
-        exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.8f),
+    FloatingPlaybackButton(
+        onClick = onSkip,
+        height = height,
+        shape = RoundedCornerShape(height * 0.3f),
+        scale = scale,
+        color = Color.White,
         modifier = modifier
+            .width(height * 4)
+            .focusRequester(focusRequester)
+            .focusProperties { down = timelineFocusRequester }
+            .floatingActionControls(onControls)
     ) {
-        Card(
-            onClick = onSkip,
-            modifier = Modifier
-                .focusRequester(activeFocusRequester)
-                .focusProperties {
-                    this.canFocus = canFocus
-                    downFocusRequester?.let { down = it }
-                    upFocusRequester?.let { up = it }
-                    rightFocusRequester?.let { right = it }
-                }
-                .onPreviewKeyEvent { keyEvent ->
-                    if (!canFocus) return@onPreviewKeyEvent false
-                    if (keyEvent.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN) {
-                        when (keyEvent.nativeKeyEvent.keyCode) {
-                            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                if (downFocusRequester != null) {
-                                    try { downFocusRequester.requestFocus() } catch (_: Exception) {}
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
-                            android.view.KeyEvent.KEYCODE_DPAD_UP -> {
-                                // Pressing UP from Skip Intro button navigates to upFocusRequester or hides controls
-                                if (upFocusRequester != null) {
-                                    try { upFocusRequester.requestFocus() } catch (_: Exception) {}
-                                    true
-                                } else if (onHideControls != null) {
-                                    onHideControls()
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
-                            else -> false
-                        }
-                    } else {
-                        false
-                    }
-                }
-                .onFocusChanged {
-                    isFocused = it.isFocused
-                    if (it.isFocused) onFocused?.invoke()
-                },
-            colors = CardDefaults.colors(
-                containerColor = NuvioPrimitives.neutral875.copy(alpha = 0.85f),
-                focusedContainerColor = NuvioTheme.colors.Secondary
-            ),
-            shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md))
+        Text(stringResource(label), color = Color.Black, fontSize = textSize.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+internal fun NextEpisodePrompt(
+    autoPlay: Boolean,
+    running: Boolean,
+    controlsVisible: Boolean,
+    height: Dp,
+    textSize: Float,
+    scale: Float,
+    focusRequester: FocusRequester,
+    onPlay: () -> Unit,
+    onAutoPlay: () -> Unit,
+    onCancel: () -> Unit,
+    onControls: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cancelRequester = remember { FocusRequester() }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val latestOnAutoPlay by rememberUpdatedState(onAutoPlay)
+    var elapsed by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) {
+            withFrameNanos { }
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
+    LaunchedEffect(autoPlay, running, lifecycleState) {
+        if (!autoPlay || !running || !lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+        var lastFrame = withFrameNanos { it }
+        while (elapsed < NextEpisodeCountdownMs) {
+            val frame = withFrameNanos { it }
+            elapsed += ((frame - lastFrame) / 1_000_000).coerceIn(0L, 250L)
+            lastFrame = frame
+        }
+        latestOnAutoPlay()
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(32.dp * scale),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FloatingPlaybackButton(
+            onClick = onPlay,
+            height = height,
+            shape = RoundedCornerShape(height * 0.3f),
+            scale = scale,
+            color = if (autoPlay) Color(0xFF99999B) else Color.White,
+            modifier = Modifier.focusRequester(focusRequester)
+                .focusProperties { right = cancelRequester }
+                .floatingActionControls(onControls)
         ) {
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier.width(IntrinsicSize.Max)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SkipNext,
-                        contentDescription = null,
-                        tint = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = getSkipLabel(lastType, targetsPostCredits),
-                        color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(start = NuvioTheme.spacing.sm)
-                    )
-                }
+            if (autoPlay) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(NuvioTheme.spacing.xs)
-                        .clip(RoundedCornerShape(bottomStart = NuvioTheme.spacing.md, bottomEnd = NuvioTheme.spacing.md))
-                        .background(Color.White.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.15f))
+                    Modifier.matchParentSize(),
+                    contentAlignment = Alignment.CenterStart
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress.value)
-                            .height(NuvioTheme.spacing.xs)
-                            .background(NuvioPrimitives.neutral875.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.85f))
+                        Modifier.fillMaxHeight()
+                            .fillMaxWidth((elapsed.toFloat() / NextEpisodeCountdownMs).coerceIn(0f, 1f))
+                            .background(Color.White)
                     )
                 }
             }
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp * scale),
+                horizontalArrangement = Arrangement.spacedBy(12.dp * scale),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.PlayArrow, null, Modifier.size((textSize * 1.1f).dp), tint = Color.Black)
+                Text(
+                    stringResource(R.string.next_episode_label),
+                    color = Color.Black,
+                    fontSize = textSize.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+            }
+        }
+        val cancelLabel = stringResource(R.string.player_cancel_next_episode)
+        FloatingPlaybackButton(
+            onClick = onCancel,
+            height = height,
+            shape = CircleShape,
+            scale = scale,
+            color = Color(0xE0404044),
+            focusedColor = Color(0xFFF6F6F7),
+            modifier = Modifier.width(height)
+                .focusRequester(cancelRequester)
+                .focusProperties { left = focusRequester }
+                .semantics { contentDescription = cancelLabel }
+                .floatingActionControls(onControls)
+        ) {
+            Icon(Icons.Default.Close, null, Modifier.size(height * 0.54f), tint = androidx.tv.material3.LocalContentColor.current)
         }
     }
 }
 
 @Composable
-private fun getSkipLabel(type: String?, targetsPostCredits: Boolean): String = when (type?.trim()?.lowercase()) {
-    "op", "opening", "mixed-op", "intro" -> stringResource(R.string.skip_intro)
-    "ed", "ending", "mixed-ed", "outro", "credits" ->
-        stringResource(if (targetsPostCredits) R.string.skip_to_post_credits else R.string.skip_ending)
-    "movie-credits" -> stringResource(if (targetsPostCredits) R.string.skip_to_post_credits else R.string.skip_movie_credits)
-    "recap" -> stringResource(R.string.skip_recap)
-    else -> stringResource(R.string.skip_generic)
+private fun FloatingPlaybackButton(
+    onClick: () -> Unit,
+    height: Dp,
+    shape: Shape,
+    scale: Float,
+    color: Color,
+    modifier: Modifier,
+    focusedColor: Color = color,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.height(height).shadow(18.dp * scale, shape, clip = false),
+        colors = CardDefaults.colors(
+            containerColor = color,
+            focusedContainerColor = focusedColor,
+            contentColor = Color.White,
+            focusedContentColor = Color.Black,
+        ),
+        shape = CardDefaults.shape(shape = shape),
+        border = CardDefaults.border(
+            focusedBorder = Border(BorderStroke(3.dp * scale, Color.White.copy(alpha = 0.6f)), shape = shape)
+        ),
+        scale = CardDefaults.scale(focusedScale = 1.04f),
+    ) {
+        Box(
+            modifier = Modifier.height(height).align(Alignment.CenterHorizontally),
+            contentAlignment = Alignment.Center,
+            content = content,
+        )
+    }
+}
+
+private fun Modifier.floatingActionControls(onControls: () -> Unit): Modifier = onPreviewKeyEvent { event ->
+    val key = event.nativeKeyEvent
+    if (key.action == android.view.KeyEvent.ACTION_DOWN &&
+        (key.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP || key.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+    ) {
+        onControls()
+        true
+    } else false
 }

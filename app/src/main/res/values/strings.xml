@@ -3542,4 +3542,7 @@
     <string name="picker_select_source">Select source</string>
     <string name="picker_all_sources">All</string>
     <string name="picker_ends_at">Ends at %1$s</string>
+    <string name="player_skip_intro">Skip intro</string>
+    <string name="player_skip_outro">Skip outro</string>
+    <string name="player_cancel_next_episode">Cancel and keep watching</string>
 </resources>

@@ -59,7 +59,7 @@ sealed interface PostPlayMode {
 
     fun blocksNaturalCompletion(): Boolean = when (this) {
         is StillWatching -> true
-        is AutoPlay -> searching || countdownSec != null
+        is AutoPlay -> true
     }
 }
 
@@ -393,6 +393,7 @@ sealed class PlayerEvent {
     data object OnSkipIntro : PlayerEvent()
     data object OnDismissSkipIntro : PlayerEvent()
     data object OnPlayNextEpisode : PlayerEvent()
+    data object OnAutoPlayNextEpisodePrompt : PlayerEvent()
     data object OnDismissNextEpisodeCard : PlayerEvent()
     data object OnStillWatchingContinue : PlayerEvent()
     data object OnDismissStillWatchingPrompt : PlayerEvent()

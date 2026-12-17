@@ -3534,4 +3534,7 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="picker_select_source">Seleccionar fuente</string>
     <string name="picker_all_sources">Todas</string>
     <string name="picker_ends_at">Termina a %1$s</string>
+    <string name="player_skip_intro">Saltar intro</string>
+    <string name="player_skip_outro">Saltar outro</string>
+    <string name="player_cancel_next_episode">Cancelar y seguir viendo</string>
 </resources>

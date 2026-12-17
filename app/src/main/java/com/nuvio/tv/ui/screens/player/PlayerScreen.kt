@@ -252,6 +252,15 @@ fun PlayerScreen(
 
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
+    var focusTimelineAfterFloatingAction by remember { mutableStateOf(false) }
+    val focusPlaybackTimeline: () -> Unit = {
+        if (uiState.showControls) {
+            runCatching { progressBarFocusRequester.requestFocus() }
+        } else {
+            focusTimelineAfterFloatingAction = true
+            viewModel.onEvent(PlayerEvent.OnToggleControls)
+        }
+    }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     var hideControlsAfterStreamInfo by remember { mutableStateOf(false) }
@@ -312,7 +321,8 @@ fun PlayerScreen(
             (uiState.streamAutoPlayMode != StreamAutoPlayMode.MANUAL ||
                 uiState.streamAutoPlayPreferBingeGroupForNextEpisode) &&
             !uiState.streamAutoPlayNextEpisodeEnabled &&
-            nextEpisodeForEndPrompt != null
+            nextEpisodeForEndPrompt != null &&
+            uiState.postPlayMode == null && !uiState.postPlayDismissedForCurrentEpisode
     val returnToDetailsFromEndPrompt = {
         viewModel.stopAndRelease()
         val (focusSeason, focusEpisode) = uiState.returnFocusSeasonEpisode(completed = true)
@@ -417,11 +427,7 @@ fun PlayerScreen(
             postPlayRecommendationState.recommendation == null
         ) {
             viewModel.onEvent(PlayerEvent.OnDismissNextEpisodeCard)
-            if (skipButtonActuallyVisible) {
-                runCatching { skipIntroFocusRequester.requestFocus() }
-            } else {
-                runCatching { containerFocusRequester.requestFocus() }
-            }
+            focusPlaybackTimeline()
         } else if (skipButtonActuallyVisible && !uiState.showControls) {
             viewModel.onEvent(PlayerEvent.OnDismissSkipIntro)
         } else if (uiState.postPlayMode is PostPlayMode.StillWatching) {
@@ -605,7 +611,9 @@ fun PlayerScreen(
             // Wait for AnimatedVisibility animation before focusing the legacy timeline/main control
             kotlinx.coroutines.delay(250)
             try {
-                playPauseFocusRequester.requestFocus()
+                val target = if (focusTimelineAfterFloatingAction) progressBarFocusRequester else playPauseFocusRequester
+                focusTimelineAfterFloatingAction = false
+                target.requestFocus()
             } catch (e: Exception) {
                 // Focus requester may not be ready yet
             }
@@ -1060,10 +1068,8 @@ fun PlayerScreen(
         var skipClearancePx by remember { mutableFloatStateOf(0f) }
         var postPlayClearancePx by remember { mutableFloatStateOf(0f) }
         val subtitleClearanceGapPx = with(LocalDensity.current) { SUBTITLE_CONTROLS_GAP.toPx() }
-        val postPlayOverlayMode = uiState.postPlayMode.takeIf {
-            uiState.error == null &&
+        val floatingPlaybackActionsVisible = uiState.error == null &&
                 !postPlayRecommendationState.isVisible &&
-                postPlayRecommendationState.recommendation == null &&
                 !shouldConfirmNextEpisodeOnEnd &&
                 !uiState.showLoadingOverlay &&
                 !uiState.showPauseOverlay &&
@@ -1076,8 +1082,19 @@ fun PlayerScreen(
                 !uiState.showSubtitleDelayOverlay &&
                 !uiState.showSubtitleTimingDialog &&
                 uiState.contextMenu == null &&
-                !uiState.showMoreDialog
+                !uiState.showMoreDialog && !uiState.showPartyPanel
+        val postPlayOverlayMode = uiState.postPlayMode.takeIf {
+            floatingPlaybackActionsVisible && postPlayRecommendationState.recommendation == null
         }
+        val nextEpisodePrompt = (postPlayOverlayMode as? PostPlayMode.AutoPlay)
+            ?.takeUnless { it.searching || it.countdownSec != null }
+        val skipSegment = uiState.activeSkipInterval?.takeIf { interval ->
+            floatingPlaybackActionsVisible && uiState.postPlayMode == null &&
+                !uiState.skipIntervalDismissed &&
+                !(uiState.nextEpisode?.canShowBigPictureNextEpisode() == true &&
+                    interval.type in PlayerNextEpisodeRules.OUTRO_SEGMENT_TYPES)
+        }
+        LaunchedEffect(skipSegment != null) { skipButtonActuallyVisible = skipSegment != null }
         val playerControlsVisible = uiState.showControls && uiState.error == null &&
             !uiState.showLoadingOverlay && !uiState.showPauseOverlay &&
             !uiState.showStreamInfoOverlay &&
@@ -1500,63 +1517,57 @@ fun PlayerScreen(
             )
         }
 
-        val skipButtonBottomPadding by animateDpAsState(
-            targetValue = if (uiState.showControls) 122.dp else 30.dp,
-            animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast),
-            label = "skipButtonBottomPadding"
-        )
-
-        // Skip Intro button (bottom-left, lifted when controls are visible)
-        val skipIntroCanFocus = isSkipIntroCanFocus(
-            subtitleOverlayVisible = uiState.showSubtitleOverlay,
-        )
-        SkipIntroButton(
-            interval = if (uiState.showPauseOverlay || uiState.showLoadingOverlay || postPlayRecommendationState.isVisible) {
-                null
-            } else {
-                uiState.activeSkipInterval
-            },
-            dismissed = uiState.skipIntervalDismissed,
-            targetsPostCredits = uiState.activeSkipTargetsPostCredits,
-            controlsVisible = uiState.showControls,
-            // Autoplay next-episode card owns focus; subtitle menu must keep D-pad focus (#2874).
-            suppressFocus = (uiState.postPlayMode is PostPlayMode.AutoPlay &&
-                postPlayRecommendationState.recommendation == null) || !skipIntroCanFocus,
-            canFocus = skipIntroCanFocus,
-            onSkip = {
-                if (uiState.showControls) {
-                    runCatching { playPauseFocusRequester.requestFocus() }
+        if (skipSegment != null || nextEpisodePrompt != null) {
+            BoxWithConstraints(Modifier.fillMaxSize().zIndex(2.3f).then(playerControlsDim)) {
+                val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+                val horizontalInset = (maxWidth * 0.064f).coerceIn(28.dp * scale, 132.dp * scale)
+                val bottom = (maxHeight * 0.23f).coerceIn(160.dp * scale, 280.dp * scale)
+                val height = (maxHeight * 0.054f).coerceIn(52.dp * scale, 72.dp * scale)
+                val textSize = (maxHeight.value * 0.02f).coerceIn(16f * scale, 24f * scale)
+                if (nextEpisodePrompt != null) {
+                    androidx.compose.runtime.key(uiState.currentVideoId, nextEpisodePrompt.nextEpisode.season, nextEpisodePrompt.nextEpisode.episode) {
+                        NextEpisodePrompt(
+                            autoPlay = uiState.streamAutoPlayNextEpisodeEnabled,
+                            running = (uiState.isPlaying || uiState.playbackEnded) && !uiState.isBuffering &&
+                                !viewModel.controller.isPartyControlLocked,
+                            controlsVisible = uiState.showControls,
+                            height = height,
+                            textSize = textSize,
+                            scale = scale,
+                            focusRequester = nextEpisodeFocusRequester,
+                            onPlay = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
+                            onAutoPlay = { viewModel.onEvent(PlayerEvent.OnAutoPlayNextEpisodePrompt) },
+                            onCancel = {
+                                viewModel.onEvent(PlayerEvent.OnDismissNextEpisodeCard)
+                                focusPlaybackTimeline()
+                            },
+                            onControls = focusPlaybackTimeline,
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                                .padding(end = horizontalInset, bottom = bottom +
+                                    (maxHeight * 0.04f).coerceIn(24.dp * scale, 40.dp * scale))
+                                .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
+                        )
+                    }
+                } else if (skipSegment != null) {
+                    SkipIntroButton(
+                        interval = skipSegment,
+                        controlsVisible = uiState.showControls,
+                        height = height,
+                        textSize = textSize,
+                        scale = scale,
+                        focusRequester = skipIntroFocusRequester,
+                        timelineFocusRequester = progressBarFocusRequester,
+                        onSkip = { viewModel.onEvent(PlayerEvent.OnSkipIntro) },
+                        onControls = focusPlaybackTimeline,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .padding(end = horizontalInset, bottom = bottom)
+                            .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it },
+                    )
                 }
-                viewModel.onEvent(PlayerEvent.OnSkipIntro)
-            },
-            onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissSkipIntro) },
-            onVisibilityChanged = { skipButtonActuallyVisible = it },
-            onFocused = { viewModel.scheduleHideControls() },
-            focusRequester = skipIntroFocusRequester,
-            downFocusRequester = if (uiState.showControls) progressBarFocusRequester else null,
-            upFocusRequester = if (uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog) {
-                if (subtitleDelayFocusTarget == SubtitleDelayFocusTarget.RESET) {
-                    subtitleDelayResetFocusRequester
-                } else {
-                    subtitleDelaySyncLineFocusRequester
-                }
-            } else {
-                null
-            },
-            rightFocusRequester = if (uiState.postPlayMode is PostPlayMode.AutoPlay) nextEpisodeFocusRequester else null,
-            onHideControls = {
-                if (uiState.showControls) viewModel.hideControls()
-                else viewModel.onEvent(PlayerEvent.OnToggleControls)
-            },
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = NuvioTheme.spacing.xxl, bottom = skipButtonBottomPadding)
-                .zIndex(2.1f)
-                .then(playerControlsDim)
-                .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it }
-        )
+            }
+        }
         PostPlayOverlay(
-            mode = postPlayOverlayMode,
+            mode = postPlayOverlayMode.takeIf { nextEpisodePrompt == null },
             controlsVisible = uiState.showControls,
             blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
             nextEpisodeFocusRequester = nextEpisodeFocusRequester,

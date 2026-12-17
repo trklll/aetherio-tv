@@ -13,6 +13,20 @@ import retrofit2.http.Query
 // --- IntroDB API ---
 
 interface IntroDbApi {
+    @GET("https://api.introdb.app/segments")
+    suspend fun getPublicSegments(
+        @Query("imdb_id") imdbId: String,
+        @Query("season") season: Int?,
+        @Query("episode") episode: Int?
+    ): Response<IntroDbSegmentsResponse>
+
+    @GET("https://api.theintrodb.org/v2/media")
+    suspend fun getCredits(
+        @Query("imdb_id") imdbId: String,
+        @Query("season") season: Int?,
+        @Query("episode") episode: Int?
+    ): Response<TheIntroDbMediaResponse>
+
     @GET("media")
     suspend fun getSegments(
         @Query("imdb_id") imdbId: String,
@@ -20,6 +34,11 @@ interface IntroDbApi {
         @Query("episode") episode: Int? = null
     ): Response<IntroDbSegmentsResponse>
 }
+
+@JsonClass(generateAdapter = true)
+data class TheIntroDbMediaResponse(
+    @Json(name = "credits") val credits: List<IntroDbSegment>? = null
+)
 
 @JsonClass(generateAdapter = true)
 data class IntroDbSegmentsResponse(
@@ -59,7 +78,7 @@ interface AniSkipApi {
     suspend fun getSkipTimes(
         @Path("malId") malId: String,
         @Path("episode") episode: Int,
-        @Query("types[]") types: List<String>,
+        @Query("types") types: List<String>,
         @Query("episodeLength") episodeLength: Int = 0
     ): Response<AniSkipResponse>
 }

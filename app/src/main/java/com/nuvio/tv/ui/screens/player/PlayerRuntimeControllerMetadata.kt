@@ -467,10 +467,9 @@ internal fun PlayerRuntimeController.resetPostPlayOverlayState(clearEpisode: Boo
 internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionMs: Long, durationMs: Long) {
     if (_playbackTimeline.value.isLive) return
     if (!hasRenderedFirstFrame) return
-    // Short debrid/error clips must never arm next-episode auto-play (see #2819).
-    // Prefer the largest known duration; the per-poll value can drop transiently.
+    // Match Big Picture's minimum duration; transient player readings can drop.
     val effectiveDurationEarly = maxOf(durationMs, lastKnownDuration)
-    if (isShortPlaceholderDuration(effectiveDurationEarly)) return
+    if (effectiveDurationEarly < 60_000L || positionMs <= 0L) return
     // Act only after this stream has reported a position away from its end.
     if (!endDetectionArmed) {
         if (!PlayerNextEpisodeRules.isAwayFromEnd(
@@ -493,7 +492,11 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         }
         return
     }
-    if (state.postPlayMode != null || state.postPlayDismissedForCurrentEpisode) return
+    val activePrompt = state.postPlayMode as? PostPlayMode.AutoPlay
+    if ((state.postPlayMode != null && activePrompt == null) ||
+        activePrompt?.searching == true || activePrompt?.countdownSec != null ||
+        state.postPlayDismissedForCurrentEpisode
+    ) return
 
     val effectiveDuration = effectiveDurationEarly
 
@@ -516,7 +519,7 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         }
     }
 
-    val shouldShow = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
+    val shouldShow = PlayerNextEpisodeRules.shouldShowBigPictureNextEpisode(
         positionMs = positionMs,
         durationMs = effectiveDuration,
         skipIntervals = skipIntervals,
@@ -525,7 +528,12 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         thresholdMinutesBeforeEnd = nextEpisodeThresholdMinutesBeforeEndSetting
     )
 
-    if (!shouldShow) return
+    if (!shouldShow) {
+        if (activePrompt != null) _uiState.update { it.copy(postPlayMode = null) }
+        return
+    }
+    if (!state.nextEpisode.canShowBigPictureNextEpisode()) return
+    if (activePrompt != null) return
 
     if (_uiState.value.postPlayDismissedForCurrentEpisode) return
 
@@ -540,16 +548,8 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
     if (shouldEnterStillWatching) {
         enterStillWatchingPromptMode()
     } else {
-        val ne = state.nextEpisode
-        val isUnplayable = !ne.hasAired ||
-            (ne.released.isNullOrBlank() && ne.available == false)
-        if (isUnplayable) return
-
         _uiState.update {
             it.copy(postPlayMode = PostPlayMode.AutoPlay(nextEpisode = state.nextEpisode))
-        }
-        if (streamAutoPlayNextEpisodeEnabledSetting) {
-            playNextEpisode()
         }
     }
 }
@@ -584,7 +584,7 @@ internal fun PlayerRuntimeController.updateActiveSkipInterval(positionMs: Long) 
     // skip button to appear instead of auto-skipping.
     if (!playerSettingsInitialized) return
 
-    val active = nextActiveSkipInterval(skipIntervals, positionMs)
+    val active = findBigPictureSkipInterval(skipIntervals, positionMs)
     val currentActive = _uiState.value.activeSkipInterval
 
     if (active != null) {
@@ -599,36 +599,22 @@ internal fun PlayerRuntimeController.updateActiveSkipInterval(positionMs: Long) 
                 skipIntervalDismissed = if (keepDismissed) it.skipIntervalDismissed else false
             ) }
         }
-        val segmentType = AutoSkipSegmentType.fromSkipIntervalType(active.type)
-        val activeKey = active.autoSkipKey()
+        // The visible prompt can lead the chapter; configured auto-skip still starts inside it.
+        val automatic = findActiveSkipInterval(skipIntervals, positionMs)
+        val segmentType = automatic?.let { AutoSkipSegmentType.fromSkipIntervalType(it.type) }
+        val activeKey = automatic?.autoSkipKey()
         if (
+            automatic != null && activeKey != null &&
             segmentType != null &&
             segmentType in autoSkipSegmentTypes &&
             activeKey !in autoSkippedIntervalKeys &&
             !isPartyControlLocked
         ) {
             autoSkippedIntervalKeys.add(activeKey)
-            skipInterval(active)
+            skipInterval(automatic)
         }
     } else if (currentActive != null) {
-        // When the same segment type exists just ahead (within 2s), swap to keep the button
-        // visible during the brief gap when chapters replace an API interval with a slightly
-        // later start time. The 2s tolerance covers the typical 1s "Scene 1" -> "Recap" gap.
-        val positionSec = positionMs / 1000.0
-        val replacement = skipIntervals.firstOrNull {
-            segmentCategory(it.type) == segmentCategory(currentActive.type) &&
-                positionSec < it.startTime &&
-                it.startTime - positionSec <= 2.0
-        }
-        if (replacement != null) {
-            val targetsPostCredits = replacement.followingPostCreditsScene(skipIntervals, currentPlaybackDurationMs()) != null
-            _uiState.update { it.copy(
-                activeSkipInterval = replacement,
-                activeSkipTargetsPostCredits = targetsPostCredits
-            ) }
-        } else {
-            _uiState.update { it.copy(activeSkipInterval = null, skipIntervalDismissed = false) }
-        }
+        _uiState.update { it.copy(activeSkipInterval = null, skipIntervalDismissed = false) }
     }
 }
 

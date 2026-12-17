@@ -1,7 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,7 +84,7 @@ class PostPlayModeTest {
     }
 
     @Test
-    fun `blocksNaturalCompletion is false for passive AutoPlay card`() {
-        assertFalse(PostPlayMode.AutoPlay(nextEpisode = episodeA).blocksNaturalCompletion())
+    fun `next episode prompt stays available when playback ends`() {
+        assertTrue(PostPlayMode.AutoPlay(nextEpisode = episodeA).blocksNaturalCompletion())
     }
 }
