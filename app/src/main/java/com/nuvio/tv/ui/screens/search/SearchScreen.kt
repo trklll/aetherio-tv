@@ -1,14 +1,9 @@
 package com.nuvio.tv.ui.screens.search
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -247,10 +242,6 @@ private fun SearchLayout(
         (recentTitles.map { ResultCard(title = it) } +
             recentQueries.filterNot { normalizeSearchTitle(it) in titleNames }.map { ResultCard(query = it) }).take(8)
     }
-    val paneTop by animateDpAsState(
-        (if (keyboardVisible) 144.dp else 9.dp) * scale,
-        tween(380), label = "Search results height"
-    )
     val panelTitles = remember(tab, titles) {
         when (tab) {
             SearchTab.Movies -> titles.filter { it.apiType == "movie" || it.apiType == "anime" }
@@ -340,7 +331,7 @@ private fun SearchLayout(
 
     Column(
         Modifier.fillMaxSize()
-            .padding(start = 80.dp * scale, top = paneTop)
+            .padding(start = 80.dp * scale, top = 144.dp * scale)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isCtrlPressed || event.isMetaPressed) {
                     return@onPreviewKeyEvent false
@@ -371,25 +362,19 @@ private fun SearchLayout(
                 }
             }
     ) {
-        AnimatedVisibility(
-            visible = keyboardVisible,
-            enter = expandVertically(tween(380), expandFrom = Alignment.Top) + fadeIn(tween(160)),
-            exit = shrinkVertically(tween(380), shrinkTowards = Alignment.Top) + fadeOut(tween(160))
+        Row(
+            Modifier.fillMaxWidth().padding(end = 80.dp * scale, bottom = 44.dp * scale)
+                .height(77.dp * scale),
+            horizontalArrangement = Arrangement.spacedBy(26.dp * scale),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(end = 80.dp * scale, bottom = 44.dp * scale)
-                    .height(77.dp * scale),
-                horizontalArrangement = Arrangement.spacedBy(26.dp * scale),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val color = Color.White.copy(alpha = if (query.isEmpty()) 0.38f else 0.65f)
-                Icon(Icons.Default.Search, null, Modifier.size(68.dp * scale), tint = color)
-                SearchText(
-                    query.ifEmpty { stringResource(R.string.bp_search_hint) }, 56, scale,
-                    modifier = Modifier.weight(1f), color = color,
-                    weight = FontWeight.Bold, tracking = -0.015f, lineHeight = 1.1f
-                )
-            }
+            val color = Color.White.copy(alpha = if (query.isEmpty()) 0.38f else 0.65f)
+            Icon(Icons.Default.Search, null, Modifier.size(68.dp * scale), tint = color)
+            SearchText(
+                query.ifEmpty { stringResource(R.string.bp_search_hint) }, 56, scale,
+                modifier = Modifier.weight(1f), color = color,
+                weight = FontWeight.Bold, tracking = -0.015f, lineHeight = 1.1f
+            )
         }
         Row(Modifier.fillMaxWidth().weight(1f)) {
             Box(Modifier.width(keyboardSpace).clip(RoundedCornerShape(0.dp))) {
