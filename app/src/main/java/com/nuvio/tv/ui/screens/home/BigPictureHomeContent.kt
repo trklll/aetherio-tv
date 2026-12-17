@@ -76,7 +76,6 @@ import kotlinx.coroutines.delay
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
 private const val HOME_TITLE_PREVIEW_ENABLED = false
-private const val HOME_STANDARD_CAROUSELS_VISIBLE = false
 
 private val PreviewBoundsSaver = listSaver<Rect?, Float>(
     save = { bounds -> bounds?.let { listOf(it.left, it.top, it.right, it.bottom) }.orEmpty() },
@@ -182,21 +181,20 @@ internal fun BigPictureHomeContent(
     val showPreview = HOME_TITLE_PREVIEW_ENABLED && previewIndex >= 0 && !openingDetails
     var restoreKey by remember {
         mutableStateOf<String?>(
-            focusedKey ?: when {
-                hero != null -> HERO_KEY
-                HOME_STANDARD_CAROUSELS_VISIBLE -> personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key ?: PLATFORMS_KEY
-                else -> null
-            }
+            focusedKey ?: if (hero != null) HERO_KEY else
+                personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key ?: PLATFORMS_KEY
         )
     }
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var previewRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
-    val rowOrder = remember(personalRows, catalogRows) {
-        if (HOME_STANDARD_CAROUSELS_VISIBLE) {
-            listOf(HERO_KEY) + personalRows.map { it.key } + PLATFORMS_KEY + catalogRows.map { it.key }
-        } else {
-            listOf(HERO_KEY)
+    val hasHero = hero != null
+    val rowOrder = remember(hasHero, personalRows, catalogRows) {
+        buildList {
+            if (hasHero) add(HERO_KEY)
+            addAll(personalRows.map { it.key })
+            add(PLATFORMS_KEY)
+            addAll(catalogRows.map { it.key })
         }
     }
 
@@ -270,11 +268,7 @@ internal fun BigPictureHomeContent(
             if (scrollToTopTrigger > lastScrollRequest) {
                 lastScrollRequest = scrollToTopTrigger
                 list.scrollToItem(0)
-                restoreKey = when {
-                    hero != null -> HERO_KEY
-                    HOME_STANDARD_CAROUSELS_VISIBLE -> PLATFORMS_KEY
-                    else -> null
-                }
+                restoreKey = if (hero != null) HERO_KEY else PLATFORMS_KEY
             }
         }
         LaunchedEffect(railOpen) {
@@ -469,8 +463,8 @@ internal fun BigPictureHomeContent(
                     }
                 }
 
-                if (HOME_STANDARD_CAROUSELS_VISIBLE) personalRows.forEach { addShelf(it) }
-                if (HOME_STANDARD_CAROUSELS_VISIBLE) item(PLATFORMS_KEY) {
+                personalRows.forEach { addShelf(it) }
+                item(PLATFORMS_KEY) {
                     BigPictureShelf(
                         stringResource(R.string.big_picture_explore_platforms),
                         scale,
@@ -498,8 +492,8 @@ internal fun BigPictureHomeContent(
                         }
                     }
                 }
-                if (HOME_STANDARD_CAROUSELS_VISIBLE) catalogRows.forEach { addShelf(it) }
-                if (HOME_STANDARD_CAROUSELS_VISIBLE && catalogRows.isEmpty()) {
+                catalogRows.forEach { addShelf(it) }
+                if (catalogRows.isEmpty()) {
                     item("big_picture_empty") {
                         Column(Modifier.padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)) {
                             Text(
