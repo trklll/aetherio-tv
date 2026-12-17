@@ -23,7 +23,8 @@ internal data class AetherioCloudProfileBinding(
 
 internal data class AetherioCloudAccountState(
     val profiles: MutableMap<String, AetherioCloudProfileBinding> = mutableMapOf(),
-    val lastSyncedAt: Long = 0L
+    val lastSyncedAt: Long = 0L,
+    val hiddenRemoteProfiles: Set<String>? = null
 )
 
 private data class AetherioCloudMetadata(
@@ -87,6 +88,19 @@ internal class AetherioCloudSyncStore @Inject constructor(
         metadata.profileOwners[key] = accountId
         writeMetadata(metadata)
         true
+    }
+
+    /** Do not import the same cloud profile again after it is deleted from this TV. */
+    fun forgetLocalProfile(profileId: Int) = synchronized(lock) {
+        val metadata = readMetadata()
+        val accountId = metadata.profileOwners.remove(profileId.toString()) ?: return@synchronized
+        val account = metadata.accounts[accountId] ?: return@synchronized
+        val hidden = account.profiles.filterValues { it.localProfileId == profileId }.keys
+        metadata.accounts[accountId] = account.copy(
+            profiles = account.profiles.filterKeys { it !in hidden }.toMutableMap(),
+            hiddenRemoteProfiles = account.hiddenRemoteProfiles.orEmpty() + hidden
+        )
+        writeMetadata(metadata)
     }
 
     /** Drops mappings only after a local profile is gone; unrelated account data is retained. */

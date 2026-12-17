@@ -2,6 +2,7 @@ package com.nuvio.tv.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -107,30 +108,20 @@ class ProfileDataStore @Inject constructor(
             } else {
                 current.add(profile)
             }
-            prefs[profilesJsonKey] = serializeProfiles(current)
+            saveProfileList(prefs, current)
         }
     }
 
     suspend fun deleteProfile(id: Int) {
-        if (id == 1) return
         dataStore.edit { prefs ->
-            val current = parseProfiles(prefs[profilesJsonKey]).toMutableList()
-            current.removeAll { it.id == id }
-            prefs[profilesJsonKey] = serializeProfiles(current)
-            if ((prefs[activeProfileIdKey] ?: 1) == id) {
-                prefs[activeProfileIdKey] = 1
-            }
+            val remaining = parseProfiles(prefs[profilesJsonKey]).filterNot { it.id == id }
+            saveProfileList(prefs, remaining)
         }
     }
 
     suspend fun replaceAllProfiles(profiles: List<UserProfile>) {
         dataStore.edit { prefs ->
-            val normalizedProfiles = normalizeProfiles(profiles)
-            prefs[profilesJsonKey] = serializeProfiles(normalizedProfiles)
-            val activeId = prefs[activeProfileIdKey] ?: 1
-            if (normalizedProfiles.none { it.id == activeId }) {
-                prefs[activeProfileIdKey] = 1
-            }
+            saveProfileList(prefs, profiles)
         }
     }
 
@@ -158,9 +149,18 @@ class ProfileDataStore @Inject constructor(
     }
 
     private fun normalizeProfiles(profiles: List<UserProfile>): List<UserProfile> {
-        val nonEmpty = profiles.ifEmpty { listOf(defaultPrimaryProfile()) }
-        if (nonEmpty.any { it.id == 1 }) return nonEmpty
-        return listOf(defaultPrimaryProfile()) + nonEmpty
+        if (profiles.any { it.isPrimary }) return profiles
+        return profiles.map { it.copy(usesPrimaryAddons = false, usesPrimaryPlugins = false) }
+    }
+
+    private fun saveProfileList(prefs: MutablePreferences, profiles: List<UserProfile>) {
+        val remaining = normalizeProfiles(profiles)
+        prefs[profilesJsonKey] = serializeProfiles(remaining)
+        val activeId = prefs[activeProfileIdKey] ?: 1
+        if (remaining.none { it.id == activeId }) {
+            prefs[activeProfileIdKey] = (remaining.firstOrNull { it.isPrimary } ?: remaining.firstOrNull())?.id ?: 1
+            prefs[hasEverSelectedProfileKey] = false
+        }
     }
 
     private fun serializeProfiles(profiles: List<UserProfile>): String {

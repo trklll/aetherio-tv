@@ -353,8 +353,12 @@ open class MainActivity : ComponentActivity() {
             }
 
             var profileSwitchedManually by remember { mutableStateOf(false) }
+            var selectingAfterLastProfileRemoved by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(profiles.isEmpty()) {
+                if (profiles.isEmpty()) selectingAfterLastProfileRemoved = true
+            }
             val shouldAutoSelectProfile = rememberLastProfileEnabled &&
-                hasEverSelectedProfile && !activeProfileHasPin &&
+                hasEverSelectedProfile && activeProfile != null && !activeProfileHasPin &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
             if (shouldAutoSelectProfile && !splashTriggered) {
                 splashTriggered = true
@@ -636,10 +640,16 @@ open class MainActivity : ComponentActivity() {
                     } else {
 
                     val shouldShowProfileSelection =
-                        !hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin)
+                        profiles.isEmpty() || selectingAfterLastProfileRemoved ||
+                            (!hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin)) ||
+                            (!hasEverSelectedProfile && activeProfileHasPin)
 
                     if (shouldShowProfileSelection) {
-                        startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
+                        startupDestination = if (splashTriggered && !hasSelectedProfileThisSession) {
+                            StartupDestination.Loading
+                        } else {
+                            StartupDestination.ProfileSelection
+                        }
                         ProfileSelectionScreen(
                             onProfileClicked = {
                                 splashTriggered = true
@@ -660,6 +670,7 @@ open class MainActivity : ComponentActivity() {
                                 }
                             },
                             onProfileSelected = {
+                                selectingAfterLastProfileRemoved = false
                                 hasSelectedProfileThisSession = true
                                 if (authManager.authState.value is AuthState.FullAccount) {
                                     startupSyncService.requestSyncNow()

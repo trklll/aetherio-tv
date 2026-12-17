@@ -929,29 +929,32 @@ fun PlayerScreen(
                             }
                         }
                         KeyEvent.KEYCODE_DPAD_UP -> {
-                                if (!uiState.showControls) {
-                                    viewModel.onEvent(PlayerEvent.OnToggleControls)
-                                } else {
-                                    try {
-                                        progressBarFocusRequester.requestFocus()
-                                    } catch (_: Exception) {
-                                        val skipVisible = skipButtonActuallyVisible
-                                        if (skipVisible) {
-                                            try {
-                                                skipIntroFocusRequester.requestFocus()
-                                            } catch (_: Exception) {
-                                            }
-                                        } else if (uiState.postPlayMode is PostPlayMode.AutoPlay) {
-                                            try {
-                                                nextEpisodeFocusRequester.requestFocus()
-                                            } catch (_: Exception) {
-                                            }
-                                        } else {
-                                            viewModel.hideControls()
+                            if (keyEvent.nativeKeyEvent.repeatCount > 0 && !uiState.showControls) {
+                                return@onKeyEvent true
+                            }
+                            if (!uiState.showControls) {
+                                viewModel.onEvent(PlayerEvent.OnToggleControls)
+                            } else {
+                                try {
+                                    progressBarFocusRequester.requestFocus()
+                                } catch (_: Exception) {
+                                    val skipVisible = skipButtonActuallyVisible
+                                    if (skipVisible) {
+                                        try {
+                                            skipIntroFocusRequester.requestFocus()
+                                        } catch (_: Exception) {
                                         }
+                                    } else if (uiState.postPlayMode is PostPlayMode.AutoPlay) {
+                                        try {
+                                            nextEpisodeFocusRequester.requestFocus()
+                                        } catch (_: Exception) {
+                                        }
+                                    } else {
+                                        viewModel.hideControls()
                                     }
                                 }
-                                true
+                            }
+                            true
                             }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             if (!uiState.showControls) {
@@ -1706,11 +1709,6 @@ fun PlayerScreen(
                     episodeRowFocusRequester = episodeRowFocusRequester,
                     streamInfoFocusRequester = streamInfoFocusRequester,
                     reportCodeVisible = reportCodeVisible,
-                    progressBarUpFocusRequester = when {
-                        skipButtonActuallyVisible -> skipIntroFocusRequester
-                        uiState.postPlayMode is PostPlayMode.AutoPlay -> nextEpisodeFocusRequester
-                        else -> null
-                    },
                     onPlayPause = { viewModel.onEvent(PlayerEvent.OnPlayPause) },
                     onPlayNextEpisode = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
                     onSeekForward = { viewModel.onEvent(PlayerEvent.OnSeekForward) },
@@ -2750,7 +2748,6 @@ private fun PlayerControlsOverlay(
     progressBarFocusRequester: FocusRequester,
     episodeRowFocusRequester: FocusRequester,
     streamInfoFocusRequester: FocusRequester,
-    progressBarUpFocusRequester: FocusRequester? = null,
     onPlayPause: () -> Unit,
     onPlayNextEpisode: () -> Unit,
     onSeekForward: () -> Unit,
@@ -2997,7 +2994,18 @@ private fun PlayerControlsOverlay(
                                     )
                                 )
                             }
-                            .padding(bottom = 2.8.dp),
+                            .padding(bottom = 2.8.dp)
+                            .onPreviewKeyEvent { event ->
+                                val key = event.nativeKeyEvent
+                                if (key.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
+                                    key.action == KeyEvent.ACTION_DOWN
+                                ) {
+                                    onHideControls()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                         horizontalArrangement = Arrangement.spacedBy(5.28.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3009,7 +3017,6 @@ private fun PlayerControlsOverlay(
                             contentDescription = stringResource(R.string.cd_subtitles),
                             enabled = hasSubtitleControl,
                             focusRequester = subtitleButtonFocusRequester,
-                            upFocusRequester = progressBarUpFocusRequester,
                             onDown = focusTimeline,
                             onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
@@ -3024,7 +3031,6 @@ private fun PlayerControlsOverlay(
                             contentDescription = stringResource(R.string.cd_audio_tracks),
                             enabled = hasAudioControl,
                             focusRequester = audioButtonFocusRequester,
-                            upFocusRequester = progressBarUpFocusRequester,
                             onDown = focusTimeline,
                             onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
@@ -3039,7 +3045,6 @@ private fun PlayerControlsOverlay(
                             contentDescription = stringResource(R.string.cd_playback_speed),
                             enabled = true,
                             focusRequester = speedButtonFocusRequester,
-                            upFocusRequester = progressBarUpFocusRequester,
                             onDown = focusTimeline,
                             onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
@@ -3060,7 +3065,6 @@ private fun PlayerControlsOverlay(
                             },
                             focusRequester = moreButtonFocusRequester,
                             alternateFocusRequester = if (isLivePlayback) playPauseFocusRequester else null,
-                            upFocusRequester = progressBarUpFocusRequester,
                             onDownKey = focusTimeline,
                             onFocused = onResetHideTimer,
                             contentColor = Color.White.copy(alpha = 0.88f),

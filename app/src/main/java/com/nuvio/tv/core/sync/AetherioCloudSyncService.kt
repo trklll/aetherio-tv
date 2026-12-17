@@ -22,7 +22,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.net.URI
 import java.util.Locale
@@ -162,6 +165,14 @@ class AetherioCloudSyncService @Inject internal constructor(
         lastError = null
     }
 
+    suspend fun deleteLocalProfile(profileId: Int): Boolean = syncMutex.withLock {
+        withContext(Dispatchers.IO + NonCancellable) {
+            if (!profileManager.deleteProfile(profileId)) return@withContext false
+            store.forgetLocalProfile(profileId)
+            true
+        }
+    }
+
     suspend fun syncNow() {
         val session = store.readSession() ?: throw IllegalStateException("Vincula una cuenta Aetherio antes de sincronizar.")
         runSync(session)
@@ -288,6 +299,8 @@ class AetherioCloudSyncService @Inject internal constructor(
                 .mapTo(this) { it.profileId }
         }
         val accountState = store.accountState(accountId)
+        val hiddenRemoteProfiles = accountState.hiddenRemoteProfiles.orEmpty()
+        remoteProfileIds.removeAll(hiddenRemoteProfiles)
         val bindings = accountState.profiles.toMutableMap()
         val profilesById = profiles.associateBy(UserProfile::id)
 
@@ -368,7 +381,9 @@ class AetherioCloudSyncService @Inject internal constructor(
             if (profile.id in usedLocalIds) continue
             val owner = store.ownerOfProfile(profile.id)
             if (owner != null && owner != accountId) continue
-            val remoteId = if (profile.id == PRIMARY_LOCAL_PROFILE_ID && PRIMARY_PROFILE_ID !in bindings) {
+            val remoteId = if (profile.id == PRIMARY_LOCAL_PROFILE_ID &&
+                PRIMARY_PROFILE_ID !in bindings && PRIMARY_PROFILE_ID !in hiddenRemoteProfiles
+            ) {
                 PRIMARY_PROFILE_ID
             } else {
                 UUID.randomUUID().toString()

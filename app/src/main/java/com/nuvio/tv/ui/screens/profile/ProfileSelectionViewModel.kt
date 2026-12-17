@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AetherioCloudSyncService
 import com.nuvio.tv.core.sync.ProfileSettingsSyncService
 import com.nuvio.tv.core.sync.ProfileSyncService
 import com.nuvio.tv.core.sync.SetProfilePinResult
@@ -45,6 +46,7 @@ sealed interface CreateProfileResult {
 @HiltViewModel
 class ProfileSelectionViewModel @Inject constructor(
     private val profileManager: ProfileManager,
+    private val cloudSyncService: AetherioCloudSyncService,
     private val profileSyncService: ProfileSyncService,
     private val profileSettingsSyncService: ProfileSettingsSyncService,
     private val avatarRepository: AvatarRepository,
@@ -273,7 +275,8 @@ class ProfileSelectionViewModel @Inject constructor(
 
     fun deleteProfile(id: Int) {
         viewModelScope.launch {
-            profileManager.deleteProfile(id)
+            if (!cloudSyncService.deleteLocalProfile(id)) return@launch
+            profileLockStateDataStore.setPinEnabled(id, false)
             profileSyncService.deleteProfileData(id)
             profileSyncService.pushToRemote()
             refreshProfilePinStates()

@@ -1,9 +1,11 @@
 package com.nuvio.tv.core.profile
 
 import android.content.Context
+import com.nuvio.tv.R
 import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
 import com.nuvio.tv.domain.model.UserProfile
+import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -47,7 +50,9 @@ class ProfileManagerRemovedProfileDataTest {
         coEvery { profileDataStore.deleteProfile(any()) } answers {
             storedProfiles.value = storedProfiles.value.filterNot { it.id == firstArg<Int>() }
         }
+        val realFactory = ProfileDataStoreFactory(context)
         factory = mockk(relaxed = true)
+        coEvery { factory.clearProfile(any()) } coAnswers { realFactory.clearProfile(firstArg()) }
         credentialStore = mockk(relaxed = true)
         manager = ProfileManager(profileDataStore, factory, setOf(credentialStore), context)
     }
@@ -91,6 +96,54 @@ class ProfileManagerRemovedProfileDataTest {
         removed.forEach { assertFalse("${it.path} should be deleted", it.exists()) }
         kept.forEach { assertTrue("${it.path} should be kept", it.exists()) }
         verify(exactly = 1) { credentialStore.removeProfile(2) }
+    }
+
+    @Test
+    fun `deleting primary removes only its profile data`() = runTest {
+        val removed = listOf(
+            file("datastore/library_preferences.preferences_pb"),
+            file("datastore/library_preferences.preferences_pb.bak"),
+            file("cw_enrichment/inprogress_1.json"),
+            file("plugin_code/scraper.js")
+        )
+        val kept = profileFiles(2) + listOf(
+            file("datastore/profile_settings.preferences_pb"),
+            file("datastore/member_access.preferences_pb"),
+            file("datastore/aetherio_cloud_setup_v1.preferences_pb")
+        )
+
+        assertTrue(manager.deleteProfile(1))
+
+        assertFalse(storedProfiles.value.any { it.id == 1 })
+        removed.forEach { assertFalse("${it.path} should be deleted", it.exists()) }
+        kept.forEach { assertTrue("${it.path} should be kept", it.exists()) }
+        verify(exactly = 1) { credentialStore.removeProfile(1) }
+    }
+
+    @Test
+    fun `profile storage keeps a deleted primary absent even when no profiles remain`() = runTest {
+        val context = mockk<Context> {
+            every { applicationContext } returns this
+            every { filesDir } returns tempDir
+            every { getString(R.string.profile_default_name, 1) } returns "Profile 1"
+        }
+        val store = ProfileDataStore(context, Moshi.Builder().build())
+        val secondary = profile(2).copy(usesPrimaryAddons = true, usesPrimaryPlugins = true)
+        assertEquals(listOf(profile(1)), store.profilesList.first())
+        store.upsertProfile(secondary)
+        store.setActiveProfile(1)
+
+        store.deleteProfile(1)
+
+        assertEquals(listOf(profile(2)), store.profilesList.first())
+        assertEquals(2, store.activeProfileId.first())
+        assertFalse(store.hasEverSelectedProfile.first())
+
+        store.deleteProfile(2)
+        assertTrue(store.profilesList.first().isEmpty())
+
+        store.upsertProfile(profile(1).copy(name = "New profile"))
+        assertEquals(listOf("New profile"), store.profilesList.first().map { it.name })
     }
 
     private fun profileFiles(id: Int) = listOf(

@@ -62,6 +62,7 @@ internal data class BigPictureDetailLayout(val scale: Float) {
     val gutter get() = dp(32)
     val shelfGutter get() = dp(54)
     val shelfItemGap get() = dp(27)
+    val episodeCardWidth get() = dp(274)
     val rowGap get() = dp(75)
     /** Big Picture detail heroes leave the first content row peeking below. */
     fun heroHeight(viewportHeight: Dp): Dp =

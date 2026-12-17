@@ -13,7 +13,6 @@ import com.nuvio.tv.domain.model.DiscoverLocation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -22,12 +21,6 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import java.io.File
-
-private class ScopedDataStore(
-    val store: DataStore<Preferences>,
-    val scope: CoroutineScope,
-    val job: Job
-)
 
 internal val discoverLocationMigration = object : DataMigration<Preferences> {
     override suspend fun shouldMigrate(currentData: Preferences): Boolean =
@@ -58,14 +51,17 @@ internal val discoverLocationMigration = object : DataMigration<Preferences> {
 class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val cache = ConcurrentHashMap<String, ScopedDataStore>()
+    private val cache = ConcurrentHashMap<String, DataStore<Preferences>>()
     private val deletedProfileIds = ConcurrentHashMap.newKeySet<Int>()
     private val lock = Any()
+    private val profileFileSuffix = Regex("_p[0-9]+$")
     private val retainedStandaloneDataStoreNames = setOf(
+        "aetherio_cloud_setup_v1",
         "app_onboarding",
         "auth_session_notice_store",
         "debug_settings",
         "device_local_player_prefs",
+        "member_access",
         "profile_lock_state",
         "profile_settings",
         "sentry_settings",
@@ -79,33 +75,41 @@ class ProfileDataStoreFactory @Inject constructor(
     fun get(profileId: Int, featureName: String): DataStore<Preferences> {
         val fileName = if (profileId == 1) featureName else "${featureName}_p$profileId"
         synchronized(lock) {
-            cache[fileName]?.let { return it.store }
-            return createAndCache(fileName).store
+            return cache[fileName] ?: createAndCache(fileName)
         }
     }
 
     suspend fun clearProfile(profileId: Int) {
-        if (profileId == 1) return
         deletedProfileIds.add(profileId)
-        val suffix = "_p$profileId"
-        val keysToRemove = synchronized(lock) {
-            cache.keys.filter { it.endsWith(suffix) }
-        }
-        for (key in keysToRemove) {
-            val scoped = synchronized(lock) { cache.remove(key) } ?: continue
-            runCatching { scoped.store.edit { it.clear() } }
-            // Cancel the scope so DataStore releases the file from its active-files
-            // registry. Wait for completion before any subsequent get() can create
-            // a fresh DataStore for the same path.
-            scoped.job.cancel()
-            scoped.job.join()
+        fun belongsToProfile(name: String): Boolean =
+            if (profileId == 1) {
+                name !in retainedStandaloneDataStoreNames && !name.contains(profileFileSuffix)
+            } else {
+                name.endsWith("_p$profileId")
+            }
+
+        val stores = synchronized(lock) { cache.filterKeys(::belongsToProfile) }
+        stores.values.forEach { it.edit { prefs -> prefs.clear() } }
+
+        // Keep live DataStores valid for existing collectors. Delete the files of stores
+        // that were never opened, plus old shadow copies that could restore deleted data.
+        File(context.filesDir, "datastore").listFiles()?.forEach { file ->
+            val name = file.name.removeSuffix(".bak")
+            if (name.endsWith(".preferences_pb")) {
+                val storeName = name.removeSuffix(".preferences_pb")
+                synchronized(lock) {
+                    if (belongsToProfile(storeName) && (name != file.name || !cache.containsKey(storeName))) {
+                        file.delete()
+                    }
+                }
+            }
         }
     }
 
     suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
         val cachedStores = synchronized(lock) { cache.toMap() }
-        cachedStores.values.forEach { scoped ->
-            runCatching { scoped.store.edit { it.clear() } }
+        cachedStores.values.forEach { store ->
+            runCatching { store.edit { it.clear() } }
         }
         deletedProfileIds.clear()
         corruptedFileNames.clear()
@@ -132,9 +136,8 @@ class ProfileDataStoreFactory @Inject constructor(
         return dataStoreName !in retainedStandaloneDataStoreNames
     }
 
-    private fun createAndCache(fileName: String): ScopedDataStore {
-        val job = SupervisorJob()
-        val scope = CoroutineScope(Dispatchers.IO + job)
+    private fun createAndCache(fileName: String): DataStore<Preferences> {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val migrations = if (fileName == "layout_settings" || fileName.startsWith("layout_settings_p")) {
             listOf(discoverLocationMigration)
         } else {
@@ -176,9 +179,8 @@ class ProfileDataStoreFactory @Inject constructor(
         // ensuring a consistent backup exists before any corruption can occur.
         val wrappedStore = ShadowCopyDataStore(store, fileName, scope, this)
 
-        val scoped = ScopedDataStore(wrappedStore, scope, job)
-        cache[fileName] = scoped
-        return scoped
+        cache[fileName] = wrappedStore
+        return wrappedStore
     }
 
     internal fun writeShadowCopy(fileName: String, preferences: Preferences) {

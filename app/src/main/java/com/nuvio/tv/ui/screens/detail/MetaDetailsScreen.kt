@@ -1343,8 +1343,7 @@ private fun MetaDetailsContent(
     val showEpisodesRow = isSeries && mainSeasons.isNotEmpty()
     val showSeasonTabs = showEpisodesRow && mainSeasons.size > 1
     val showSingleSeasonTitle = showEpisodesRow && !showSeasonTabs && !meta.apiType.equals("other", ignoreCase = true)
-    val hasSeasonHeader = showSeasonTabs || showSingleSeasonTitle
-    val episodesItemIndex = if (hasSeasonHeader) 3 else 2
+    val episodesItemIndex = if (showSeasonTabs || showSingleSeasonTitle) 3 else 2
     val hasSeparateSpecials = showEpisodesRow && regularSeasons.isNotEmpty() && 0 in seasons
     val visibleEpisodeSeasons = when {
         hasSeparateSpecials -> listOf(mainSeason, 0)
@@ -2115,7 +2114,7 @@ private fun MetaDetailsContent(
             else (1f - (heroHeightPx - listState.firstVisibleItemScrollOffset) / revealDistancePx).coerceIn(0f, 1f)
         }
     }
-    val fullContentHeaderHeight = layout.dp(if (!isSeries) 159 else if (hasSeasonHeader) 158 else 146)
+    val fullContentHeaderHeight = layout.dp(if (!isSeries) 159 else 132)
     val contentHeaderHeight = fullContentHeaderHeight * contentRevealProgress
     val seriesLogoAlpha = ((contentRevealProgress - 0.18f) / 0.64f).coerceIn(0f, 1f)
     // Wait for the movie's scroll to settle before fading in its logo.

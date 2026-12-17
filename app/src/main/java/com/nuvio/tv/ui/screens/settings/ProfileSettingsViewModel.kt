@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AetherioCloudSyncService
 import com.nuvio.tv.core.sync.ProfileSyncService
 import com.nuvio.tv.domain.model.UserProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ProfileSettingsViewModel @Inject constructor(
     private val profileManager: ProfileManager,
+    private val cloudSyncService: AetherioCloudSyncService,
     private val profileSyncService: ProfileSyncService
 ) : ViewModel() {
 
@@ -72,7 +74,7 @@ class ProfileSettingsViewModel @Inject constructor(
 
     fun deleteProfile(id: Int) {
         viewModelScope.launch {
-            profileManager.deleteProfile(id)
+            if (!cloudSyncService.deleteLocalProfile(id)) return@launch
             profileSyncService.deleteProfileData(id)
             profileSyncService.pushToRemote()
         }

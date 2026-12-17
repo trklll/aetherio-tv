@@ -97,8 +97,8 @@ internal fun EpisodeDescriptionCard(
         onClick = onClick,
         shape = shape,
         containerColor = Color.Transparent,
-        modifier = Modifier.padding(top = layout.dp(14))
-            .width(layout.dp(347))
+        modifier = Modifier.padding(top = layout.dp(6))
+            .width(layout.episodeCardWidth)
             .zIndex(if (focused) 1f else 0f)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .bigPictureRailFocusTarget(requester)
@@ -125,7 +125,7 @@ internal fun EpisodeDescriptionCard(
     ) {
         Column(
             Modifier.fillMaxWidth().background(Color.White.copy(alpha = backgroundAlpha), shape)
-                .padding(horizontal = layout.dp(14), vertical = layout.dp(12)),
+                .padding(horizontal = layout.dp(12), vertical = layout.dp(6)),
             verticalArrangement = Arrangement.spacedBy(layout.dp(2))
         ) {
             val label = stringResource(R.string.episodes_episode)
@@ -135,18 +135,18 @@ internal fun EpisodeDescriptionCard(
             )
             Text(
                 episode.title.localizeEpisodeTitle(context),
-                style = detailTextStyle(19, 23, FontWeight.Medium), color = Color.White,
+                style = detailTextStyle(16, 20, FontWeight.Medium), color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
             else episode.overview?.trim().orEmpty()
             Text(
-                overview, style = detailTextStyle(17, 23), color = episodeSecondary,
+                overview, style = detailTextStyle(15, 20), color = episodeSecondary,
                 minLines = 5, maxLines = 5, overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
                 if (date != null) {
-                    Text(date, style = detailTextStyle(16, 19), color = episodeSecondary)
+                    Text(date, style = detailTextStyle(14, 18), color = episodeSecondary)
                 }
                 ageRating?.takeIf { it.isNotBlank() }?.let {
                     Text(

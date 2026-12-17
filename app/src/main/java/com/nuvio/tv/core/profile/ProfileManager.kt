@@ -9,6 +9,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +33,7 @@ class ProfileManager @Inject constructor(
         const val MAX_PROFILES = 6
     }
 
+    private val profileMutationMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val activeProfileId: StateFlow<Int> = profileDataStore.activeProfileId
@@ -65,9 +69,8 @@ class ProfileManager @Inject constructor(
     val canCreateProfile: Boolean
         get() = profiles.value.size < MAX_PROFILES
 
-    suspend fun setActiveProfile(id: Int) {
-        val exists = profiles.value.any { it.id == id }
-        if (exists) {
+    suspend fun setActiveProfile(id: Int): Unit = profileMutationMutex.withLock {
+        if (profileDataStore.profilesList.first().any { it.id == id }) {
             profileDataStore.setActiveProfile(id)
         }
     }
@@ -91,26 +94,28 @@ class ProfileManager @Inject constructor(
         usesPrimaryPlugins: Boolean = false,
         avatarId: String? = null,
         avatarUrl: String? = null
-    ): UserProfile? {
-        val current = profiles.value
-        if (current.size >= MAX_PROFILES) return null
+    ): UserProfile? = profileMutationMutex.withLock {
+        val current = profileDataStore.profilesList.first()
+        if (current.size >= MAX_PROFILES) return@withLock null
 
         val usedIds = current.map { it.id }.toSet()
-        val nextId = (2..MAX_PROFILES).firstOrNull { it !in usedIds } ?: return null
+        val nextId = if (current.isEmpty()) 1
+        else (2..MAX_PROFILES).firstOrNull { it !in usedIds } ?: 1
 
+        val canSharePrimarySettings = current.any { it.isPrimary }
         val profile = UserProfile(
             id = nextId,
             name = name.trim().ifEmpty { context.getString(R.string.profile_default_name, nextId) },
             avatarColorHex = avatarColorHex,
-            usesPrimaryAddons = usesPrimaryAddons,
-            usesPrimaryPlugins = usesPrimaryPlugins,
+            usesPrimaryAddons = canSharePrimarySettings && usesPrimaryAddons,
+            usesPrimaryPlugins = canSharePrimarySettings && usesPrimaryPlugins,
             avatarId = avatarId,
             avatarUrl = avatarUrl
         )
         factory.markProfileCreated(nextId)
         profileDataStore.upsertProfile(profile)
         profiles.first { entries -> entries.any { it.id == nextId } }
-        return profile
+        profile
     }
 
     /**
@@ -122,8 +127,8 @@ class ProfileManager @Inject constructor(
         name: String,
         avatarColorHex: String,
         avatarUrl: String?
-    ): UserProfile? {
-        val current = profileDataStore.profilesList.first().firstOrNull { it.id == 1 } ?: return null
+    ): UserProfile? = profileMutationMutex.withLock {
+        val current = profileDataStore.profilesList.first().firstOrNull { it.id == 1 } ?: return@withLock null
         val replacement = current.copy(
             name = name.trim().ifEmpty { context.getString(R.string.profile_default_name, 1) },
             avatarColorHex = avatarColorHex,
@@ -133,15 +138,17 @@ class ProfileManager @Inject constructor(
         profileDataStore.upsertProfile(replacement)
         profileDataStore.setActiveProfile(replacement.id)
         profiles.first { entries -> entries.any { it == replacement } }
-        return replacement
+        replacement
     }
 
-    suspend fun deleteProfile(id: Int): Boolean {
-        if (id == 1) return false
-        if (profiles.value.none { it.id == id }) return false
-        removeLocalProfileData(id)
-        profileDataStore.deleteProfile(id)
-        return true
+    suspend fun deleteProfile(id: Int): Boolean = profileMutationMutex.withLock {
+        if (profileDataStore.profilesList.first().none { it.id == id }) return@withLock false
+        withContext(NonCancellable) {
+            removeLocalProfileData(id)
+            profileDataStore.deleteProfile(id)
+            profiles.first { entries -> entries.none { it.id == id } }
+        }
+        true
     }
 
     /**
@@ -149,7 +156,7 @@ class ProfileManager @Inject constructor(
      * were deleted on another device, so their local data goes too: profile ids are reused, and
      * the next profile created with the same id would otherwise inherit it.
      */
-    suspend fun replaceAllProfiles(remoteProfiles: List<UserProfile>) {
+    suspend fun replaceAllProfiles(remoteProfiles: List<UserProfile>) = profileMutationMutex.withLock {
         val previousIds = profileDataStore.profilesList.first().map { it.id }.toSet()
         profileDataStore.replaceAllProfiles(remoteProfiles)
         val remoteIds = remoteProfiles.map { it.id }.toSet()
@@ -158,34 +165,20 @@ class ProfileManager @Inject constructor(
     }
 
     private suspend fun removeLocalProfileData(id: Int) {
-        if (id == 1) return
         credentialStores.forEach { store -> store.removeProfile(id) }
         deleteProfileDataAsync(id)
     }
 
-    suspend fun updateProfile(profile: UserProfile): Boolean {
-        if (profiles.value.none { it.id == profile.id }) return false
+    suspend fun updateProfile(profile: UserProfile): Boolean = profileMutationMutex.withLock {
+        if (profileDataStore.profilesList.first().none { it.id == profile.id }) return@withLock false
         profileDataStore.upsertProfile(profile)
-        return true
+        true
     }
 
     private suspend fun deleteProfileDataAsync(profileId: Int) = withContext(Dispatchers.IO) {
-        if (profileId == 1) return@withContext
-
         factory.clearProfile(profileId)
 
-        val suffixWithExtension = "_p${profileId}.preferences_pb"
-        val dataStoreDir = File(context.filesDir, "datastore")
-        if (dataStoreDir.exists()) {
-            dataStoreDir.listFiles()?.forEach { file ->
-                // Shadow copies too: a store that fails to parse is restored from its .bak.
-                if (file.name.endsWith(suffixWithExtension) || file.name.endsWith("$suffixWithExtension.bak")) {
-                    file.delete()
-                }
-            }
-        }
-
-        val pluginCodeDir = File(context.filesDir, "plugin_code_p${profileId}")
+        val pluginCodeDir = File(context.filesDir, if (profileId == 1) "plugin_code" else "plugin_code_p$profileId")
         if (pluginCodeDir.exists()) {
             pluginCodeDir.deleteRecursively()
         }

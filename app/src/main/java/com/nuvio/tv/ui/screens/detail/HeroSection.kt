@@ -58,6 +58,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -126,15 +130,17 @@ internal fun HeroContentSection(
     onPlayManually: (() -> Unit)? = null
 ) {
     val layout = currentBigPictureDetailLayout()
-    val heroBottomPadding = layout.dp(96)
     val heroContentBottomPadding = layout.dp(50)
     val viewportHeight = LocalConfiguration.current.screenHeightDp.dp
+    val detailHeroHeight = if (isSeries) {
+        layout.seriesHeroHeight(viewportHeight)
+    } else {
+        layout.heroHeight(viewportHeight)
+    }
+    val density = LocalDensity.current
+    var heroLogoTop by remember(meta.id, detailHeroHeight) { mutableStateOf<Dp?>(null) }
     val heroHeight by animateDpAsState(
-        if (isTrailerPlaying) viewportHeight else if (isSeries) {
-            layout.seriesHeroHeight(viewportHeight)
-        } else {
-            layout.heroHeight(viewportHeight)
-        },
+        if (isTrailerPlaying) viewportHeight else detailHeroHeight,
         tween(500), label = "detailHeroHeight"
     )
     val menuFocus = remember { FocusRequester() }
@@ -164,11 +170,12 @@ internal fun HeroContentSection(
     Box(Modifier.fillMaxWidth().height(heroHeight)) {
         if (isTrailerPlaying) {
             if (!hideLogoDuringTrailer) {
+                val logoTop = heroLogoTop ?: detailHeroHeight - layout.dp(195)
                 Column(
-                    Modifier.align(Alignment.BottomStart)
-                        .padding(start = layout.gutter, bottom = heroBottomPadding)
+                    Modifier.align(Alignment.TopStart)
+                        .padding(start = layout.gutter, top = logoTop.coerceAtLeast(0.dp))
                 ) {
-                    DetailHeroArtworkTitle(meta.name, meta.logo, contentHeader = true)
+                    DetailHeroArtworkTitle(meta.name, meta.logo)
                     Text(
                         stringResource(R.string.hero_press_back_trailer),
                         color = Color.White.copy(alpha = 0.7f), style = detailTextStyle(13, 19)
@@ -182,7 +189,14 @@ internal fun HeroContentSection(
                 description = meta.description, year = detailReleaseYear(meta.releaseInfo ?: meta.released),
                 runtime = meta.runtime?.let(::formatRuntime),
                 modifier = Modifier.align(Alignment.BottomStart)
-                    .padding(start = layout.gutter, bottom = heroContentBottomPadding).then(titleFade),
+                    .padding(
+                        start = layout.gutter,
+                        bottom = heroContentBottomPadding + (heroHeight - detailHeroHeight).coerceAtLeast(0.dp)
+                    )
+                    .onPlaced { coordinates ->
+                        heroLogoTop = with(density) { coordinates.positionInParent().y.toDp() }
+                    }
+                    .then(titleFade),
                 synopsis = { description ->
                     DetailHeroSynopsis(
                         description = description,

@@ -256,7 +256,7 @@ fun SeasonTabs(
             }
             .focusGroup(),
         state = lazyListState,
-        contentPadding = PaddingValues(start = layout.shelfGutter, end = layout.shelfGutter, top = layout.dp(4), bottom = layout.dp(32)),
+        contentPadding = PaddingValues(start = layout.shelfGutter, end = layout.shelfGutter, top = layout.dp(4), bottom = layout.dp(12)),
         horizontalArrangement = Arrangement.spacedBy(layout.dp(10))
     ) {
         items(sortedSeasons, key = { it }) { season ->
@@ -465,7 +465,7 @@ internal fun EpisodesRow(
         }
         val index = dedupedEpisodes.indexOfFirst { it.id == restoreEpisodeId }
         if (index >= 0) {
-            val offsetPx = with(density) { (layout.dp(347) * 2f / 3f - layout.dp(22)).roundToPx() }
+            val offsetPx = with(density) { (layout.episodeCardWidth * 2f / 3f - layout.dp(22)).roundToPx() }
             lazyListState.scrollToItem(index, scrollOffset = -offsetPx)
         }
         repeat(EPISODE_RESTORE_FOCUS_ATTEMPTS) {
@@ -483,7 +483,7 @@ internal fun EpisodesRow(
         if (scrollToEpisodeId.isNullOrBlank()) return@LaunchedEffect
         val index = dedupedEpisodes.indexOfFirst { it.id == scrollToEpisodeId }
         if (index < 0) return@LaunchedEffect
-        val offsetPx = with(density) { (layout.dp(347) * 2f / 3f - layout.dp(22)).roundToPx() }
+        val offsetPx = with(density) { (layout.episodeCardWidth * 2f / 3f - layout.dp(22)).roundToPx() }
         lazyListState.scrollToItem(index, scrollOffset = -offsetPx)
         onScrollToEpisodeHandled()
     }
@@ -805,7 +805,7 @@ private fun EpisodeCard(
     var isFocused by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
-    val cardWidth = layout.dp(347)
+    val cardWidth = layout.episodeCardWidth
     val cardHeight = cardWidth * (9f / 16f)
     val shape = RoundedCornerShape(layout.dp(14))
     val thumbnailWidthPx = with(density) { cardWidth.roundToPx() }

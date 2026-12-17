@@ -806,25 +806,23 @@ fun ProfileSelectionScreen(
                     }
                 }
 
-                if (!profile.isPrimary) {
-                    Button(
-                        onClick = {
-                            longPressedProfile = null
-                            if (profilePinEnabled[profile.id] == true) {
-                                pinOverlayError = null
-                                pinOverlayState = ProfilePinOverlayState.VerifyCurrentForDelete(profile)
-                            } else {
-                                profileToDelete = profile
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.colors(
-                            containerColor = Color(0xFF4A2323),
-                            contentColor = NuvioTheme.colors.TextPrimary
-                        )
-                    ) {
-                        Text(stringResource(R.string.profile_delete))
-                    }
+                Button(
+                    onClick = {
+                        longPressedProfile = null
+                        if (profilePinEnabled[profile.id] == true) {
+                            pinOverlayError = null
+                            pinOverlayState = ProfilePinOverlayState.VerifyCurrentForDelete(profile)
+                        } else {
+                            profileToDelete = profile
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color(0xFF4A2323),
+                        contentColor = NuvioTheme.colors.TextPrimary
+                    )
+                ) {
+                    Text(stringResource(R.string.profile_delete))
                 }
             }
         }
