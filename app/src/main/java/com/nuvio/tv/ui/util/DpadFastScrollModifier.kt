@@ -37,7 +37,7 @@ private const val DEFAULT_VERTICAL_VELOCITY_DP_PER_SEC = 3200f
 private const val DEFAULT_END_TIMEOUT_MS = 160L
 
 /** Duration of the short glide after the remote's direction key is released. */
-internal const val DEFAULT_RELEASE_DECELERATION_NANOS = 360_000_000L
+internal const val DEFAULT_RELEASE_DECELERATION_NANOS = 600_000_000L
 
 /**
  * Upper bound on a single frame's delta so a long frame stall (GC, layout

@@ -42,17 +42,10 @@ class CastDetailViewModel @Inject constructor(
     val watchedMovieIds: StateFlow<Set<String>> = _watchedMovieIds.asStateFlow()
     val watchedSeriesIds: StateFlow<Set<String>> = watchedSeriesStateHolder.fullyWatchedSeriesIds
 
-    private val _posterCardCornerRadiusDp = MutableStateFlow(12)
-    val posterCardCornerRadiusDp: StateFlow<Int> = _posterCardCornerRadiusDp.asStateFlow()
-
     init {
         posterOptions.bind(viewModelScope)
         loadPersonDetail()
         observeWatchedStatus()
-        viewModelScope.launch {
-            layoutPreferenceDataStore.posterCardCornerRadiusDp
-                .collect { _posterCardCornerRadiusDp.value = it }
-        }
     }
 
     private fun observeWatchedStatus() {

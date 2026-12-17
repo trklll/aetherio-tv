@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.components
 
-import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,12 +9,11 @@ import org.junit.Test
 class NuvioScrollMotionTest {
 
     @Test
-    fun `bring into view uses a longer decelerating tween for smoother travel`() {
+    fun `vertical focus scroll settles gradually without bouncing`() {
         val scrollSpec = NuvioScrollDefaults.smoothScrollSpec.scrollAnimationSpec
-
-        assertTrue(scrollSpec is TweenSpec<*>)
-        val tweenSpec = scrollSpec as TweenSpec<*>
-        assertEquals(320, tweenSpec.durationMillis)
-        assertTrue(tweenSpec.easing.transform(0.75f) > 0.75f)
+        assertTrue(scrollSpec is SpringSpec<*>)
+        val spring = scrollSpec as SpringSpec<*>
+        assertEquals(Spring.DampingRatioNoBouncy, spring.dampingRatio, 0f)
+        assertEquals(110f, spring.stiffness, 0f)
     }
 }

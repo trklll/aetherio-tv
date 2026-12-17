@@ -8,7 +8,7 @@ class DpadScrollDecayTest {
 
     @Test
     fun `release glide gives fast scrolling a longer settling window`() {
-        assertEquals(360_000_000L, DEFAULT_RELEASE_DECELERATION_NANOS)
+        assertEquals(600_000_000L, DEFAULT_RELEASE_DECELERATION_NANOS)
     }
 
     @Test

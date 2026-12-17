@@ -67,6 +67,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.domain.model.isPlaceholder
+import com.nuvio.tv.ui.components.animateContentRowTo
 import com.nuvio.tv.ui.components.ContinueWatchingOptionsDialog
 import com.nuvio.tv.ui.screens.platform.cardArt
 import com.nuvio.tv.ui.theme.InterFamily
@@ -298,7 +299,7 @@ internal fun BigPictureHomeContent(
             val index = rowOrder.indexOf(rowToAlign)
             if (index >= 0) {
                 val anchor = with(density) { (maxHeight * 0.05f + (88 * scale).dp).roundToPx() }
-                list.animateScrollToItem(index, if (index == 0) 0 else -anchor)
+                list.animateContentRowTo(index, topOffsetPx = if (index == 0) 0 else anchor)
                 rowToAlign = null
             }
         }
@@ -369,8 +370,8 @@ internal fun BigPictureHomeContent(
                                 viewModel.requestLazyCatalogLoad(catalogRowLegacyKey(addonId, type, catalogId))
                             }
                         }
-                        val width = ((if (horizontal) 510f else 260.4f) * scale).dp
-                        val height = ((if (horizontal) 297.6f else 391.2f) * scale).dp
+                        val width = ((if (horizontal) 510f else BIG_PICTURE_POSTER_WIDTH) * scale).dp
+                        val height = ((if (horizontal) 297.6f else BIG_PICTURE_POSTER_HEIGHT) * scale).dp
                         val shelfTitle = remember(row.title) { normalizeBigPictureShelfTitle(row.title) }
                         BigPictureShelf(
                             shelfTitle, scale, state = rowState, gap = if (chronological) 33.6f else 21.6f,

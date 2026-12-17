@@ -63,6 +63,8 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioLazyRow
+import com.nuvio.tv.ui.screens.home.BIG_PICTURE_POSTER_HEIGHT
+import com.nuvio.tv.ui.screens.home.BIG_PICTURE_POSTER_WIDTH
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.screens.home.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
@@ -148,7 +150,7 @@ internal fun StreamingPlatformScreen(
                             BigPictureShelf(title, scale, headingAlwaysBright = true) {
                                 itemsIndexed(available.movies, key = { _, movie -> movie.id }) { index, movie ->
                                     BigPictureCard(
-                                        (260.4f * scale).dp, (391.2f * scale).dp, scale,
+                                        (BIG_PICTURE_POSTER_WIDTH * scale).dp, (BIG_PICTURE_POSTER_HEIGHT * scale).dp, scale,
                                         modifier = focusModifier(if (index == 0) "genres" else movie.id),
                                         focusTitle = movie.name,
                                         onClick = { onOpenTitle(movie) }
@@ -284,8 +286,8 @@ private fun LazyListScope.platformShelves(
                 BigPictureShelf(title, scale, compact = true) {
                     itemsIndexed(page.items, key = { _, item -> item.id }) { index, item ->
                         BigPictureCard(
-                            width = (260.4f * scale).dp,
-                            height = (391.2f * scale).dp,
+                            width = (BIG_PICTURE_POSTER_WIDTH * scale).dp,
+                            height = (BIG_PICTURE_POSTER_HEIGHT * scale).dp,
                             scale = scale,
                             modifier = focusModifier("${shelf.name}:${item.id}"),
                             focusTitle = item.name,

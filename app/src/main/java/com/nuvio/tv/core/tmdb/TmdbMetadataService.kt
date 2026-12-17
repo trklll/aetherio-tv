@@ -1630,6 +1630,9 @@ class TmdbMetadataService(
         return department != "acting" && department != "actors"
     }
 
+    private fun castCreditGenres(genreIds: List<Int>?): List<String> =
+        if (10751 in genreIds.orEmpty()) listOf("Family") else emptyList()
+
     private fun mapMovieCreditsFromCast(
         cast: List<TmdbPersonCreditCast>,
         preferredLanguage: String,
@@ -1659,7 +1662,7 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
+                    genres = castCreditGenres(credit.genreIds)
                 )
             }
     }
@@ -1693,7 +1696,7 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
+                    genres = castCreditGenres(credit.genreIds)
                 )
             }
     }
@@ -1727,7 +1730,7 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
+                    genres = castCreditGenres(credit.genreIds)
                 )
             }
     }
@@ -1761,7 +1764,7 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
+                    genres = castCreditGenres(credit.genreIds)
                 )
             }
     }

@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
+import com.nuvio.tv.ui.components.animateContentRowTo
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
 import com.nuvio.tv.ui.navigation.LocalDetailChildOverlayVisible
 import android.widget.Toast
@@ -2000,7 +2001,7 @@ private fun MetaDetailsContent(
         suppressSeriesEntryBringIntoView = true
         coroutineScope.launch {
             try {
-                listState.animateScrollToItem(index)
+                listState.animateContentRowTo(index)
                 requester.requestFocusAfterFrames()
             } finally {
                 suppressSeriesEntryBringIntoView = false

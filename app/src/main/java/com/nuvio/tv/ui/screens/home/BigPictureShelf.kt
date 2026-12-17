@@ -50,6 +50,8 @@ import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 internal const val BIG_PICTURE_GUTTER = 38.4f
+internal const val BIG_PICTURE_POSTER_WIDTH = 260.4f
+internal const val BIG_PICTURE_POSTER_HEIGHT = 391.2f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

@@ -1,22 +1,24 @@
 package com.nuvio.tv.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
 import com.nuvio.tv.ui.theme.NuvioFocus
-import com.nuvio.tv.ui.theme.NuvioMotion
 
-private const val SMOOTH_SCROLL_DURATION_MS = 320
+private val verticalFocusScrollAnimation = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 110f
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 object NuvioScrollDefaults {
     val smoothScrollSpec = object : BringIntoViewSpec {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-        override val scrollAnimationSpec: AnimationSpec<Float> = tween(
-            durationMillis = SMOOTH_SCROLL_DURATION_MS,
-            easing = NuvioMotion.tokens.easings.decelerate
-        )
+        override val scrollAnimationSpec: AnimationSpec<Float> = verticalFocusScrollAnimation
 
         override fun calculateScrollDistance(
             offset: Float,
@@ -32,5 +34,15 @@ object NuvioScrollDefaults {
             }
             return distance
         }
+    }
+}
+
+/** Moves a focused shelf to its page anchor while retaining a gradual stop. */
+internal suspend fun LazyListState.animateContentRowTo(index: Int, topOffsetPx: Int = 0) {
+    val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    if (row == null) {
+        animateScrollToItem(index, scrollOffset = -topOffsetPx)
+    } else {
+        animateScrollBy((row.offset - topOffsetPx).toFloat(), verticalFocusScrollAnimation)
     }
 }
