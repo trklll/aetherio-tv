@@ -24,13 +24,6 @@ class SeriesDetailEntryPolicyTest {
     }
 
     @Test
-    fun `episode entry scroll aligns content to 24 pixel hero edge`() {
-        assertEquals(144, resolveSeriesEpisodeScrollDeltaPx(contentTopOffsetPx = 120, heroEdgeGapPx = 24))
-        assertEquals(0, resolveSeriesEpisodeScrollDeltaPx(contentTopOffsetPx = -24, heroEdgeGapPx = 24))
-        assertEquals(-16, resolveSeriesEpisodeScrollDeltaPx(contentTopOffsetPx = -40, heroEdgeGapPx = 24))
-    }
-
-    @Test
     fun `series content handoff uses the pc transition duration`() {
         assertEquals(740, SERIES_DETAIL_SCROLL_DURATION_MS)
     }

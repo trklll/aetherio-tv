@@ -55,7 +55,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
@@ -2036,16 +2035,13 @@ private fun MetaDetailsContent(
         coroutineScope.launch {
             if (!isSeries) {
                 movieDetailScrollZone = DetailScrollZone.ENTERING_CONTENT
-                // Match PC's preventScroll focus followed by a scroll through
-                // the rendered hero edge (+24px), instead of letting focus
-                // bring-into-view choose a lower, movie-specific landing point.
+                // Align the header before focusing the first shelf, so focus
+                // doesn't scroll away the space above the logo.
                 suppressMovieEntryBringIntoView = true
                 try {
                     withFrameNanos { }
-                    listState.animateScrollToItem(1)
+                    listState.animateScrollToItem(DETAIL_CONTENT_HEADER_INDEX)
                     requester.requestFocusAfterFrames()
-                    val heroExitOffset = with(localDensity) { layout.dp(24).roundToPx() }
-                    listState.animateScrollToItem(1, scrollOffset = heroExitOffset)
                 } finally {
                     suppressMovieEntryBringIntoView = false
                     if (movieDetailScrollZone == DetailScrollZone.ENTERING_CONTENT) {
@@ -2064,24 +2060,20 @@ private fun MetaDetailsContent(
                     // the top of the series page, so focusing first falls back
                     // to the season tabs and triggers a competing header scroll.
                     repeat(2) { withFrameNanos { } }
-                    val heroEdgeGapPx = with(localDensity) { layout.dp(24).roundToPx() }
                     val visibleItems = listState.layoutInfo.visibleItemsInfo
                     val contentTopOffsetPx = visibleItems
-                        .firstOrNull { it.index == 1 }
+                        .firstOrNull { it.index == DETAIL_CONTENT_HEADER_INDEX }
                         ?.offset
                         ?: visibleItems.firstOrNull { it.index == 0 }
                             ?.let { it.offset + it.size }
-                        ?: if (listState.firstVisibleItemIndex == 1) {
-                            -listState.firstVisibleItemScrollOffset
-                        } else null
-                    val scrollDeltaPx = contentTopOffsetPx?.let {
-                        resolveSeriesEpisodeScrollDeltaPx(it, heroEdgeGapPx)
-                    }
-                    if (scrollDeltaPx != null && scrollDeltaPx != 0) {
-                        listState.animateScrollBy(
-                            scrollDeltaPx.toFloat(),
-                            tween(SERIES_DETAIL_SCROLL_DURATION_MS)
-                        )
+                    when {
+                        contentTopOffsetPx == null ->
+                            listState.animateScrollToItem(DETAIL_CONTENT_HEADER_INDEX)
+                        contentTopOffsetPx != 0 ->
+                            listState.animateScrollBy(
+                                contentTopOffsetPx.toFloat(),
+                                tween(SERIES_DETAIL_SCROLL_DURATION_MS)
+                            )
                     }
                     repeat(2) { withFrameNanos { } }
                     requester.requestFocusAfterFrames()
@@ -2115,20 +2107,27 @@ private fun MetaDetailsContent(
     LaunchedEffect(contentVisible, childOverlayVisible) {
         if (!childOverlayVisible) reportPastHero(contentVisible)
     }
-    val movieContentHeaderHeight by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (!isSeries && contentVisible && !isTrailerPlaying) layout.dp(159) else 0.dp,
-        animationSpec = tween(460), label = "detailContentHeaderHeight"
-    )
-    val seriesRevealProgress by remember(listState, heroHeightPx, revealDistancePx, isTrailerPlaying) {
+    val contentRevealProgress by remember(listState, heroHeightPx, revealDistancePx, isTrailerPlaying) {
         derivedStateOf {
             if (isTrailerPlaying) 0f
             else if (listState.firstVisibleItemIndex > 0) 1f
             else (1f - (heroHeightPx - listState.firstVisibleItemScrollOffset) / revealDistancePx).coerceIn(0f, 1f)
         }
     }
-    val seriesContentHeaderHeight = layout.dp(if (hasSeasonHeader) 158 else 146)
-    val contentHeaderHeight = if (isSeries) seriesContentHeaderHeight * seriesRevealProgress else movieContentHeaderHeight
-    val seriesLogoAlpha = ((seriesRevealProgress - 0.18f) / 0.64f).coerceIn(0f, 1f)
+    val fullContentHeaderHeight = layout.dp(if (!isSeries) 159 else if (hasSeasonHeader) 158 else 146)
+    val contentHeaderHeight = fullContentHeaderHeight * contentRevealProgress
+    val seriesLogoAlpha = ((contentRevealProgress - 0.18f) / 0.64f).coerceIn(0f, 1f)
+    // Wait for the movie's scroll to settle before fading in its logo.
+    val movieLogoVisible = !isSeries && !isTrailerPlaying && when (movieDetailScrollZone) {
+        DetailScrollZone.CONTENT -> true
+        DetailScrollZone.HERO -> listState.firstVisibleItemIndex >= DETAIL_CONTENT_HEADER_INDEX
+        DetailScrollZone.ENTERING_CONTENT, DetailScrollZone.EXITING_TO_HERO -> false
+    }
+    val movieLogoAlpha by animateFloatAsState(
+        targetValue = if (movieLogoVisible) 1f else 0f,
+        animationSpec = tween(340),
+        label = "movieContentLogoAlpha"
+    )
     val contentHeaderAlpha by animateFloatAsState(
         if (contentVisible && !isTrailerPlaying) 1f else 0f, tween(340), label = "detailContentHeaderAlpha"
     )
@@ -2659,15 +2658,14 @@ private fun MetaDetailsContent(
             if (showContent) {
                 item(key = "content_logo", contentType = "content_logo") {
                     Box(
-                        Modifier.fillMaxWidth().height(contentHeaderHeight)
-                            .then(if (isSeries) Modifier else Modifier.clipToBounds())
-                            .graphicsLayer { alpha = if (isSeries) seriesLogoAlpha else contentHeaderAlpha },
+                        Modifier.fillMaxWidth().height(contentHeaderHeight),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         if (contentHeaderHeight > 0.dp) {
                             DetailHeroArtworkTitle(
                                 meta.name, meta.logo,
-                                Modifier.then(if (isSeries) Modifier.wrapContentHeight(Alignment.Top, unbounded = true) else Modifier)
+                                Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
+                                    .graphicsLayer { alpha = if (isSeries) seriesLogoAlpha else movieLogoAlpha }
                                     .padding(top = layout.dp(if (isSeries) 32 else 40)),
                                 contentHeader = true
                             )

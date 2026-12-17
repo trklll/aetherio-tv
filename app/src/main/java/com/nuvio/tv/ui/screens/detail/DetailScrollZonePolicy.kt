@@ -76,9 +76,3 @@ internal fun resolveMovieDetailScrollToTopPx(
     }
     return precedingItemsPx + firstVisibleItemScrollOffset
 }
-
-/** Scrolls the rendered hero edge just above the viewport, matching PC's +24px exit gap. */
-internal fun resolveSeriesEpisodeScrollDeltaPx(
-    contentTopOffsetPx: Int,
-    heroEdgeGapPx: Int
-): Int = contentTopOffsetPx + heroEdgeGapPx
