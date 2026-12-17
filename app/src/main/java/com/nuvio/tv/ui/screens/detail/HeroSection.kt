@@ -64,8 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -143,6 +145,9 @@ internal fun HeroContentSection(
     }
     val density = LocalDensity.current
     var heroLogoTop by remember(meta.id, detailHeroHeight) { mutableStateOf<Dp?>(null) }
+    var trailerCopyHeight by remember(meta.id) { mutableStateOf(layout.dp(112)) }
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    val trailerViewportHeight = if (windowHeightPx > 0) with(density) { windowHeightPx.toDp() } else viewportHeight
     val heroHeight by animateDpAsState(
         if (isTrailerPlaying) viewportHeight else detailHeroHeight,
         tween(500), label = "detailHeroHeight"
@@ -153,11 +158,10 @@ internal fun HeroContentSection(
         label = "detailTrailerLogo"
     )
     val backgroundTrailerOffset by animateDpAsState(
-        targetValue = if (isBackgroundTrailerPlaying) layout.dp(32) else 0.dp,
+        targetValue = if (isBackgroundTrailerPlaying) layout.dp(96) else 0.dp,
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "detailBackgroundTrailerCopy"
     )
-    val trailerLogoTravel = layout.dp(96)
     val menuFocus = remember { FocusRequester() }
     val firstMenuItem = remember { FocusRequester() }
     val synopsisFocus = remember { FocusRequester() }
@@ -174,7 +178,7 @@ internal fun HeroContentSection(
     val titleFade = Modifier.graphicsLayer {
         val progress = scrollFade()
         alpha = 1f - progress
-        translationY = (trailerLogoTravel * trailerLogoProgress + backgroundTrailerOffset).toPx() -
+        translationY = backgroundTrailerOffset.toPx() -
             layout.dp(26).toPx() * progress
     }
     val resumePosition = nextToWatch?.takeIf { it.isResume }?.watchProgress?.position?.takeIf { it > 0 }
@@ -190,9 +194,13 @@ internal fun HeroContentSection(
                 val logoTop = heroLogoTop ?: detailHeroHeight - layout.dp(195)
                 Column(
                     Modifier.align(Alignment.TopStart)
-                        .padding(start = layout.gutter, top = logoTop.coerceAtLeast(0.dp))
+                        .padding(start = layout.gutter)
+                        .onSizeChanged { trailerCopyHeight = with(density) { it.height.toDp() } }
                         .graphicsLayer {
-                            translationY = (trailerLogoTravel * trailerLogoProgress + backgroundTrailerOffset).toPx()
+                            val start = logoTop.coerceAtLeast(0.dp)
+                            val end = (trailerViewportHeight - trailerCopyHeight - layout.dp(64))
+                                .coerceAtLeast(start)
+                            translationY = (start + (end - start) * trailerLogoProgress).toPx()
                         }
                 ) {
                     DetailHeroArtworkTitle(meta.name, meta.logo)

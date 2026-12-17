@@ -42,9 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -61,7 +58,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import coil3.compose.AsyncImage
@@ -134,13 +130,7 @@ fun CastSection(
     // Track whether a restore is pending so focusRestorer can use the correct fallback
     var restorePending by remember { mutableStateOf(false) }
     var holdRestoreScrollSuppress by remember { mutableStateOf(false) }
-    var holdEnterRowScrollSuppress by remember { mutableStateOf(false) }
-    var enterRowHoldToken by remember { mutableIntStateOf(0) }
-    var rowHasFocus by remember { mutableStateOf(false) }
-    var sectionVerticallyOnScreen by remember { mutableStateOf(false) }
-    val view = LocalView.current
     val suppressRestoreScroll = holdRestoreScrollSuppress ||
-        holdEnterRowScrollSuppress ||
         (restoreFocusToken > 0 && restorePersonId != null)
     val restoreNoScrollResponder = remember {
         object : BringIntoViewResponder {
@@ -193,13 +183,6 @@ fun CastSection(
         onRestoreFocusHandled()
     }
 
-    LaunchedEffect(enterRowHoldToken) {
-        if (enterRowHoldToken == 0) return@LaunchedEffect
-        holdEnterRowScrollSuppress = true
-        repeat(2) { withFrameNanos { } }
-        holdEnterRowScrollSuppress = false
-    }
-
     val layout = currentBigPictureDetailLayout()
     val cardSize = layout.dp(159)
     val hasTitle = title.isNotBlank()
@@ -219,15 +202,7 @@ fun CastSection(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = if (hasTitle) layout.dp(16) else 0.dp)
-            .onGloballyPositioned { coords ->
-                val bounds = coords.boundsInWindow()
-                val next = bounds.top >= -1f &&
-                    bounds.bottom <= view.height + 1f &&
-                    bounds.height > 1f
-                if (next != sectionVerticallyOnScreen) {
-                    sectionVerticallyOnScreen = next
-                }
-            }
+
     ) {
         if (hasTitle) {
             Text(
@@ -244,15 +219,7 @@ fun CastSection(
                 .fillMaxWidth()
                 .detailRowNavigation()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
-                .onFocusChanged { state ->
-                    val entered = state.hasFocus && !rowHasFocus
-                    rowHasFocus = state.hasFocus
-                    onRowFocusChanged(state.hasFocus)
-                    if (entered && !restorePending && sectionVerticallyOnScreen) {
-                        holdEnterRowScrollSuppress = true
-                        enterRowHoldToken += 1
-                    }
-                }
+                .onFocusChanged { onRowFocusChanged(it.hasFocus) }
                 .focusRestorer {
                     when {
                         restorePending -> restoreTargetRequester

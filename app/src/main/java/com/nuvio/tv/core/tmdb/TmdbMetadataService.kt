@@ -121,14 +121,6 @@ class TmdbMetadataService(
         return playbackAgeRegionPriority.firstNotNullOfOrNull(byRegion::get) ?: byRegion.values.firstOrNull()
     }
 
-    internal suspend fun fetchDetailReviews(tmdbId: Int, contentType: ContentType, language: String) =
-        withContext(ioDispatcher) {
-            val kind = if (contentType == ContentType.MOVIE) "movie" else "tv"
-            val response = tmdbApi.getDetailReviews(kind, tmdbId, TMDB_API_KEY, normalizeTmdbLanguage(language))
-            if (!response.isSuccessful) throw retrofit2.HttpException(response)
-            response.body()?.results.orEmpty().filter { !it.content.isNullOrBlank() }.take(18)
-        }
-
     internal suspend fun fetchFeaturedDetailAward(tmdbId: Int?, imdbId: String?, type: String) =
         withContext(ioDispatcher) {
             if (tmdbId == null && imdbId == null) return@withContext null

@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.screens.player.resolvePlayerLoadingBackdropUrl
 import com.nuvio.tv.core.debrid.DebridStreamPresentation
 import com.nuvio.tv.core.debrid.DirectDebridResolveResult
 import com.nuvio.tv.core.debrid.DirectDebridResolver
@@ -202,6 +203,7 @@ class StreamScreenViewModel @Inject constructor(
             season = season,
             episode = episode,
             episodeName = episodeName,
+            episodeThumbnail = savedStateHandle.getOptionalString("episodeThumbnail"),
             runtime = runtime,
             genres = genres,
             year = year
@@ -513,6 +515,7 @@ class StreamScreenViewModel @Inject constructor(
                                 season = season,
                                 episode = episode,
                                 episodeTitle = episodeName,
+                                episodeThumbnail = it.episodeThumbnail,
                                 bingeGroup = cached.bingeGroup,
                                 profileId = playbackProfileId,
                                 filename = cached.filename,
@@ -1282,6 +1285,7 @@ class StreamScreenViewModel @Inject constructor(
                     runtime = runtimeValue,
                     previewDate = (if (season != null && episode != null) episodeMeta?.released else meta.released)
                         ?: state.previewDate,
+                    episodeThumbnail = resolvePlayerLoadingBackdropUrl(state.episodeThumbnail, episodeMeta?.thumbnail),
                     previewImages = listOfNotNull(episodeMeta?.thumbnail).ifEmpty { state.previewImages },
                     previewTrailerIds = (meta.trailerYtIds + meta.trailers.mapNotNull { it.ytId }).distinct()
                 )
@@ -1318,6 +1322,7 @@ class StreamScreenViewModel @Inject constructor(
                         logo = logo,
                         runtime = state.runtime ?: episodeDetails?.runtimeMinutes,
                         previewDate = state.previewDate?.takeIf(String::isNotBlank) ?: episodeDetails?.airDate,
+                        episodeThumbnail = resolvePlayerLoadingBackdropUrl(episodeDetails?.thumbnail, state.episodeThumbnail),
                         previewImages = state.previewImages.ifEmpty { listOfNotNull(episodeDetails?.thumbnail) }
                     )
                 }
@@ -1694,6 +1699,7 @@ class StreamScreenViewModel @Inject constructor(
             season = season,
             episode = episode,
             episodeTitle = episodeName,
+            episodeThumbnail = _uiState.value.episodeThumbnail,
             bingeGroup = stream.behaviorHints?.bingeGroup,
             profileId = playbackProfileId,
             filename = stream.behaviorHints?.filename,
@@ -2271,7 +2277,8 @@ data class StreamPlaybackInfo(
     val audioDelayMs: Int? = null,
     val audioDelayLanguage: String? = null,
     val isServerStream: Boolean = false,
-    val formatBadges: List<StreamBadge> = emptyList()
+    val formatBadges: List<StreamBadge> = emptyList(),
+    val episodeThumbnail: String? = null
 )
 
 private fun playbackUrlFor(playbackInfo: StreamPlaybackInfo): String? =

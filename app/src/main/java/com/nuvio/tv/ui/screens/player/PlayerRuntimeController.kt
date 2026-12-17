@@ -317,6 +317,7 @@ class PlayerRuntimeController(
             releaseYear = year,
             contentType = contentType,
             backdrop = backdrop,
+            episodeThumbnailUrl = navigationArgs.episodeThumbnail,
             logo = logo,
             showLoadingOverlay = true,
             currentSeason = currentSeason,

@@ -1378,7 +1378,9 @@ fun PlayerScreen(
         LoadingOverlay(
             visible = uiState.showLoadingOverlay && uiState.error == null && !postPlayRecommendationState.isVisible,
             backdropUrl = resolvePlayerLoadingBackdropUrl(
-                episodeThumbnailUrl = uiState.episodeThumbnailUrl,
+                episodeThumbnailUrl = resolvePlayerLoadingBackdropUrl(
+                    uiState.tmdbEpisodeThumbnailUrl, uiState.episodeThumbnailUrl
+                ),
                 backdropUrl = uiState.backdrop
             ),
             logoUrl = uiState.logo,

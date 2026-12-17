@@ -122,7 +122,6 @@ import com.nuvio.tv.domain.model.localizedMembershipTitle
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.data.remote.api.FeaturedDetailAward
-import com.nuvio.tv.data.remote.api.TmdbDetailReview
 import com.nuvio.tv.domain.model.MetaCastMember
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.MetaTrailer
@@ -164,7 +163,6 @@ private const val RAPID_DOWN_TAP_MS = 280L
 
 private enum class DetailShelf(val key: String) {
     TRAILERS("trailers"),
-    TMDB_REVIEWS("tmdb_reviews"),
     COMMENTS("trakt_comments"),
     CAST("cast"),
     COMPANIES("companies"),
@@ -401,7 +399,8 @@ fun MetaDetailsScreen(
         genres: String?,
         year: String?,
         runtime: Int?,
-        contentLanguage: String?
+        contentLanguage: String?,
+        episodeThumbnail: String?
     ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
     onPlayManuallyClick: (
         videoId: String,
@@ -417,7 +416,8 @@ fun MetaDetailsScreen(
         genres: String?,
         year: String?,
         runtime: Int?,
-        contentLanguage: String?
+        contentLanguage: String?,
+        episodeThumbnail: String?
     ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
     onPlayStartFromBeginningClick: (
         videoId: String,
@@ -433,7 +433,8 @@ fun MetaDetailsScreen(
         genres: String?,
         year: String?,
         runtime: Int?,
-        contentLanguage: String?
+        contentLanguage: String?,
+        episodeThumbnail: String?
     ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
@@ -703,7 +704,8 @@ fun MetaDetailsScreen(
                         genresString,
                         null,
                         video.runtime,
-                        meta.resolveContentLanguage()
+                        meta.resolveContentLanguage(),
+                        video.thumbnail
                     )
                 }
                 val playEpisodeManually: (Video) -> Unit = playEpisodeManually@{ video ->
@@ -725,7 +727,8 @@ fun MetaDetailsScreen(
                         genresString,
                         null,
                         video.runtime,
-                        meta.resolveContentLanguage()
+                        meta.resolveContentLanguage(),
+                        video.thumbnail
                     )
                 }
                 val playTitle: (String) -> Unit = playTitle@{ videoId ->
@@ -747,7 +750,8 @@ fun MetaDetailsScreen(
                         genresString,
                         yearString,
                         parseRuntimeMinutes(meta.runtime),
-                        meta.resolveContentLanguage()
+                        meta.resolveContentLanguage(),
+                        null
                     )
                 }
                 val playTitleManually: (String) -> Unit = playTitleManually@{ videoId ->
@@ -769,7 +773,8 @@ fun MetaDetailsScreen(
                         genresString,
                         yearString,
                         parseRuntimeMinutes(meta.runtime),
-                        meta.resolveContentLanguage()
+                        meta.resolveContentLanguage(),
+                        null
                     )
                 }
                 val isSeries = remember(meta.type, meta.videos) {
@@ -836,15 +841,6 @@ fun MetaDetailsScreen(
                         null
                     }
                 }
-                val tmdbReviews by produceState(emptyList<TmdbDetailReview>(), baseMeta.id, baseMeta.apiType) {
-                    value = try {
-                        viewModel.detailReviews(baseMeta)
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                }
                 MetaDetailsContent(
                     modifier = Modifier.graphicsLayer {
                         alpha = playOnLoadReturnContentAlpha
@@ -853,7 +849,6 @@ fun MetaDetailsScreen(
                     meta = meta,
                     personalRating = customization.rating,
                     featuredAward = featuredAward,
-                    tmdbReviews = tmdbReviews,
                     onRate = viewModel::rateDetail,
                     onLoadArtwork = { logo -> viewModel.detailArtwork(baseMeta, logo) },
                     onSetArtwork = viewModel::setDetailArtwork,
@@ -926,7 +921,8 @@ fun MetaDetailsScreen(
                             genresString,
                             null,
                             video.runtime,
-                            meta.resolveContentLanguage()
+                            meta.resolveContentLanguage(),
+                            video.thumbnail
                         )
                     },
                     onPlayStartFromBeginningClick = onPlayStartFromBeginningClick@{ videoId ->
@@ -948,7 +944,8 @@ fun MetaDetailsScreen(
                             genresString,
                             yearString,
                             null,
-                            meta.resolveContentLanguage()
+                            meta.resolveContentLanguage(),
+                            null
                         )
                     },
                     showManualPlayOption = effectiveAutoplayEnabled,
@@ -1203,7 +1200,6 @@ private fun MetaDetailsContent(
     meta: Meta,
     personalRating: Int?,
     featuredAward: FeaturedDetailAward?,
-    tmdbReviews: List<TmdbDetailReview>,
     onRate: (Int) -> Unit,
     onLoadArtwork: suspend (Boolean) -> List<String>,
     onSetArtwork: (Boolean, String?) -> Unit,
@@ -1363,7 +1359,6 @@ private fun MetaDetailsContent(
     val trailerListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     val collectionListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     val commentsListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
-    val reviewsListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     val networkLogosListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     val productionLogosListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     var lastFocusedCastKey by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
@@ -1410,8 +1405,6 @@ private fun MetaDetailsContent(
     val moreLikeSectionFocusRequester = remember { FocusRequester() }
     val trailerSectionFocusRequester = remember { FocusRequester() }
     val collectionSectionFocusRequester = remember { FocusRequester() }
-    val reviewEntry = remember { FocusRequester() }
-    var openReview by remember(meta.id) { mutableStateOf<Pair<String, FocusRequester>?>(null) }
     val commentsTitleModeFocusRequester = remember { FocusRequester() }
     val commentsEpisodeModeFocusRequester = remember { FocusRequester() }
     val commentsRowEntryFocusRequester = remember { FocusRequester() }
@@ -1478,8 +1471,13 @@ private fun MetaDetailsContent(
                 size: Float,
                 containerSize: Float
             ): Float {
-                if (detailFastScrollingState.value || explicitSeriesScroll.value) return 0f
-                return defaultBringIntoViewSpec.calculateScrollDistance(offset, size, containerSize)
+                if (detailFastScrollingState.value || explicitSeriesScroll.value || size <= 0f) return 0f
+                val end = offset + size
+                return when {
+                    offset < 0f && end <= containerSize -> offset
+                    offset >= 0f && end > containerSize -> end - containerSize
+                    else -> 0f
+                }
             }
         }
     }
@@ -1929,12 +1927,11 @@ private fun MetaDetailsContent(
         (visibleEpisodeImdbRatings.isNotEmpty() || isEpisodeRatingsLoading || episodeRatingsError != null)
     val shelves = buildList {
         if (hasTrailerSection) add(DetailShelf.TRAILERS)
-        if (tmdbReviews.isNotEmpty()) add(DetailShelf.TMDB_REVIEWS)
         if (shouldShowCommentsSection) add(DetailShelf.COMMENTS)
+        if (hasMoreLikeThisSection) add(DetailShelf.RELATED)
         if (hasCastSection) add(DetailShelf.CAST)
         if (meta.networks.isNotEmpty() || meta.productionCompanies.isNotEmpty()) add(DetailShelf.COMPANIES)
         if (collection.isNotEmpty()) add(DetailShelf.COLLECTION)
-        if (hasMoreLikeThisSection) add(DetailShelf.RELATED)
         if (hasRatingsSection) add(DetailShelf.RATINGS)
     }
     val firstShelfKey = shelves.firstOrNull()?.key
@@ -1983,7 +1980,6 @@ private fun MetaDetailsContent(
 
     fun shelfFocus(shelf: DetailShelf): FocusRequester = when (shelf) {
         DetailShelf.TRAILERS -> trailerSectionFocusRequester
-        DetailShelf.TMDB_REVIEWS -> reviewEntry
         DetailShelf.COMMENTS -> commentsEntryFocus
         DetailShelf.CAST -> castSectionFocusRequester
         DetailShelf.COMPANIES -> if (meta.networks.isNotEmpty()) networkSectionFocusRequester else productionSectionFocusRequester
@@ -2866,10 +2862,7 @@ private fun MetaDetailsContent(
                         ?: lastEpisodeRowRequester
                     val nextFocus = shelves.getOrNull(index + 1)?.let(::shelfFocus)
                     Column(
-                        Modifier.then(
-                            if (isSeries) Modifier
-                            else Modifier.bringIntoViewResponder(detailRowStayVerticalResponder)
-                        )
+                        Modifier.bringIntoViewResponder(detailRowStayVerticalResponder)
                             .padding(top = if (index > 0 || showEpisodesRow) layout.rowGap else 0.dp)
                     ) {
                         when (shelf) {
@@ -2926,7 +2919,6 @@ private fun MetaDetailsContent(
                                     onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) },
                                     onCastMemberFocused = {
                                         updateFocusedDetailRow(shelf.key, true)
-                                        restorePinnedDetailPageIfNudge()
                                     },
                                     windowResetKey = meta.id,
                                     onCastMemberClick = { member ->
@@ -3033,17 +3025,6 @@ private fun MetaDetailsContent(
                                     firstItemFocusRequester = ratingsContentFocusRequester,
                                     ratingsGridFocusRequester = ratingsGridFocusRequester,
                                     onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) }
-                                )
-                            }
-                            DetailShelf.TMDB_REVIEWS -> {
-                                DetailReviews(
-                                    tmdbReviews,
-                                    reviewsListState,
-                                    reviewEntry,
-                                    previousFocus,
-                                    nextFocus,
-                                    onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) },
-                                    onOpen = { text, focus -> openReview = text to focus }
                                 )
                             }
                             DetailShelf.COMMENTS -> {
@@ -3269,13 +3250,6 @@ private fun MetaDetailsContent(
                 onDismiss = onDismissSharedTrailer,
                 onRetry = onRetrySharedTrailer
             )
-        }
-
-        openReview?.let { (review, focus) ->
-            DetailSynopsisDialog(review) {
-                openReview = null
-                coroutineScope.launch { focus.requestFocusAfterFrames() }
-            }
         }
 
         meta.description?.takeIf { showSynopsisOverlay && it.isNotBlank() }?.let { synopsis ->

@@ -162,12 +162,6 @@ class MetaDetailsViewModel @Inject constructor(
             ?: tmdbService.ensureTmdbId(meta.id, meta.apiType, fallbackImdbId = meta.imdbId)?.toIntOrNull())
             ?.takeIf { it > 0 }
 
-    internal suspend fun detailReviews(meta: Meta): List<com.nuvio.tv.data.remote.api.TmdbDetailReview> {
-        val type = tmdbContentTypeFromApiType(meta.apiType) ?: return emptyList()
-        val id = detailTmdbId(meta) ?: return emptyList()
-        return tmdbMetadataService.fetchDetailReviews(id, type, tmdbSettingsDataStore.settings.value.language)
-    }
-
     internal suspend fun detailAward(meta: Meta): com.nuvio.tv.data.remote.api.FeaturedDetailAward? {
         val mediaType = when {
             itemId.isAnimeProviderId() || meta.apiType.equals("anime", ignoreCase = true) -> "anime"

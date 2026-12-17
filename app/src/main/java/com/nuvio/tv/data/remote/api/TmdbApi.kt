@@ -123,15 +123,6 @@ interface TmdbApi {
         @Query("include_image_language") includeImageLanguage: String = "en,null"
     ): Response<TmdbImagesResponse>
 
-    @GET("{kind}/{id}/reviews")
-    suspend fun getDetailReviews(
-        @Path("kind") kind: String,
-        @Path("id") id: Int,
-        @Query("api_key") apiKey: String,
-        @Query("language") language: String,
-        @Query("page") page: Int = 1
-    ): Response<TmdbDetailReviewsResponse>
-
     @GET
     suspend fun getFeaturedDetailAward(
         @Url url: String,
@@ -864,24 +855,6 @@ data class TmdbNetworkDetailsResponse(
     @Json(name = "homepage") val homepage: String? = null,
     @Json(name = "logo_path") val logoPath: String? = null,
     @Json(name = "origin_country") val originCountry: String? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class TmdbDetailReviewsResponse(val results: List<TmdbDetailReview> = emptyList())
-
-@JsonClass(generateAdapter = true)
-data class TmdbDetailReview(
-    val id: String,
-    val author: String? = null,
-    val content: String? = null,
-    @Json(name = "author_details") val authorDetails: TmdbDetailReviewAuthor? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class TmdbDetailReviewAuthor(
-    val name: String? = null,
-    val username: String? = null,
-    val rating: Float? = null
 )
 
 @JsonClass(generateAdapter = true)

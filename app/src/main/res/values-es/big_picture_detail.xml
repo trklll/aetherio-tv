@@ -20,8 +20,6 @@
     <string name="big_picture_detail_text_logo">Usar texto (sin logo)</string>
     <string name="big_picture_detail_artwork_current">Actual</string>
     <string name="big_picture_detail_artwork_option">TMDB %1$d</string>
-    <string name="big_picture_detail_reviews">Comentarios de TMDB</string>
-    <string name="big_picture_detail_reviews_subtitle">Comentarios del título</string>
     <string name="big_picture_detail_review_author">Usuario de TMDB</string>
     <string name="big_picture_detail_review_label">Review</string>
     <string name="big_picture_detail_oscar">Premio Oscar</string>

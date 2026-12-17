@@ -86,7 +86,7 @@ internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
     _uiState.update { state ->
         state.copy(
             description = description ?: state.description,
-            episodeThumbnailUrl = currentEpisodeMetadata?.thumbnail,
+            episodeThumbnailUrl = resolvePlayerLoadingBackdropUrl(currentEpisodeMetadata?.thumbnail, state.episodeThumbnailUrl),
             pauseGenres = state.pauseGenres.ifEmpty {
                 meta.genres.filter(String::isNotBlank)
             },

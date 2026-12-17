@@ -57,7 +57,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.drawWithCache
@@ -213,7 +212,7 @@ fun StreamScreen(
 
     fun launchInternalPlayer(playbackInfo: StreamPlaybackInfo) {
         viewModel.onInternalPlayerLaunching()
-        onStreamSelected(playbackInfo)
+        onStreamSelected(playbackInfo.copy(episodeThumbnail = uiState.episodeThumbnail ?: playbackInfo.episodeThumbnail))
     }
 
     fun routePlayback(playbackInfo: StreamPlaybackInfo) {
@@ -276,7 +275,7 @@ fun StreamScreen(
                 }
                 else -> {
                     viewModel.onInternalPlayerLaunching()
-                    onAutoPlayResolved(playbackInfo)
+                    onAutoPlayResolved(playbackInfo.copy(episodeThumbnail = uiState.episodeThumbnail ?: playbackInfo.episodeThumbnail))
                 }
             }
             return
@@ -370,7 +369,7 @@ fun StreamScreen(
                 }
                 else -> {
                     viewModel.onInternalPlayerLaunching()
-                    onAutoPlayResolved(currentPlaybackInfo)
+                    onAutoPlayResolved(currentPlaybackInfo.copy(episodeThumbnail = uiState.episodeThumbnail ?: currentPlaybackInfo.episodeThumbnail))
                     viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
                 }
             }
@@ -580,10 +579,7 @@ internal fun StreamBackdrop(
         label = "backdrop_image_alpha"
     )
 
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         // Backdrop image
         if (backdropModel != null) {
             AsyncImage(
@@ -591,9 +587,8 @@ internal fun StreamBackdrop(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    // Sample the artwork before the screen's legibility gradient darkens it.
-                    .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
-                    .graphicsLayer { alpha = imageAlpha },
+                    .graphicsLayer { alpha = imageAlpha }
+                    .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopEnd
             )
@@ -752,8 +747,10 @@ private fun RightStreamSection(
                     .playerGlassSurface(
                         hazeState = hazeState,
                         shape = RoundedCornerShape(24.dp),
-                        scale = 1f // The picker already scales its local density.
+                        scale = 1f, // The picker already scales its local density.
+                        fallbackBackground = Color(0xF2262627)
                     )
+                    .background(Color.Black.copy(alpha = 0.24f), RoundedCornerShape(24.dp))
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 20.dp),

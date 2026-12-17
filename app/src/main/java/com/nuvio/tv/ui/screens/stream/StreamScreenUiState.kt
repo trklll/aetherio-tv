@@ -20,6 +20,7 @@ data class StreamScreenUiState(
     val backdrop: String? = null,
     val logo: String? = null,
     val previewDate: String? = null,
+    val episodeThumbnail: String? = null,
     val previewImages: List<String> = emptyList(),
     val previewTrailerIds: List<String> = emptyList(),
     // Episode-specific fields

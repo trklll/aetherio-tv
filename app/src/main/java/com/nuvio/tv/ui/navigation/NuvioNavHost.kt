@@ -169,6 +169,7 @@ private fun PlaybackNavHost(
                         season = item.progress.season,
                         episode = item.progress.episode,
                         episodeName = item.progress.episodeTitle,
+                        episodeThumbnail = item.episodeThumbnail,
                         genres = null,
                         year = null,
                         contentId = item.progress.contentId,
@@ -190,6 +191,7 @@ private fun PlaybackNavHost(
                         season = item.info.season,
                         episode = item.info.episode,
                         episodeName = item.info.episodeTitle,
+                        episodeThumbnail = item.info.thumbnail,
                         genres = null,
                         year = null,
                         contentId = item.info.contentId,
@@ -375,7 +377,7 @@ private fun PlaybackNavHost(
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     childNav.navigateNestedDetail(itemId, itemType, addonBaseUrl)
                 },
-                onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
+                onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
                     navController.navigate(
                         Screen.Stream.createRoute(
                             videoId = videoId,
@@ -387,6 +389,7 @@ private fun PlaybackNavHost(
                             season = season,
                             episode = episode,
                             episodeName = episodeName,
+                            episodeThumbnail = episodeThumbnail,
                             genres = genres,
                             year = year,
                             contentId = contentId,
@@ -397,7 +400,7 @@ private fun PlaybackNavHost(
                         )
                     )
                 },
-                onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
+                onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
                     navController.navigate(
                         Screen.Stream.createRoute(
                             videoId = videoId,
@@ -409,6 +412,7 @@ private fun PlaybackNavHost(
                             season = season,
                             episode = episode,
                             episodeName = episodeName,
+                            episodeThumbnail = episodeThumbnail,
                             genres = genres,
                             year = year,
                             contentId = contentId,
@@ -420,7 +424,7 @@ private fun PlaybackNavHost(
                         )
                     )
                 },
-                onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
+                onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
                     navController.navigate(
                         Screen.Stream.createRoute(
                             videoId = videoId,
@@ -432,6 +436,7 @@ private fun PlaybackNavHost(
                             season = season,
                             episode = episode,
                             episodeName = episodeName,
+                            episodeThumbnail = episodeThumbnail,
                             genres = genres,
                             year = year,
                             contentId = contentId,
@@ -477,6 +482,11 @@ private fun PlaybackNavHost(
                     defaultValue = null
                 },
                 navArgument("episode") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("episodeThumbnail") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
@@ -615,6 +625,7 @@ private fun PlaybackNavHost(
                                 season = playbackInfo.season,
                                 episode = playbackInfo.episode,
                                 episodeTitle = playbackInfo.episodeTitle,
+                                episodeThumbnail = playbackInfo.episodeThumbnail,
                                 bingeGroup = playbackInfo.bingeGroup,
                                 autoPlayNav = false,
                                 returnToDetailOnBack = returnToDetailOnBack,
@@ -659,6 +670,7 @@ private fun PlaybackNavHost(
                                 season = playbackInfo.season,
                                 episode = playbackInfo.episode,
                                 episodeTitle = playbackInfo.episodeTitle,
+                                episodeThumbnail = playbackInfo.episodeThumbnail,
                                 bingeGroup = playbackInfo.bingeGroup,
                                 autoPlayNav = true,
                                 returnToDetailOnBack = returnToDetailOnBack,
@@ -751,6 +763,11 @@ private fun PlaybackNavHost(
                     defaultValue = null
                 },
                 navArgument("episode") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("episodeThumbnail") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null

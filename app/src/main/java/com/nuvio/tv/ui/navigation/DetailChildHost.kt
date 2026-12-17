@@ -254,18 +254,23 @@ internal fun DetailChildHost(
                         onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                             childNav.navigateNestedDetail(itemId, itemType, addonBaseUrl)
                         },
-                        onPlayClick = parentNavController::navigateToDetailStream,
-                        onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
+                        onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
                             parentNavController.navigateToDetailStream(
                                 videoId, contentType, contentId, title, poster, backdrop, logo,
-                                season, episode, episodeName, genres, year, runtime, contentLanguage,
+                                season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail
+                            )
+                        },
+                        onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                            parentNavController.navigateToDetailStream(
+                                videoId, contentType, contentId, title, poster, backdrop, logo,
+                                season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail,
                                 manualSelection = true
                             )
                         },
-                        onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
+                        onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
                             parentNavController.navigateToDetailStream(
                                 videoId, contentType, contentId, title, poster, backdrop, logo,
-                                season, episode, episodeName, genres, year, runtime, contentLanguage,
+                                season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail,
                                 startFromBeginning = true
                             )
                         }
@@ -374,6 +379,7 @@ internal fun NavHostController.navigateToDetailStream(
     year: String?,
     runtime: Int?,
     contentLanguage: String?,
+    episodeThumbnail: String?,
     manualSelection: Boolean = false,
     startFromBeginning: Boolean = false
 ) {
@@ -388,6 +394,7 @@ internal fun NavHostController.navigateToDetailStream(
             season = season,
             episode = episode,
             episodeName = episodeName,
+            episodeThumbnail = episodeThumbnail,
             genres = genres,
             year = year,
             contentId = contentId,

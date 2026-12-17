@@ -40,7 +40,8 @@ internal data class PlayerNavigationArgs(
     val profileId: Int?,
     val audioDelayMs: Int? = null,
     val audioDelayLanguage: String? = null,
-    val formatBadges: List<StreamBadge> = emptyList()
+    val formatBadges: List<StreamBadge> = emptyList(),
+    val episodeThumbnail: String? = null
 ) {
     val torrentTrackers: List<String>
         get() {
@@ -103,7 +104,8 @@ internal data class PlayerNavigationArgs(
                 profileId = savedStateHandle.get<String>("profileId")?.toIntOrNull(),
                 audioDelayMs = savedStateHandle.get<String>("audioDelayMs")?.toIntOrNull(),
                 audioDelayLanguage = decodedOrNull("audioDelayLanguage"),
-                formatBadges = parseFormatBadges(decodedOrNull("formatBadges"))
+                formatBadges = parseFormatBadges(decodedOrNull("formatBadges")),
+                episodeThumbnail = savedStateHandle.get<String>("episodeThumbnail")?.takeIf(String::isNotBlank)
             )
         }
 
