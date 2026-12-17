@@ -401,19 +401,17 @@ fun StreamScreen(
     }
 
     val showOverlay = uiState.showDirectAutoPlayOverlay || uiState.externalPlayerOverlayVisible
+    val backdrop = uiState.backdrop ?: uiState.poster
+    val pickerHaze = streamHazeState.takeIf { backdrop != null && uiState.autoPlayDecided && !showOverlay }
 
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
         // Full screen backdrop
         StreamBackdrop(
-            backdrop = uiState.backdrop ?: uiState.poster,
+            backdrop = backdrop,
             isLoading = uiState.isLoading,
-            modifier = if (streamHazeState != null && uiState.autoPlayDecided && !showOverlay) {
-                Modifier.hazeSource(state = streamHazeState)
-            } else {
-                Modifier
-            }
+            hazeState = pickerHaze
         )
 
         if (!uiState.autoPlayDecided) {
@@ -523,7 +521,7 @@ fun StreamScreen(
                             },
                             onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
                             onExpandStreams = { viewModel.expandFilteredStreamsIfNeeded() },
-                            hazeState = streamHazeState,
+                            hazeState = pickerHaze,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -564,7 +562,7 @@ fun StreamScreen(
 internal fun StreamBackdrop(
     backdrop: String?,
     isLoading: Boolean,
-    modifier: Modifier = Modifier
+    hazeState: HazeState? = null
 ) {
     val context = LocalContext.current
     val backgroundColor = NuvioTheme.colors.Background
@@ -582,7 +580,7 @@ internal fun StreamBackdrop(
         label = "backdrop_image_alpha"
     )
 
-    Box(modifier = modifier
+    Box(modifier = Modifier
         .fillMaxSize()
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     ) {
@@ -593,6 +591,8 @@ internal fun StreamBackdrop(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
+                    // Sample the artwork before the screen's legibility gradient darkens it.
+                    .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
                     .graphicsLayer { alpha = imageAlpha },
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopEnd
@@ -754,7 +754,6 @@ private fun RightStreamSection(
                         shape = RoundedCornerShape(24.dp),
                         scale = 1f // The picker already scales its local density.
                     )
-                    .background(Color.Black.copy(alpha = if (hazeState != null) 0.38f else 0.20f))
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 20.dp),

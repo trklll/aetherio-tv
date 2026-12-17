@@ -8,7 +8,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +66,8 @@ import coil3.compose.AsyncImage
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.TrailerPlayer
+import com.nuvio.tv.ui.screens.player.playerGlassSurface
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 internal fun BigPictureHomeBackdrop(
@@ -77,12 +78,13 @@ internal fun BigPictureHomeBackdrop(
     trailerUrl: String?,
     trailerAudioUrl: String?,
     trailerMuted: Boolean,
-    onTrailerFinished: () -> Unit
+    onTrailerFinished: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val blur = (scroll / 12f).coerceIn(0f, 28f)
     val vignette = (1f - scroll / 240f).coerceIn(0f, 1f)
     val dark = (scroll / 400f).coerceIn(0f, 0.55f)
-    Box(Modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
+    Box(modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
         AnimatedContent(
             targetState = mediaKey to artwork,
             transitionSpec = {
@@ -142,6 +144,7 @@ internal fun BigPictureHomeHero(
     height: Dp,
     canCycle: Boolean,
     canCycleBack: Boolean,
+    hazeState: HazeState?,
     onCycle: (Int) -> Unit,
     onOpenRail: () -> Unit,
     onOpen: () -> Unit,
@@ -208,8 +211,8 @@ internal fun BigPictureHomeHero(
                         onClick = { onCycle(1) },
                         modifier = Modifier.size((52.8f * scale).dp)
                             .focusProperties { canFocus = false }
-                            .border((1.2f * scale).dp, Color.White.copy(alpha = 0.18f), CircleShape),
-                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.08f), contentColor = Color.White),
+                            .playerGlassSurface(hazeState, CircleShape, scale),
+                        colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White),
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         Icon(

@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -369,18 +369,27 @@ internal fun HeroContentSection(
 @Composable
 private fun DetailHeroIcon(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     val layout = currentBigPictureDetailLayout()
+    val hazeState = LocalDetailHeroHazeState.current
+    var focused by remember { mutableStateOf(false) }
     IconButton(
-        onClick = onClick, modifier = modifier.size(layout.dp(42)),
+        onClick = onClick,
+        modifier = modifier.size(layout.dp(42)).onFocusChanged { focused = it.isFocused },
         colors = IconButtonDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.08f), contentColor = Color.White,
-            focusedContainerColor = Color.White.copy(alpha = 0.22f), focusedContentColor = Color.White
-        ),
-        border = IconButtonDefaults.border(
-            border = Border(BorderStroke(layout.dp(1), Color.White.copy(alpha = 0.12f)), shape = CircleShape)
+            containerColor = Color.Transparent, contentColor = Color.White,
+            focusedContainerColor = Color.Transparent, focusedContentColor = Color.White
         ),
         scale = IconButtonDefaults.scale(focusedScale = 1.08f),
         shape = IconButtonDefaults.shape(shape = CircleShape)
-    ) { Icon(icon, label, Modifier.size(layout.dp(20))) }
+    ) {
+        Box(
+            Modifier.fillMaxSize()
+                .playerGlassSurface(hazeState, CircleShape, layout.scale)
+                .background(Color.White.copy(alpha = if (focused) 0.14f else 0f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, label, Modifier.size(layout.dp(20)))
+        }
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

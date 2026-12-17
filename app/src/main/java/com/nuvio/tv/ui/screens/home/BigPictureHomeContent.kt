@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.home
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -69,7 +70,10 @@ import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.ContinueWatchingOptionsDialog
 import com.nuvio.tv.ui.screens.platform.cardArt
 import com.nuvio.tv.ui.theme.InterFamily
+import com.nuvio.tv.ui.theme.NuvioQualityPolicy
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -188,14 +192,12 @@ internal fun BigPictureHomeContent(
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var previewRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
-    val hasHero = hero != null
-    val rowOrder = remember(hasHero, personalRows, catalogRows) {
-        buildList {
-            if (hasHero) add(HERO_KEY)
-            addAll(personalRows.map { it.key })
-            add(PLATFORMS_KEY)
-            addAll(catalogRows.map { it.key })
-        }
+    val rowOrder = remember(personalRows, catalogRows) {
+        // The hero slot still exists as a spacer while there is no featured title.
+        listOf(HERO_KEY) + personalRows.map { it.key } + PLATFORMS_KEY + catalogRows.map { it.key }
+    }
+    val heroHaze = remember {
+        if (NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)) HazeState() else null
     }
 
     fun recordFocus(row: String, key: String) {
@@ -252,6 +254,7 @@ internal fun BigPictureHomeContent(
             }
         }
         val backdrop = hero?.background ?: hero?.landscapePoster ?: hero?.poster
+        val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !pastHero && !showPreview }
         BigPictureHomeBackdrop(
             artwork = backdrop,
             mediaKey = hero?.id,
@@ -260,7 +263,8 @@ internal fun BigPictureHomeContent(
             trailerUrl = trailerUrl.takeIf { trailerStarted && !trailerFinished },
             trailerAudioUrl = hero?.id?.let { viewModel.trailerPreviewAudioUrls[it] },
             trailerMuted = uiState.focusedPosterBackdropTrailerMuted,
-            onTrailerFinished = { trailerFinished = true }
+            onTrailerFinished = { trailerFinished = true },
+            modifier = if (heroButtonHaze != null) Modifier.hazeSource(heroButtonHaze) else Modifier
         )
 
         var lastScrollRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -316,6 +320,7 @@ internal fun BigPictureHomeContent(
                             height = heroHeight,
                             canCycle = heroes.size > 1,
                             canCycleBack = heroIndex > 0,
+                            hazeState = heroButtonHaze,
                             onCycle = ::advance,
                             onOpenRail = openRail,
                             onOpen = {

@@ -2317,10 +2317,12 @@ private fun MetaDetailsContent(
     }
 
     val detailGlassHaze = remember { HazeState() }
+    val heroGlassHaze = remember { HazeState() }
     val glassOverlayRegistry = remember { DetailGlassOverlayRegistry() }
     val supportsDetailGlass = NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)
     val detailGlassVisible = openEpisodeDescription != null || glassOverlayRegistry.hasActiveOverlay
     val detailGlassHazeForOverlay = detailGlassHaze.takeIf { supportsDetailGlass && detailGlassVisible }
+    val detailHeroHaze = heroGlassHaze.takeIf { supportsDetailGlass && !isScrolledPastHero && !isTrailerPlaying }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -2329,6 +2331,7 @@ private fun MetaDetailsContent(
     ) {
         CompositionLocalProvider(
             LocalDetailGlassHazeState provides detailGlassHazeForOverlay,
+            LocalDetailHeroHazeState provides detailHeroHaze,
             LocalDetailGlassOverlayRegistry provides glassOverlayRegistry
         ) {
         Box(
@@ -2357,6 +2360,7 @@ private fun MetaDetailsContent(
             onTrailerEnded = onTrailerEnded,
             isScrolledPastHero = isScrolledPastHero,
             scrollCssPx = scrollCssPx,
+            modifier = if (detailHeroHaze != null) Modifier.hazeSource(detailHeroHaze) else Modifier,
         )
 
         // Single scrollable column with hero + content
@@ -3346,6 +3350,7 @@ private fun BackdropLayer(
     onTrailerEnded: () -> Unit,
     isScrolledPastHero: Boolean,
     scrollCssPx: () -> Float,
+    modifier: Modifier = Modifier,
 ) {
     var showHeroBackdropUnderlay by remember(heroBackdropRequest, backdropRequest) {
         mutableStateOf(heroBackdropRequest != null)
@@ -3388,7 +3393,7 @@ private fun BackdropLayer(
             scaleY = scaleX
         }
         .blur(layout.dp(blur), BlurredEdgeTreatment.Unbounded)
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         // Show hero backdrop from previous screen as persistent underlay
         // to prevent flash/re-render during navigation transition
         if (showHeroBackdropUnderlay && heroBackdropRequest != null) {

@@ -22,6 +22,7 @@ internal class DetailGlassOverlayRegistry {
 }
 
 internal val LocalDetailGlassHazeState = compositionLocalOf<HazeState?> { null }
+internal val LocalDetailHeroHazeState = compositionLocalOf<HazeState?> { null }
 internal val LocalDetailGlassOverlayRegistry = compositionLocalOf<DetailGlassOverlayRegistry?> { null }
 
 @Composable
