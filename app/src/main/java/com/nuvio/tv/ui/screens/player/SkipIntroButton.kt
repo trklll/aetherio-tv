@@ -90,8 +90,8 @@ internal fun SkipIntroButton(
         shape = RoundedCornerShape(height * 0.3f),
         scale = scale,
         color = Color.White,
+        width = height * 4,
         modifier = modifier
-            .width(height * 4)
             .focusRequester(focusRequester)
             .focusProperties { down = timelineFocusRequester }
             .floatingActionControls(onControls)
@@ -187,7 +187,8 @@ internal fun NextEpisodePrompt(
             scale = scale,
             color = Color(0xE0404044),
             focusedColor = Color(0xFFF6F6F7),
-            modifier = Modifier.width(height)
+            width = height,
+            modifier = Modifier
                 .focusRequester(cancelRequester)
                 .focusProperties { left = focusRequester }
                 .semantics { contentDescription = cancelLabel }
@@ -207,6 +208,7 @@ private fun FloatingPlaybackButton(
     color: Color,
     modifier: Modifier,
     focusedColor: Color = color,
+    width: Dp = Dp.Unspecified,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     Card(
@@ -225,7 +227,7 @@ private fun FloatingPlaybackButton(
         scale = CardDefaults.scale(focusedScale = 1.04f),
     ) {
         Box(
-            modifier = Modifier.height(height).align(Alignment.CenterHorizontally),
+            modifier = Modifier.width(width).height(height).align(Alignment.CenterHorizontally),
             contentAlignment = Alignment.Center,
             content = content,
         )

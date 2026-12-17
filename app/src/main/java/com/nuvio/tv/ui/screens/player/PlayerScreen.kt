@@ -1067,6 +1067,7 @@ fun PlayerScreen(
         var subtitleTextMetrics by remember { mutableStateOf<SubtitleTextMetrics?>(null) }
         var skipClearancePx by remember { mutableFloatStateOf(0f) }
         var postPlayClearancePx by remember { mutableFloatStateOf(0f) }
+        var controlsActionInsetsPx by remember { mutableStateOf<Offset?>(null) }
         val subtitleClearanceGapPx = with(LocalDensity.current) { SUBTITLE_CONTROLS_GAP.toPx() }
         val floatingPlaybackActionsVisible = uiState.error == null &&
                 !postPlayRecommendationState.isVisible &&
@@ -1520,8 +1521,15 @@ fun PlayerScreen(
         if (skipSegment != null || nextEpisodePrompt != null) {
             BoxWithConstraints(Modifier.fillMaxSize().zIndex(2.3f).then(playerControlsDim)) {
                 val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
-                val horizontalInset = (maxWidth * 0.064f).coerceIn(28.dp * scale, 132.dp * scale)
-                val bottom = (maxHeight * 0.23f).coerceIn(160.dp * scale, 280.dp * scale)
+                val restingInset = (maxWidth * 0.064f).coerceIn(28.dp * scale, 132.dp * scale)
+                val restingBottom = (maxHeight * 0.23f).coerceIn(160.dp * scale, 280.dp * scale)
+                val controlsGap = 32.dp * scale
+                val actionInsets = controlsActionInsetsPx.takeIf { playerControlsVisible }
+                val (skipInset, skipBottom) = with(LocalDensity.current) {
+                    val end = actionInsets?.x?.toDp() ?: restingInset
+                    val aboveActions = actionInsets?.y?.toDp()?.plus(controlsGap)
+                    end to (aboveActions ?: restingBottom)
+                }
                 val height = (maxHeight * 0.054f).coerceIn(52.dp * scale, 72.dp * scale)
                 val textSize = (maxHeight.value * 0.02f).coerceIn(16f * scale, 24f * scale)
                 if (nextEpisodePrompt != null) {
@@ -1543,7 +1551,7 @@ fun PlayerScreen(
                             },
                             onControls = focusPlaybackTimeline,
                             modifier = Modifier.align(Alignment.BottomEnd)
-                                .padding(end = horizontalInset, bottom = bottom +
+                                .padding(end = restingInset, bottom = restingBottom +
                                     (maxHeight * 0.04f).coerceIn(24.dp * scale, 40.dp * scale))
                                 .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
                         )
@@ -1560,7 +1568,7 @@ fun PlayerScreen(
                         onSkip = { viewModel.onEvent(PlayerEvent.OnSkipIntro) },
                         onControls = focusPlaybackTimeline,
                         modifier = Modifier.align(Alignment.BottomEnd)
-                            .padding(end = horizontalInset, bottom = bottom)
+                            .padding(end = skipInset, bottom = skipBottom)
                             .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it },
                     )
                 }
@@ -1683,6 +1691,7 @@ fun PlayerScreen(
                     playerBadges = playerBadges,
                     viewModel = viewModel,
                     subtitleReportingActive = playerControlsVisible,
+                    onActionRowInsetsChanged = { controlsActionInsetsPx = it },
                     onSubtitleClearanceChanged = {
                         if (latestPlayerControlsVisible) subtitleControlsClearancePx = it
                     },
@@ -2763,7 +2772,8 @@ private fun PlayerControlsOverlay(
     skipButtonVisible: Boolean = false,
     subtitleReportingActive: Boolean = true,
     onSubtitleClearanceChanged: (Float) -> Unit = {},
-    onSubtitleTitleBoundsChanged: (Float, Float) -> Unit = { _, _ -> }
+    onSubtitleTitleBoundsChanged: (Float, Float) -> Unit = { _, _ -> },
+    onActionRowInsetsChanged: (Offset) -> Unit,
 ) {
     val density = LocalDensity.current
     // Derive from the app's shared Material typography (Inter, as on Home and Detail);
@@ -2976,7 +2986,18 @@ private fun PlayerControlsOverlay(
                     }
 
                     Row(
-                        modifier = Modifier.padding(bottom = 2.8.dp),
+                        modifier = Modifier
+                            .onGloballyPositioned { coordinates ->
+                                val rootSize = coordinates.findRootCoordinates().size
+                                val bounds = coordinates.boundsInRoot()
+                                onActionRowInsetsChanged(
+                                    Offset(
+                                        x = (rootSize.width - bounds.right).coerceAtLeast(0f),
+                                        y = (rootSize.height - bounds.top).coerceAtLeast(0f),
+                                    )
+                                )
+                            }
+                            .padding(bottom = 2.8.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.28.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
