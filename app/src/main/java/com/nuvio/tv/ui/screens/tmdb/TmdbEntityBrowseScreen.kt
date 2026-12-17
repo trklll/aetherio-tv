@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -90,6 +89,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.ErrorState
 import com.nuvio.tv.ui.components.LoadingIndicator
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.screens.detail.drawDetailVignette
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
@@ -613,7 +613,7 @@ private fun EntityRailRow(
             }
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
-            LazyRow(
+            NuvioLazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRestorer {

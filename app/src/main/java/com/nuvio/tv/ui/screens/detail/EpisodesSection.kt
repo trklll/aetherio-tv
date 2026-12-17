@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -94,6 +93,7 @@ import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.NuvioDialog
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.player.playerGlassSurface
 import androidx.compose.ui.draw.shadow
@@ -245,7 +245,7 @@ fun SeasonTabs(
         }
     }
 
-    LazyRow(
+    NuvioLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .detailRowNavigation()
@@ -511,7 +511,7 @@ internal fun EpisodesRow(
         anchorPlaced = true
     }
 
-    LazyRow(
+    NuvioLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged {

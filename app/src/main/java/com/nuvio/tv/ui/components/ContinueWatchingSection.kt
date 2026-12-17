@@ -47,7 +47,6 @@ import com.nuvio.tv.domain.model.CardDepthSurface
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.drawWithContent
@@ -228,7 +227,7 @@ fun ContinueWatchingSection(
         }
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
-        LazyRow(
+        NuvioLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { rowHasFocus = it.hasFocus }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 internal const val BIG_PICTURE_GUTTER = 38.4f
@@ -90,7 +90,7 @@ internal fun BigPictureShelf(
             )
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
-            LazyRow(
+            NuvioLazyRow(
                 state = state,
                 contentPadding = PaddingValues(
                     start = (BIG_PICTURE_GUTTER * scale).dp,

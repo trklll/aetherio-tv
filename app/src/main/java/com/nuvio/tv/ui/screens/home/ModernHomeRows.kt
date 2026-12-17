@@ -3,6 +3,7 @@
 package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 import android.view.KeyEvent as AndroidKeyEvent
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -912,7 +912,7 @@ internal fun ModernRowSection(
                 null
             }
 
-            LazyRow(
+            NuvioLazyRow(
                 state = rowListState,
                 modifier = Modifier
                     .recompositionHighlighter()

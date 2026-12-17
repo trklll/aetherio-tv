@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
@@ -64,6 +63,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.nuvio.tv.domain.model.MetaCompany
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -168,7 +168,7 @@ fun CompanyLogosSection(
             modifier = Modifier.padding(bottom = layout.dp(13)).graphicsLayer { alpha = headerAlpha() }
         )
 
-        LazyRow(
+        NuvioLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .detailRowNavigation()

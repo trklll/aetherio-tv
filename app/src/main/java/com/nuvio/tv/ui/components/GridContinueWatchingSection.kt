@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -109,7 +108,7 @@ fun GridContinueWatchingSection(
             }
         }
 
-        LazyRow(
+        NuvioLazyRow(
             state = listState,
             modifier = Modifier
                 .then(

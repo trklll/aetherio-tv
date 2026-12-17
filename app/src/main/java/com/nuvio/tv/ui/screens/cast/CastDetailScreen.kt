@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.cast
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 import androidx.activity.compose.BackHandler
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -606,7 +606,7 @@ private fun FilmographyRow(
         restoreFocusRequester.requestFocusAfterFrames()
     }
 
-    LazyRow(
+    NuvioLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { onRowFocusChanged(it.hasFocus) }

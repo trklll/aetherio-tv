@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +36,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.data.remote.api.TmdbDetailReview
 import java.text.NumberFormat
+import com.nuvio.tv.ui.components.NuvioLazyRow
 
 private val reviewWhitespace = Regex("\\s+")
 
@@ -58,7 +58,7 @@ internal fun DetailReviews(
         style = detailTextStyle(12, 16), color = Color.White.copy(alpha = 0.42f),
         modifier = Modifier.padding(start = layout.gutter, top = layout.dp(6), bottom = layout.dp(12))
     )
-    LazyRow(
+    NuvioLazyRow(
         state = listState,
         modifier = Modifier.detailRowNavigation().onFocusChanged { state ->
             rowHasFocus = state.hasFocus

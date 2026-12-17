@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -172,7 +172,7 @@ fun EpisodeRatingsSection(
                 )
             }
             else -> {
-                LazyRow(
+                NuvioLazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .detailRowNavigation()
@@ -244,7 +244,7 @@ fun EpisodeRatingsSection(
                     modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xxs)
                 )
 
-                LazyRow(
+                NuvioLazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .detailRowNavigation()

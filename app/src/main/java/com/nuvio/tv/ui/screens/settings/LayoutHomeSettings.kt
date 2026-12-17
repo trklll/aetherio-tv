@@ -6,7 +6,6 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,6 +19,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.HomeImdbRatingsVisibility
+import com.nuvio.tv.ui.components.NuvioLazyRow
 
 @Composable
 internal fun LayoutHomeLayoutSection(
@@ -44,7 +44,7 @@ internal fun LayoutHomeLayoutSection(
             color = NuvioTheme.colors.TextTertiary
         )
         val catalogFocusRequester = remember { FocusRequester() }
-        LazyRow(
+        NuvioLazyRow(
             modifier = Modifier.settingsOptionRow(catalogFocusRequester),
             contentPadding = PaddingValues(end = NuvioTheme.spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)

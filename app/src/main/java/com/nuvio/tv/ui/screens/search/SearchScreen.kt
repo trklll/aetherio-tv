@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -84,6 +83,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.cardDepthVisual
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.theme.InterFamily
@@ -632,7 +632,7 @@ private fun Suggestions(
     onReturn: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    LazyRow(
+    NuvioLazyRow(
         Modifier.fillMaxWidth().padding(end = 64.dp * scale),
         contentPadding = PaddingValues(horizontal = 2.dp * scale, vertical = 16.dp * scale),
         horizontalArrangement = Arrangement.spacedBy(14.dp * scale)
@@ -671,7 +671,7 @@ private fun SearchPosters(
         val index = titles.indexOfFirst { it.searchKey() == restoreId }
         if (index >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
     }
-    LazyRow(
+    NuvioLazyRow(
         state = list,
         contentPadding = PaddingValues(
             start = if (keyboardVisible) 6.dp * scale else 0.dp,

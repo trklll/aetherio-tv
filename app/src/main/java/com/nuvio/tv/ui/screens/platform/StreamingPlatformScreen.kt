@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -63,6 +62,7 @@ import com.nuvio.tv.core.tmdb.PlatformSaga
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.ui.components.LoadingIndicator
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.screens.home.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
@@ -190,7 +190,7 @@ internal fun StreamingPlatformScreen(
                         lineHeight = (30 * scale).sp,
                         fontWeight = FontWeight.Bold
                     )
-                    LazyRow(
+                    NuvioLazyRow(
                         contentPadding = PaddingValues(start = gutter, end = gutter, top = (24 * scale).dp, bottom = (19 * scale).dp),
                         horizontalArrangement = Arrangement.spacedBy((8 * scale).dp)
                     ) {

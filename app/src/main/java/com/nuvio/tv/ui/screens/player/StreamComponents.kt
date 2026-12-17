@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +65,7 @@ import com.nuvio.tv.core.streams.StreamSourceCardMetadata
 import com.nuvio.tv.core.streams.StreamSourceCardPresentation
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBadge
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.components.SourceStatusFilterChip
@@ -593,7 +593,7 @@ internal fun AddonFilterChips(
         }
     }
 
-    LazyRow(
+    NuvioLazyRow(
         state = chipListState,
         horizontalArrangement = Arrangement.spacedBy(if (pickerStyle) 8.dp else NuvioTheme.spacing.lg),
         contentPadding = if (pickerStyle) PaddingValues() else PaddingValues(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),

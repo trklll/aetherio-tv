@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -86,6 +85,7 @@ import com.nuvio.tv.domain.model.TmdbCollectionSort
 import com.nuvio.tv.domain.model.TmdbCollectionSource
 import com.nuvio.tv.domain.model.TmdbCollectionSourceType
 import com.nuvio.tv.ui.components.LoadingIndicator
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -323,7 +323,7 @@ fun EmojiPickerContent(
                         color = NuvioTheme.colors.TextSecondary
                     )
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
-                    LazyRow(
+                    NuvioLazyRow(
                         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
                         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xs)
                     ) {

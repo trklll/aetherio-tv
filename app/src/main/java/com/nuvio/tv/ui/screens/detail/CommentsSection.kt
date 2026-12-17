@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -88,6 +87,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.TraktCommentReview
 import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.util.contentTextDirection
@@ -341,7 +341,7 @@ fun CommentsSection(
 
         when {
             isLoading -> {
-                LazyRow(
+                NuvioLazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onFocusChanged { reportCommentsContentFocus(it.hasFocus) }
@@ -422,7 +422,7 @@ fun CommentsSection(
             }
 
             else -> {
-                LazyRow(
+                NuvioLazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .detailRowNavigation()
@@ -704,7 +704,7 @@ private fun EpisodeCommentPickerDialog(
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {
             if (seasons.isNotEmpty()) {
-                LazyRow(
+                NuvioLazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     state = seasonListState,
                     contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.xs),
