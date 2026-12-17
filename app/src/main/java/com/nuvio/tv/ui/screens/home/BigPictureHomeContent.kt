@@ -75,6 +75,8 @@ import kotlinx.coroutines.delay
 
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
+private const val HOME_TITLE_PREVIEW_ENABLED = false
+private const val HOME_STANDARD_CAROUSELS_VISIBLE = false
 
 private val PreviewBoundsSaver = listSaver<Rect?, Float>(
     save = { bounds -> bounds?.let { listOf(it.left, it.top, it.right, it.bottom) }.orEmpty() },
@@ -177,17 +179,25 @@ internal fun BigPictureHomeContent(
         }
     }
     val previewIndex = previewItems.indexOfFirst { it.key == previewCardKey }
-    val showPreview = previewIndex >= 0 && !openingDetails
+    val showPreview = HOME_TITLE_PREVIEW_ENABLED && previewIndex >= 0 && !openingDetails
     var restoreKey by remember {
         mutableStateOf<String?>(
-            focusedKey ?: if (hero != null) HERO_KEY else personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key ?: PLATFORMS_KEY
+            focusedKey ?: when {
+                hero != null -> HERO_KEY
+                HOME_STANDARD_CAROUSELS_VISIBLE -> personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key ?: PLATFORMS_KEY
+                else -> null
+            }
         )
     }
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var previewRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
     val rowOrder = remember(personalRows, catalogRows) {
-        listOf(HERO_KEY) + personalRows.map { it.key } + PLATFORMS_KEY + catalogRows.map { it.key }
+        if (HOME_STANDARD_CAROUSELS_VISIBLE) {
+            listOf(HERO_KEY) + personalRows.map { it.key } + PLATFORMS_KEY + catalogRows.map { it.key }
+        } else {
+            listOf(HERO_KEY)
+        }
     }
 
     fun recordFocus(row: String, key: String) {
@@ -260,7 +270,11 @@ internal fun BigPictureHomeContent(
             if (scrollToTopTrigger > lastScrollRequest) {
                 lastScrollRequest = scrollToTopTrigger
                 list.scrollToItem(0)
-                restoreKey = if (hero != null) HERO_KEY else PLATFORMS_KEY
+                restoreKey = when {
+                    hero != null -> HERO_KEY
+                    HOME_STANDARD_CAROUSELS_VISIBLE -> PLATFORMS_KEY
+                    else -> null
+                }
             }
         }
         LaunchedEffect(railOpen) {
@@ -388,7 +402,7 @@ internal fun BigPictureHomeContent(
                                     onClick = {
                                         when (payload) {
                                             is ModernPayload.Catalog -> if (!loading) {
-                                                if (card.imageUrl.isPlaceholder()) {
+                                                if (card.imageUrl.isPlaceholder() || !HOME_TITLE_PREVIEW_ENABLED) {
                                                     HeroBackdropState.update(card.heroPreview.backdrop)
                                                     onNavigateToDetail(payload.itemId, payload.itemType, payload.addonBaseUrl)
                                                 } else {
@@ -455,8 +469,8 @@ internal fun BigPictureHomeContent(
                     }
                 }
 
-                personalRows.forEach { addShelf(it) }
-                item(PLATFORMS_KEY) {
+                if (HOME_STANDARD_CAROUSELS_VISIBLE) personalRows.forEach { addShelf(it) }
+                if (HOME_STANDARD_CAROUSELS_VISIBLE) item(PLATFORMS_KEY) {
                     BigPictureShelf(
                         stringResource(R.string.big_picture_explore_platforms),
                         scale,
@@ -484,8 +498,8 @@ internal fun BigPictureHomeContent(
                         }
                     }
                 }
-                catalogRows.forEach { addShelf(it) }
-                if (catalogRows.isEmpty()) {
+                if (HOME_STANDARD_CAROUSELS_VISIBLE) catalogRows.forEach { addShelf(it) }
+                if (HOME_STANDARD_CAROUSELS_VISIBLE && catalogRows.isEmpty()) {
                     item("big_picture_empty") {
                         Column(Modifier.padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)) {
                             Text(
