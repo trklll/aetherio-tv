@@ -38,8 +38,8 @@ internal fun bigPictureSuggestions(query: String, titles: List<MetaPreview>): Li
         val normalizedName = normalizeSearchTitle(name)
         when {
             normalizedName == normalized -> null
-            normalizedName.startsWith(normalized) -> name
-            else -> name.split(' ').firstOrNull { word -> normalizeSearchTitle(word).startsWith(normalized) }
+            normalizedName.startsWith(normalized) || normalizedName.contains(" $normalized") -> name
+            else -> null
         }
     }.distinctBy(::normalizeSearchTitle).take(8).toList()
 }

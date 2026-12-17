@@ -210,6 +210,7 @@ class SearchViewModelPaginationTest {
 
         val history = mockk<SearchHistoryDataStore>(relaxed = true)
         every { history.recentSearches } returns flowOf(emptyList())
+        every { history.recentTitles } returns flowOf(emptyList())
 
         val watchProgress = mockk<WatchProgressRepository>()
         every { watchProgress.observeWatchedMovieIds() } returns flowOf(emptySet())

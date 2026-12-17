@@ -135,6 +135,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.BigPictureKeyboard
+import com.nuvio.tv.ui.components.BigPictureKeyboardMode
+import com.nuvio.tv.ui.components.bigPictureKeyboardRows
+import com.nuvio.tv.ui.components.isBigPictureKeyboardCharacter
 import com.nuvio.tv.core.sync.SetProfilePinResult
 import com.nuvio.tv.data.remote.supabase.AvatarCatalogItem
 import com.nuvio.tv.data.remote.supabase.ProfileBackgroundCatalogItem
@@ -1385,7 +1389,7 @@ private fun CreateProfileOverlay(
     var pinValue by remember { mutableStateOf("") }
     var pinReturnsToSummary by remember { mutableStateOf(false) }
     var nameReturnsToSummary by remember { mutableStateOf(false) }
-    var keyboardMode by remember { mutableStateOf(ProfileNameKeyboardMode.Lowercase) }
+    var keyboardMode by remember { mutableStateOf(BigPictureKeyboardMode.Lowercase) }
     var disclosed by remember { mutableStateOf(false) }
     var creationError by remember { mutableStateOf<String?>(null) }
     var welcomeWarning by remember { mutableStateOf<String?>(null) }
@@ -1420,8 +1424,7 @@ private fun CreateProfileOverlay(
     }
 
     fun appendNameCharacter(character: Char) {
-        val allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZñÑáéíóúüÁÉÍÓÜ@#&_/:.- "
-        if (character !in allowed || profileName.length >= 32) return
+        if ((!isBigPictureKeyboardCharacter(character) && character != ' ') || profileName.length >= 32) return
         if (character == ' ' && (profileName.isEmpty() || profileName.endsWith(' '))) return
         profileName += character
         creationError = null
@@ -1508,8 +1511,9 @@ private fun CreateProfileOverlay(
                         }
                         stage == ProfileCreationStage.Name && native.unicodeChar != 0 -> {
                             val character = native.unicodeChar.toChar()
-                            appendNameCharacter(character)
-                            character in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZñÑáéíóúüÁÉÍÓÜ@#&_/:.- "
+                            val accepted = character == ' ' || isBigPictureKeyboardCharacter(character)
+                            if (accepted) appendNameCharacter(character)
+                            accepted
                         }
                         else -> false
                     }
@@ -1740,124 +1744,32 @@ private fun CreateProfileOverlay(
 
 @Composable
 private fun ProfileCreationNameKeyboard(
-    mode: ProfileNameKeyboardMode,
-    onModeChange: (ProfileNameKeyboardMode) -> Unit,
+    mode: BigPictureKeyboardMode,
+    onModeChange: (BigPictureKeyboardMode) -> Unit,
     modifier: Modifier = Modifier,
     onCharacter: (Char) -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit
 ) {
     val firstKeyRequester = remember { FocusRequester() }
-    val rows = profileNameKeyboardRows(mode)
-    LaunchedEffect(mode) {
+    val firstKey = bigPictureKeyboardRows(mode).first().first().toString()
+    LaunchedEffect(Unit) {
         repeat(2) { withFrameNanos { } }
         runCatching { firstKeyRequester.requestFocus() }
     }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp).clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.07f)).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            listOf(
-                "abc" to ProfileNameKeyboardMode.Lowercase,
-                "ABC" to ProfileNameKeyboardMode.Uppercase,
-                "123" to ProfileNameKeyboardMode.Numeric
-            ).forEach { (label, keyboardMode) ->
-                ProfileCreationKeyboardTab(
-                    label = label,
-                    selected = mode == keyboardMode,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onModeChange(keyboardMode) }
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            rows.forEachIndexed { rowIndex, row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEachIndexed { keyIndex, key ->
-                        ProfileCreationKeyboardKey(
-                            label = key,
-                            focusRequester = if (rowIndex == 0 && keyIndex == 0) firstKeyRequester else null,
-                            modifier = Modifier.weight(1f),
-                            onClick = { key.forEach(onCharacter) }
-                        )
-                    }
-                    repeat(6 - row.size) { Spacer(Modifier.weight(1f).height(56.dp)) }
-                }
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ProfileCreationKeyboardAction("ESPACIO", stringResource(R.string.profile_create_keyboard_space), Modifier.weight(1.1f)) { onCharacter(' ') }
-            ProfileCreationKeyboardAction("⌫", stringResource(R.string.profile_create_keyboard_delete), Modifier.weight(0.7f), onDelete)
-            ProfileCreationKeyboardAction("BORRAR", stringResource(R.string.profile_create_keyboard_clear), Modifier.weight(1.1f), onClear)
-        }
-    }
-}
-
-@Composable
-private fun ProfileCreationKeyboardTab(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier.fillMaxWidth().clip(CircleShape)
-            .background(if (selected || focused) Color.White else Color.Transparent)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = if (selected || focused) Color(0xFF1A1A1A) else Color.White.copy(alpha = 0.55f), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun ProfileCreationKeyboardKey(
-    label: String,
-    focusRequester: FocusRequester?,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier.height(56.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Color.White else Color.Transparent)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.Button
-                contentDescription = context.getString(R.string.profile_create_keyboard_write, label)
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = if (focused) Color(0xFF1A1A1A) else Color.White.copy(alpha = 0.56f), fontSize = 36.sp)
-    }
-}
-
-@Composable
-private fun ProfileCreationKeyboardAction(
-    text: String,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier.height(42.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (focused) Color.White else Color.Transparent)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button; this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = if (focused) Color(0xFF1A1A1A) else Color.White.copy(alpha = 0.55f), fontSize = if (text == "⌫") 32.sp else 17.sp, fontWeight = FontWeight.Bold)
+    BoxWithConstraints(modifier) {
+        // Keep the taller symbols page within the editor's available height.
+        val scale = minOf(maxWidth.value / 432f, maxHeight.value / 680f)
+        BigPictureKeyboard(
+            mode = mode,
+            scale = scale,
+            showUppercase = true,
+            onModeChange = onModeChange,
+            onCharacter = onCharacter,
+            onDelete = onDelete,
+            onClear = onClear,
+            focusFor = { id -> if (id == firstKey) Modifier.focusRequester(firstKeyRequester) else Modifier }
+        )
     }
 }
 

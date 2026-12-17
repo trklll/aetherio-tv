@@ -2,10 +2,12 @@ package com.nuvio.tv.ui.screens.search
 
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -22,14 +24,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -45,6 +48,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -66,7 +70,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,10 +90,15 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
+import com.nuvio.tv.ui.components.BigPictureKeyboard
+import com.nuvio.tv.ui.components.BigPictureKeyboardMode
+import com.nuvio.tv.ui.components.bigPictureKeyboardRows
+import com.nuvio.tv.ui.components.isBigPictureKeyboardCharacter
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.cardDepthVisual
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.theme.InterFamily
+import com.nuvio.tv.ui.util.localizedGenreLabel
 import kotlinx.coroutines.delay
 
 private enum class SearchTab(val label: Int) {
@@ -96,9 +108,6 @@ private enum class SearchTab(val label: Int) {
     Cast(R.string.bp_search_cast)
 }
 
-private val letters = listOf("abcdef", "ghijkl", "mnñopq", "rstuvw", "xyz")
-private val numbers = listOf("123456", "7890.-", "@#&_/:")
-private val allowedCharacters = "abcdefghijklmnopqrstuvwxyzñáéíóúü1234567890.-@#&_/:"
 
 @Composable
 fun SearchScreen(
@@ -138,22 +147,25 @@ fun SearchScreen(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF2C2C2E))) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF2B2C2D))) {
             val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
             SearchLayout(
                 rawQuery = state.query,
                 titles = titles,
+                recentTitles = state.recentTitles,
+                recentQueries = state.recentSearches,
                 loading = query.isNotEmpty() && (!isCurrent || state.isSearching),
                 failed = isCurrent && state.error != null,
                 people = people,
                 peopleLoading = peopleLoading,
                 fromCredits = castSources.isNotEmpty(),
                 scale = scale,
-                topPadding = maxHeight * 0.05f + 96.dp * scale,
+                topPadding = 144.dp * scale,
                 onQueryChange = viewModel::updateBigPictureQuery,
                 onTitleFocused = { viewModel.prefetchMetaOnFocus(it.id, it.apiType) },
                 onOpen = { item ->
                     viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
+                    viewModel.rememberBigPictureTitle(item)
                     HeroBackdropState.update(viewModel.getCachedBackdrop(item.id, item.apiType) ?: item.backdropUrl)
                     onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
                 },
@@ -167,6 +179,8 @@ fun SearchScreen(
 private fun SearchLayout(
     rawQuery: String,
     titles: List<MetaPreview>,
+    recentTitles: List<MetaPreview>,
+    recentQueries: List<String>,
     loading: Boolean,
     failed: Boolean,
     people: PeopleResults,
@@ -182,22 +196,35 @@ private fun SearchLayout(
     val query = rawQuery.trim()
     var tab by rememberSaveable { mutableStateOf(SearchTab.Top) }
     var keyboardVisible by rememberSaveable { mutableStateOf(true) }
-    var numeric by rememberSaveable { mutableStateOf(false) }
+    var keyboardMode by rememberSaveable { mutableStateOf(BigPictureKeyboardMode.Lowercase) }
     var lastKey by rememberSaveable { mutableStateOf("a") }
     var openedResult by rememberSaveable { mutableStateOf<String?>(null) }
     var resultAnchor by remember { mutableStateOf(openedResult) }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
     var pendingSuggestion by remember { mutableStateOf<String?>(null) }
     val tabFocus = remember { SearchTab.entries.associateWith { FocusRequester() } }
-    val keyboardFocus = remember { (allowedCharacters.map(Char::toString) + listOf("abc", "123", "space", "delete", "clear")).associateWith { FocusRequester() } }
+    val keyboardFocus = remember {
+        (bigPictureKeyboardRows(BigPictureKeyboardMode.Lowercase) + bigPictureKeyboardRows(BigPictureKeyboardMode.Numeric))
+            .flatMap { row -> row.map(Char::toString) }
+            .plus(listOf("abc", "123", "space", "delete", "clear"))
+            .associateWith { FocusRequester() }
+    }
+    val recentFocus = remember { FocusRequester() }
     val resultFocus = remember { FocusRequester() }
     val restoreFocus = remember { FocusRequester() }
     val suggestionFocus = remember { FocusRequester() }
     val contentFocus = LocalContentFocusRequester.current
     val contentScroll = rememberScrollState()
-    val suggestions = remember(keyboardVisible, titles, query) {
-        if (keyboardVisible) bigPictureSuggestions(query, titles) else emptyList()
+    val suggestions = remember(titles, query) { bigPictureSuggestions(query, titles) }
+    val recentCards = remember(recentTitles, recentQueries) {
+        val titleNames = recentTitles.mapTo(mutableSetOf()) { normalizeSearchTitle(it.name) }
+        (recentTitles.map { ResultCard(title = it) } +
+            recentQueries.filterNot { normalizeSearchTitle(it) in titleNames }.map { ResultCard(query = it) }).take(8)
     }
+    val paneTop by animateDpAsState(
+        if (keyboardVisible) topPadding else 9.dp * scale,
+        tween(380), label = "Search results height"
+    )
     val panelTitles = remember(tab, titles) {
         when (tab) {
             SearchTab.Movies -> titles.filter { it.apiType == "movie" || it.apiType == "anime" }
@@ -213,7 +240,7 @@ private fun SearchLayout(
     }
     val hasResults = panelTitles.isNotEmpty() || panelPeople.isNotEmpty()
     val keyboardSpace by animateDpAsState(
-        (if (keyboardVisible) 356.dp else 0.dp) * scale,
+        (if (keyboardVisible) 512.dp else 0.dp) * scale,
         tween(460, easing = { fraction -> 1f - (1f - fraction).let { it * it * it * it } }),
         label = "Search keyboard width"
     )
@@ -226,6 +253,8 @@ private fun SearchLayout(
         keyboardVisible = true
         pendingFocus = keyId
     }
+
+    BackHandler(enabled = !keyboardVisible && query.isNotEmpty()) { showKeyboard() }
 
     fun editQuery(value: String) {
         if (!keyboardVisible) {
@@ -259,9 +288,9 @@ private fun SearchLayout(
         keyboardFocus.getValue(target).requestFocus()
         pendingFocus = null
     }
-    LaunchedEffect(resultAnchor, panelTitles, panelPeople, loading, peopleLoading) {
+    LaunchedEffect(resultAnchor, panelTitles, panelPeople, recentCards, loading, peopleLoading) {
         if (resultAnchor == null) return@LaunchedEffect
-        withFrameNanos { }
+        repeat(2) { withFrameNanos { } }
         if (restoreFocus.requestFocusSafely() || (!loading && !peopleLoading)) {
             resultAnchor = null
             openedResult = null
@@ -280,7 +309,7 @@ private fun SearchLayout(
 
     Column(
         Modifier.fillMaxSize()
-            .padding(start = 112.dp * scale, top = topPadding)
+            .padding(start = 80.dp * scale, top = paneTop)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isCtrlPressed || event.isMetaPressed) {
                     return@onPreviewKeyEvent false
@@ -289,8 +318,12 @@ private fun SearchLayout(
                     Key.ButtonL1, Key.PageUp -> if (query.isNotEmpty()) { changeTab(-1); true } else false
                     Key.ButtonR1, Key.PageDown -> if (query.isNotEmpty()) { changeTab(1); true } else false
                     Key.ButtonY -> {
-                        numeric = !numeric
-                        showKeyboard(if (numeric) "1" else "a")
+                        keyboardMode = if (keyboardMode == BigPictureKeyboardMode.Numeric) {
+                            BigPictureKeyboardMode.Lowercase
+                        } else {
+                            BigPictureKeyboardMode.Numeric
+                        }
+                        showKeyboard(if (keyboardMode == BigPictureKeyboardMode.Numeric) "1" else "a")
                         true
                     }
                     Key.Backspace, Key.ButtonX -> {
@@ -300,25 +333,36 @@ private fun SearchLayout(
                     Key.Spacebar -> { addSpace(); true }
                     else -> {
                         val character = event.utf16CodePoint.toChar()
-                        if (character.lowercaseChar() !in allowedCharacters) return@onPreviewKeyEvent false
+                        if (!isBigPictureKeyboardCharacter(character)) return@onPreviewKeyEvent false
                         editQuery(rawQuery + character)
                         true
                     }
                 }
             }
     ) {
-        SearchText(
-            query.ifEmpty { stringResource(R.string.nav_search) }, 54, scale,
-            Modifier.fillMaxWidth().padding(end = 64.dp * scale, bottom = 24.dp * scale),
-            weight = FontWeight.ExtraBold, tracking = -0.02f, lineHeight = 1.05f
-        )
+        if (keyboardVisible) {
+            Row(
+                Modifier.fillMaxWidth().padding(end = 80.dp * scale, bottom = 44.dp * scale)
+                    .height(77.dp * scale),
+                horizontalArrangement = Arrangement.spacedBy(26.dp * scale),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val color = Color.White.copy(alpha = if (query.isEmpty()) 0.38f else 0.65f)
+                Icon(Icons.Default.Search, null, Modifier.size(68.dp * scale), tint = color)
+                SearchText(
+                    query.ifEmpty { stringResource(R.string.bp_search_hint) }, 56, scale,
+                    modifier = Modifier.weight(1f), color = color,
+                    weight = FontWeight.Bold, tracking = -0.015f, lineHeight = 1.1f
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth()) {
             Box(Modifier.width(keyboardSpace).clip(RoundedCornerShape(0.dp))) {
                 if (keyboardVisible || keyboardOpacity > 0f) {
-                    SearchKeyboard(
-                        numeric = numeric,
+                    BigPictureKeyboard(
+                        mode = keyboardMode,
                         scale = scale,
-                        visible = keyboardVisible,
+                        enabled = keyboardVisible,
                         modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
                             .graphicsLayer {
                                 alpha = keyboardOpacity
@@ -331,33 +375,55 @@ private fun SearchLayout(
                         },
                         onFocus = { lastKey = it },
                         onRightEdge = {
-                            if (query.isEmpty()) false
+                            if (query.isEmpty()) recentFocus.requestFocusSafely()
                             else if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
                             else if (hasResults && resultFocus.requestFocusSafely()) {
                                 keyboardVisible = false
                                 true
                             } else tabFocus.getValue(tab).requestFocus()
                         },
-                        onKey = {
-                            when (it) {
-                                "abc", "123" -> numeric = it == "123"
-                                "space" -> addSpace()
-                                "delete" -> onQueryChange(rawQuery.dropLast(1))
-                                "clear" -> onQueryChange("")
-                                else -> onQueryChange(rawQuery + it)
-                            }
-                        }
+                        onModeChange = { keyboardMode = it },
+                        onCharacter = { if (it == ' ') addSpace() else editQuery(rawQuery + it) },
+                        onDelete = { editQuery(rawQuery.dropLast(1)) },
+                        onClear = { editQuery("") }
                     )
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(contentScroll).padding(bottom = 64.dp * scale)) {
+            Column(Modifier.weight(1f).verticalScroll(contentScroll).padding(bottom = 72.dp * scale)) {
                 if (query.isEmpty()) {
-                    SearchText(
-                        stringResource(R.string.bp_search_hint), 22, scale,
-                        Modifier.padding(top = 8.dp * scale, end = 64.dp * scale),
-                        color = Color.White.copy(alpha = 0.5f)
-                    )
+                    if (recentCards.isNotEmpty()) {
+                        RecentSearches(
+                            cards = recentCards,
+                            scale = scale,
+                            first = recentFocus,
+                            restoreId = resultAnchor,
+                            restoreFocus = restoreFocus,
+                            onReturn = { showKeyboard() },
+                            onOpen = { card ->
+                                if (card.title != null) {
+                                    openedResult = card.id
+                                    onOpen(card.title)
+                                } else {
+                                    editQuery(requireNotNull(card.query))
+                                    showKeyboard()
+                                }
+                            }
+                        )
+                    }
                 } else {
+                    if (suggestions.isNotEmpty()) {
+                        Suggestions(
+                            suggestions, query, scale, suggestionFocus,
+                            onReturn = { showKeyboard() },
+                            onDown = { tabFocus.getValue(tab).requestFocusSafely() }
+                        ) {
+                            tabFocus.getValue(tab).requestFocusSafely()
+                            keyboardVisible = false
+                            pendingSuggestion = it.trim()
+                            onQueryChange(it)
+                        }
+                        Spacer(Modifier.height(44.dp * scale))
+                    }
                     SearchTabs(
                         tab, tabFocus, scale,
                         fallback = if (!keyboardVisible) contentFocus else null,
@@ -370,23 +436,13 @@ private fun SearchLayout(
                             if (hasResults && resultFocus.requestFocusSafely()) {
                                 keyboardVisible = false
                                 true
-                            } else suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()
+                            } else false
+                        },
+                        onUp = {
+                            if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
+                            else { showKeyboard(); true }
                         }
                     )
-                    if (suggestions.isNotEmpty()) {
-                        Suggestions(suggestions, scale, suggestionFocus, onReturn = { showKeyboard() }) {
-                            tabFocus.getValue(tab).requestFocus()
-                            keyboardVisible = false
-                            pendingSuggestion = it.trim()
-                            onQueryChange(it)
-                        }
-                    }
-                    if (suggestions.isNotEmpty() && hasResults) {
-                        Spacer(
-                            Modifier.padding(top = 4.dp * scale, bottom = 22.dp * scale, end = 64.dp * scale)
-                                .fillMaxWidth().height(2.dp * scale).background(Color.White.copy(alpha = 0.12f))
-                        )
-                    }
                     when {
                         (loading && titles.isEmpty() && !hasResults) ||
                             (tab == SearchTab.Cast && peopleLoading) -> SearchSkeleton(scale)
@@ -408,7 +464,6 @@ private fun SearchLayout(
                                 SearchPosters(
                                     titles = panelTitles,
                                     scale = scale,
-                                    keyboardVisible = keyboardVisible,
                                     focusFor = { index, id ->
                                         resultModifier(index, id, resultAnchor, resultFocus, restoreFocus) { showKeyboard() }
                                     },
@@ -478,108 +533,6 @@ private fun resultModifier(
 }
 
 @Composable
-private fun SearchKeyboard(
-    numeric: Boolean,
-    scale: Float,
-    visible: Boolean,
-    modifier: Modifier,
-    focusFor: (String) -> Modifier,
-    onFocus: (String) -> Unit,
-    onRightEdge: () -> Boolean,
-    onKey: (String) -> Unit
-) {
-    Column(modifier.width(300.dp * scale)) {
-        val modeShape = RoundedCornerShape(10.dp * scale)
-        Row(
-            Modifier.fillMaxWidth().height(40.dp * scale).clip(modeShape)
-                .background(Color.White.copy(alpha = 0.12f)).padding(3.dp * scale),
-            horizontalArrangement = Arrangement.spacedBy(3.dp * scale)
-        ) {
-            listOf("abc", "123").forEach { id ->
-                val selected = numeric == (id == "123")
-                KeyboardButton(
-                    id, id, scale, visible, focusFor, onFocus, onRightEdge,
-                    onKey, Modifier.weight(1f).height(34.dp * scale),
-                    rightEdge = id == "123",
-                    selected = selected, textSize = 16, textColor = if (selected) 1f else 0.6f,
-                    weight = FontWeight.Bold, radius = 8, fill = if (selected) 0.22f else 0f
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp * scale))
-        (if (numeric) numbers else letters).forEach { row ->
-            Row {
-                row.forEachIndexed { index, char ->
-                    val id = char.toString()
-                    KeyboardButton(
-                        id, id, scale, visible, focusFor, onFocus, onRightEdge, onKey,
-                        Modifier.size(50.dp * scale, 54.dp * scale),
-                        rightEdge = index == row.lastIndex
-                    )
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().height(56.dp * scale).padding(horizontal = 6.dp * scale),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            KeyboardButton(
-                "space", stringResource(R.string.bp_search_space), scale, visible, focusFor, onFocus,
-                onRightEdge, onKey, Modifier.size(100.dp * scale, 42.dp * scale),
-                textSize = 15, weight = FontWeight.Bold, radius = 10, textColor = 0.85f
-            )
-            KeyboardButton(
-                "delete", stringResource(R.string.bp_search_delete), scale, visible, focusFor, onFocus,
-                onRightEdge, onKey, Modifier.size(52.dp * scale, 42.dp * scale), radius = 10, fill = 0.1f
-            )
-            KeyboardButton(
-                "clear", stringResource(R.string.bp_search_clear), scale, visible, focusFor, onFocus,
-                onRightEdge, onKey, Modifier.size(94.dp * scale, 42.dp * scale),
-                rightEdge = true, textSize = 15, weight = FontWeight.Bold, radius = 10, textColor = 0.85f
-            )
-        }
-    }
-}
-
-@Composable
-private fun KeyboardButton(
-    id: String,
-    title: String,
-    scale: Float,
-    visible: Boolean,
-    focusFor: (String) -> Modifier,
-    onFocus: (String) -> Unit,
-    onRightEdge: () -> Boolean,
-    onKey: (String) -> Unit,
-    modifier: Modifier,
-    rightEdge: Boolean = false,
-    selected: Boolean? = null,
-    textSize: Int = 24,
-    textColor: Float = 1f,
-    weight: FontWeight = FontWeight.Normal,
-    radius: Int = 12,
-    fill: Float = 0f
-) {
-    val label = if (id == "delete") title else null
-    val attributes = Modifier.semantics {
-        if (selected != null) this.selected = selected
-        if (label != null) contentDescription = label
-    }
-    SearchButton(
-        modifier.then(attributes).then(focusFor(id)).onPreviewKeyEvent {
-            rightEdge && it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight && onRightEdge()
-        },
-        scale, radius, fill, 1f, enabled = visible, onFocus = { onFocus(id) }, onClick = { onKey(id) }
-    ) { focused ->
-        val color = if (focused) Color(0xFF1A1A1A) else Color.White.copy(alpha = textColor)
-        if (id == "delete") {
-            Icon(Icons.AutoMirrored.Filled.Backspace, null, Modifier.size(22.dp * scale), tint = color)
-        } else SearchText(title, textSize, scale, color = color, weight = weight)
-    }
-}
-
-@Composable
 private fun SearchTabs(
     tab: SearchTab,
     requesters: Map<SearchTab, FocusRequester>,
@@ -587,68 +540,136 @@ private fun SearchTabs(
     fallback: FocusRequester?,
     onSelect: (SearchTab) -> Unit,
     onLeft: () -> Boolean,
-    onDown: () -> Boolean
+    onDown: () -> Boolean,
+    onUp: () -> Boolean
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(end = 64.dp * scale, bottom = 20.dp * scale),
+        Modifier.fillMaxWidth().padding(end = 80.dp * scale, bottom = 52.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp * scale)
+        horizontalArrangement = Arrangement.spacedBy(32.dp * scale)
     ) {
-        val rule = Modifier.height(2.dp * scale).background(Color.White.copy(alpha = 0.14f))
-        Spacer(Modifier.weight(1f).padding(end = 12.dp * scale).then(rule))
-        SearchTab.entries.forEach { item ->
-            val active = tab == item
-            val fallbackModifier = if (active && fallback != null) Modifier.focusRequester(fallback) else Modifier
-            SearchButton(
-                fallbackModifier.focusRequester(requesters.getValue(item))
-                    .semantics { selected = active }
-                    .onPreviewKeyEvent {
-                        it.type == KeyEventType.KeyDown && when (it.key) {
-                            Key.DirectionLeft -> item == SearchTab.Top && onLeft()
-                            Key.DirectionUp -> onLeft()
-                            Key.DirectionDown -> onDown()
-                            else -> false
-                        }
-                    },
-                scale, 999, if (active) 0.16f else 0f, 0.28f, 1.05f, onClick = { onSelect(item) }
-            ) { focused ->
-                SearchText(
-                    stringResource(item.label), 19, scale,
-                    Modifier.padding(horizontal = 22.dp * scale, vertical = 10.dp * scale),
-                    color = Color.White.copy(alpha = if (active || focused) 1f else 0.65f),
-                    weight = FontWeight.Bold
-                )
+        val rule = Modifier.height(1.dp * scale).background(Color.White.copy(alpha = 0.35f))
+        Spacer(Modifier.weight(1f).then(rule))
+        Row(
+            Modifier.border(1.dp * scale, Color.White.copy(alpha = 0.08f), CircleShape)
+                .padding(8.dp * scale),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp * scale)
+        ) {
+            SearchTab.entries.forEach { item ->
+                val active = tab == item
+                val fallbackModifier = if (active && fallback != null) Modifier.focusRequester(fallback) else Modifier
+                SearchButton(
+                    fallbackModifier.focusRequester(requesters.getValue(item))
+                        .semantics { selected = active }
+                        .onPreviewKeyEvent {
+                            it.type == KeyEventType.KeyDown && when (it.key) {
+                                Key.DirectionLeft -> item == SearchTab.Top && onLeft()
+                                Key.DirectionUp -> onUp()
+                                Key.DirectionDown -> onDown()
+                                else -> false
+                            }
+                        },
+                    scale, 999, if (active) 0.15f else 0f, 1f,
+                    onClick = { onSelect(item) }
+                ) { focused ->
+                    SearchText(
+                        stringResource(item.label), 27, scale,
+                        Modifier.padding(horizontal = 28.dp * scale, vertical = 13.dp * scale),
+                        color = if (focused) Color(0xFF181818) else Color.White,
+                        weight = FontWeight.SemiBold, lineHeight = 1.35f
+                    )
+                }
             }
         }
-        Spacer(Modifier.weight(1f).padding(start = 12.dp * scale).then(rule))
+        Spacer(Modifier.weight(1f).then(rule))
+    }
+}
+
+@Composable
+private fun RecentSearches(
+    cards: List<ResultCard>,
+    scale: Float,
+    first: FocusRequester,
+    restoreId: String?,
+    restoreFocus: FocusRequester,
+    onReturn: () -> Unit,
+    onOpen: (ResultCard) -> Unit
+) {
+    val list = rememberLazyListState()
+    LaunchedEffect(restoreId) {
+        val index = cards.indexOfFirst { it.id == restoreId }
+        if (index >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+    }
+    Spacer(Modifier.padding(end = 80.dp * scale).fillMaxWidth().height(1.dp * scale)
+        .background(Color.White.copy(alpha = 0.35f)))
+    SearchText(
+        stringResource(R.string.search_recent_title), 30, scale,
+        Modifier.padding(top = 25.dp * scale, bottom = 10.dp * scale),
+        weight = FontWeight.Bold, color = Color.White.copy(alpha = 0.58f)
+    )
+    NuvioLazyRow(
+        state = list,
+        contentPadding = PaddingValues(end = 80.dp * scale, top = 4.dp * scale, bottom = 22.dp * scale),
+        horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
+    ) {
+        itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+            SearchWideCard(
+                card, scale,
+                modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
+                onFocus = {},
+                onOpen = { onOpen(card) }
+            )
+        }
     }
 }
 
 @Composable
 private fun Suggestions(
     suggestions: List<String>,
+    query: String,
     scale: Float,
     first: FocusRequester,
     onReturn: () -> Unit,
+    onDown: () -> Boolean,
     onSelect: (String) -> Unit
 ) {
     NuvioLazyRow(
         Modifier.fillMaxWidth().padding(end = 64.dp * scale),
-        contentPadding = PaddingValues(horizontal = 2.dp * scale, vertical = 16.dp * scale),
-        horizontalArrangement = Arrangement.spacedBy(14.dp * scale)
+        contentPadding = PaddingValues(end = 80.dp * scale),
+        horizontalArrangement = Arrangement.spacedBy(20.dp * scale)
     ) {
         itemsIndexed(suggestions, key = { _, suggestion -> suggestion }) { index, suggestion ->
             SearchButton(
-                resultModifier(index, suggestion, null, first, first, onReturn = onReturn).height(68.dp * scale),
-                scale, 999, 0.14f, 1f, 1.04f, onClick = { onSelect(suggestion) }
+                resultModifier(index, suggestion, null, first, first, onReturn = onReturn)
+                    .height(66.dp * scale)
+                    .onPreviewKeyEvent {
+                        it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && onDown()
+                    },
+                scale, 999, 0.10f, 1f, onClick = { onSelect(suggestion) }
             ) { focused ->
-                val color = if (focused) Color(0xFF1A1A1A) else Color.White
-                Row(Modifier.padding(horizontal = 26.dp * scale), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, null, Modifier.size(28.dp * scale), tint = color)
+                val foreground = if (focused) Color(0xFF1A1A1A) else Color.White
+                val match = suggestion.indexOf(query, ignoreCase = true)
+                val label = buildAnnotatedString {
+                    if (match < 0 || query.isEmpty()) append(suggestion)
+                    else {
+                        append(suggestion.substring(0, match))
+                        withStyle(SpanStyle(color = foreground, fontWeight = FontWeight.SemiBold)) {
+                            append(suggestion.substring(match, match + query.length))
+                        }
+                        append(suggestion.substring(match + query.length))
+                    }
+                }
+                Row(
+                    Modifier.widthIn(max = 500.dp * scale).padding(horizontal = 20.dp * scale),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, null, Modifier.size(34.dp * scale), tint = foreground)
                     Spacer(Modifier.width(12.dp * scale))
-                    SearchText(
-                        suggestion, 30, scale, color = color, weight = FontWeight.ExtraBold,
-                        tracking = -0.01f, lineHeight = 1f
+                    Text(
+                        label, color = foreground.copy(alpha = if (focused) 1f else 0.60f),
+                        fontFamily = InterFamily, fontSize = (34 * scale).sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -660,7 +681,6 @@ private fun Suggestions(
 private fun SearchPosters(
     titles: List<MetaPreview>,
     scale: Float,
-    keyboardVisible: Boolean,
     focusFor: (Int, String) -> Modifier,
     restoreId: String?,
     onFocus: (MetaPreview) -> Unit,
@@ -674,14 +694,13 @@ private fun SearchPosters(
     NuvioLazyRow(
         state = list,
         contentPadding = PaddingValues(
-            start = if (keyboardVisible) 6.dp * scale else 0.dp,
-            end = 64.dp * scale, top = 20.dp * scale, bottom = 20.dp * scale
+            end = 80.dp * scale, top = 8.dp * scale, bottom = 24.dp * scale
         ),
-        horizontalArrangement = Arrangement.spacedBy(16.dp * scale)
+        horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
     ) {
         itemsIndexed(titles, key = { _, item -> item.searchKey() }) { index, item ->
             SearchButton(
-                focusFor(index, item.searchKey()).size(223.dp * scale, 343.dp * scale)
+                focusFor(index, item.searchKey()).size(260.dp * scale, 390.dp * scale)
                     .semantics { contentDescription = item.name },
                 scale, 22, 0f, 0f, 1.05f, onFocus = { onFocus(item) }, onClick = { onOpen(item) },
                 surface = Color(0xFF1C1C1E), mediaDepth = true
@@ -697,8 +716,12 @@ private fun SearchPosters(
     }
 }
 
-private data class ResultCard(val title: MetaPreview? = null, val person: SearchPerson? = null) {
-    val id = title?.searchKey() ?: "person:${requireNotNull(person).id}"
+private data class ResultCard(
+    val title: MetaPreview? = null,
+    val person: SearchPerson? = null,
+    val query: String? = null
+) {
+    val id = title?.searchKey() ?: person?.let { "person:${it.id}" } ?: "query:$query"
 }
 
 @Composable
@@ -709,7 +732,7 @@ private fun SearchWideCard(
     onFocus: () -> Unit,
     onOpen: () -> Unit
 ) {
-    val title = card.title?.name ?: requireNotNull(card.person).name
+    val title = card.title?.name ?: card.person?.name ?: requireNotNull(card.query)
     val image = card.title?.searchArtwork() ?: card.person?.photo
     val meta = card.title?.let { item ->
         val label = stringResource(
@@ -722,29 +745,36 @@ private fun SearchWideCard(
         val year = (item.releaseInfo ?: item.released).orEmpty().take(4).takeIf {
             it.length == 4 && it.all(Char::isDigit)
         }
-        if (year == null) label else "$label · $year"
-    } ?: personLabel(requireNotNull(card.person))
+        val genre = item.genres.firstOrNull()?.let { localizedGenreLabel(it) }
+        listOfNotNull(label, genre, year).joinToString(" · ")
+    } ?: card.person?.let { personLabel(it) }
     SearchButton(
-        modifier.fillMaxWidth(), scale, 18, 0.13f, 0.22f, 1.02f,
-        onFocus = onFocus, onClick = onOpen, mediaDepth = true
+        modifier.size(560.dp * scale, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
+        onFocus = onFocus, onClick = onOpen, surface = Color(0xFF404242), mediaDepth = true
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(18.dp * scale),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp * scale),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp * scale)
+            horizontalArrangement = Arrangement.spacedBy(20.dp * scale)
         ) {
             Box(
-                Modifier.size(96.dp * scale, 144.dp * scale).clip(RoundedCornerShape(10.dp * scale))
-                    .background(Color.White.copy(alpha = 0.08f))
+                Modifier.size(80.dp * scale, 120.dp * scale).clip(RoundedCornerShape(12.dp * scale))
+                    .background(Color.White.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center
             ) {
-                AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (image != null) {
+                    AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Icon(Icons.Default.Search, null, Modifier.size(36.dp * scale), tint = Color.White.copy(alpha = 0.72f))
+                }
             }
             Column(Modifier.weight(1f)) {
                 SearchText(
-                    title, 23, scale, weight = FontWeight.Bold, lines = 2,
-                    tracking = -0.01f, lineHeight = 1.25f
+                    title, 28, scale, weight = FontWeight.Medium, lines = 2, lineHeight = 1.2f
                 )
-                SearchText(meta, 17, scale, Modifier.padding(top = 6.dp * scale), color = Color.White.copy(alpha = 0.62f))
+                if (meta != null) {
+                    SearchText(meta, 22, scale, color = Color.White.copy(alpha = 0.62f))
+                }
             }
         }
     }
@@ -753,14 +783,15 @@ private fun SearchWideCard(
 @Composable
 private fun SearchGrid(count: Int, scale: Float, card: @Composable (Int) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(end = 64.dp * scale),
-        verticalArrangement = Arrangement.spacedBy(22.dp * scale)
+        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(1760.dp * scale)
+            .padding(top = 8.dp * scale),
+        verticalArrangement = Arrangement.spacedBy(40.dp * scale)
     ) {
         repeat((count + 2) / 3) { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp * scale)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp * scale)) {
                 repeat(3) { column ->
                     val index = row * 3 + column
-                    Box(Modifier.weight(1f)) { if (index < count) card(index) }
+                    if (index < count) card(index)
                 }
             }
         }
@@ -772,7 +803,7 @@ private fun SearchSkeleton(scale: Float) {
     SearchGrid(6, scale) {
         val shape = RoundedCornerShape(18.dp * scale)
         Box(
-            Modifier.fillMaxWidth().height(180.dp * scale).clip(shape)
+            Modifier.size(560.dp * scale, 160.dp * scale).clip(shape)
                 .background(Color.White.copy(alpha = 0.08f))
                 .cardDepthVisual(shape, edgeStrength = 28f, sheenStrength = 10f, edgeCoverage = 20f)
         )
@@ -827,13 +858,16 @@ private fun SearchButton(
     val focused by interaction.collectIsFocusedAsState()
     val zoom by animateFloatAsState(if (focused) focusScale else 1f, tween(160), label = "Search focus")
     val shape = RoundedCornerShape(radius.dp * scale)
-    val depth = if (mediaDepth) Modifier.cardDepthVisual(shape, 28f, 10f, 20f) else Modifier
+    val edge = if (mediaDepth) {
+        Modifier.border(1.dp * scale, Color.White.copy(alpha = 0.10f), shape)
+    } else Modifier
     Box(
         modifier.graphicsLayer { scaleX = zoom; scaleY = zoom }
+            .then(if (mediaDepth) Modifier.shadow(12.dp * scale, shape, clip = false) else Modifier)
             .clip(shape)
             .background(surface)
             .background(Color.White.copy(alpha = if (focused) focusFill else fill))
-            .then(depth)
+            .then(edge)
             .onFocusChanged { if (it.isFocused) onFocus() }
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center

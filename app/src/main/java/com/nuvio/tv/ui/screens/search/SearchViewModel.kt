@@ -182,6 +182,11 @@ class SearchViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            searchHistoryDataStore.recentTitles.collectLatest { titles ->
+                _uiState.update { it.copy(recentTitles = titles) }
+            }
+        }
+        viewModelScope.launch {
             searchHistoryDataStore.recentSearches.collectLatest { recent ->
                 _uiState.update { it.copy(recentSearches = recent.take(MAX_RECENT_SEARCHES)) }
             }
@@ -255,6 +260,10 @@ class SearchViewModel @Inject constructor(
                 performSearch(uiState.value.submittedQuery.ifBlank { uiState.value.query })
             }
         }
+    }
+
+    internal fun rememberBigPictureTitle(item: MetaPreview) {
+        viewModelScope.launch { searchHistoryDataStore.saveRecentTitle(item) }
     }
 
     internal fun updateBigPictureQuery(query: String) {

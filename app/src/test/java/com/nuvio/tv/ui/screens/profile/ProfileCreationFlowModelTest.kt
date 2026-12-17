@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.profile
 
+import com.nuvio.tv.ui.components.BigPictureKeyboardMode
+import com.nuvio.tv.ui.components.bigPictureKeyboardRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,18 +42,18 @@ class ProfileCreationFlowModelTest {
     }
 
     @Test
-    fun onScreenKeyboardMatchesPcSpanishLayouts() {
+    fun sharedKeyboardMatchesSpanishSearchLayout() {
         assertEquals(
             listOf("abcdef", "ghijkl", "mnñopq", "rstuvw", "xyz"),
-            profileNameKeyboardRows(ProfileNameKeyboardMode.Lowercase).map { it.joinToString("") }
+            bigPictureKeyboardRows(BigPictureKeyboardMode.Lowercase)
         )
         assertEquals(
             listOf("ABCDEF", "GHIJKL", "MNÑOPQ", "RSTUVW", "XYZ"),
-            profileNameKeyboardRows(ProfileNameKeyboardMode.Uppercase).map { it.joinToString("") }
+            bigPictureKeyboardRows(BigPictureKeyboardMode.Uppercase)
         )
         assertEquals(
-            listOf("123456", "7890.-", "@#&_/:"),
-            profileNameKeyboardRows(ProfileNameKeyboardMode.Numeric).map { it.joinToString("") }
+            listOf("123456", "7890`'", "\";:~=*", "+-_,.?", "!@#€%^", "&|/\\()", "[]{}<>"),
+            bigPictureKeyboardRows(BigPictureKeyboardMode.Numeric)
         )
     }
 }

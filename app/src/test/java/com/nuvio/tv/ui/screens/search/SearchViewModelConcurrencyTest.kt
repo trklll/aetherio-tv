@@ -95,6 +95,7 @@ class SearchViewModelConcurrencyTest {
         val addon = searchableAddon()
         val history = mockk<SearchHistoryDataStore>(relaxed = true)
         every { history.recentSearches } returns flowOf(emptyList())
+        every { history.recentTitles } returns flowOf(emptyList())
         val viewModel = newViewModel(
             addonRepository = GatedAddonRepository(addon, CompletableDeferred(Unit)),
             catalogRepository = ImmediateCatalogRepository(addon),
@@ -125,6 +126,7 @@ class SearchViewModelConcurrencyTest {
         every { layoutPreferences.hideUnreleasedContent } returns flowOf(false)
 
         every { history.recentSearches } returns flowOf(emptyList())
+        every { history.recentTitles } returns flowOf(emptyList())
 
         val watchProgress = mockk<WatchProgressRepository>()
         every { watchProgress.observeWatchedMovieIds() } returns flowOf(emptySet())
