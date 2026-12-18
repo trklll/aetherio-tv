@@ -226,7 +226,6 @@ private fun CastDetailContent(
                                     } else {
                                         Modifier
                                     },
-                                    focusTitle = credit.name,
                                     onClick = {
                                         openedCredit = true
                                         onItemClick(credit)

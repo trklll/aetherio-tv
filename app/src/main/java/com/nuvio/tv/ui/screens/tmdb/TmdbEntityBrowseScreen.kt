@@ -655,7 +655,6 @@ private fun EntityRailRow(
                         height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                         scale = scale,
                         modifier = Modifier.focusRequester(requester),
-                        focusTitle = item.name,
                         onClick = { onItemClick(item) },
                         onLongClick = { onItemLongPress(item) },
                         onFocused = {

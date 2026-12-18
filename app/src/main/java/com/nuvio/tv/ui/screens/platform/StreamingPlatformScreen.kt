@@ -140,7 +140,6 @@ internal fun StreamingPlatformScreen(
                                     BigPictureCard(
                                         TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale), TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale), scale,
                                         modifier = focusModifier(if (index == 0) "genres" else movie.id),
-                                        focusTitle = movie.name,
                                         onClick = { onOpenTitle(movie) }
                                     ) { BigPictureMediaArtwork(movie.poster, movie.name, scale) }
                                 }
@@ -299,7 +298,6 @@ private fun LazyListScope.platformShelves(
                             height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                             scale = scale,
                             modifier = focusModifier("${shelf.name}:${item.id}"),
-                            focusTitle = item.name,
                             onClick = { onOpenTitle(item) },
                             onFocused = {
                                 if (page.hasMore && index >= page.items.lastIndex - 2) onMore(shelf)

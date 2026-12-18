@@ -35,13 +35,10 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,7 +126,6 @@ internal fun BigPictureCard(
     accent: Color? = null,
     cornerRadius: Dp = TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale),
     focusedScale: Float = if (width > height) TvMediaRows.LANDSCAPE_FOCUS_SCALE else TvMediaRows.POSTER_FOCUS_SCALE,
-    focusTitle: String? = null,
     keepFocusAppearance: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -141,11 +137,6 @@ internal fun BigPictureCard(
         label = "Big Picture card focus"
     )
     val shape = RoundedCornerShape(cornerRadius)
-    val titleReveal by animateFloatAsState(
-        targetValue = if (focused && !focusTitle.isNullOrBlank()) 1f else 0f,
-        animationSpec = tween(if (focused) 250 else 200),
-        label = "Big Picture focused poster title"
-    )
     Column(Modifier.width(width).zIndex(if (highlighted) 1f else 0f)) {
         Box(
             modifier
@@ -177,30 +168,6 @@ internal fun BigPictureCard(
                     if (highlighted) Color.Transparent else Color.White.copy(alpha = 0.14f),
                     shape
                 )
-            )
-        }
-        if (!focusTitle.isNullOrBlank()) {
-            Text(
-                text = focusTitle,
-                color = Color.White,
-                fontSize = (20 * scale).sp,
-                lineHeight = (24 * scale).sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-                    .layout { measurable, constraints ->
-                        // The title uses the shelf's bottom space without changing its row pitch.
-                        val title = measurable.measure(constraints.copy(minHeight = 0))
-                        val focusOverhang = height.toPx() * (focusedScale - 1f) / 2f
-                        layout(title.width, 0) { title.placeRelative(0, focusOverhang.toInt()) }
-                    }
-                    .padding(top = (6 * scale).dp, start = (2 * scale).dp, end = (2 * scale).dp)
-                    .graphicsLayer {
-                        alpha = titleReveal
-                        translationY = ((1f - titleReveal) * 8f * scale).dp.toPx()
-                    }
             )
         }
     }

@@ -453,7 +453,6 @@ internal fun BigPictureHomeContent(
                                         },
                                         focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
                                         keepFocusAppearance = optionsKey == card.key,
-                                        focusTitle = card.title.takeIf { !horizontal && !ranked },
                                         onClick = {
                                             when (payload) {
                                                 is ModernPayload.Catalog -> if (!loading) {
