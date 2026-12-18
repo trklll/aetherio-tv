@@ -1,6 +1,5 @@
 package com.nuvio.tv.ui.navigation
 
-import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.components.PlaybackAvailabilityProvider
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
@@ -8,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.nuvio.tv.R
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -94,6 +94,9 @@ private fun PlaybackNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination,
+        // Apple TV page navigation is a 300 ms linear cross-dissolve:
+        // - push: the outgoing page stays opaque underneath and the incoming page fades in on top.
+        // - pop: the incoming page is already opaque underneath and the outgoing page fades out on top.
         enterTransition = {
             val from = initialState.destination.route.orEmpty()
             val to = targetState.destination.route.orEmpty()
@@ -103,7 +106,7 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeIn(animationSpec = tween(durationMillis = 300, easing = LinearEasing))
             }
         },
         exitTransition = {
@@ -115,20 +118,11 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                ExitTransition.KeepUntilTransitionsFinished
             }
         },
         popEnterTransition = {
-            val from = initialState.destination.route.orEmpty()
-            val to = targetState.destination.route.orEmpty()
-            val isAutoPlayNav = initialState.arguments
-                ?.getString("autoPlayNav")
-                ?.toBooleanStrictOrNull() == true
-            if (isPlayerToStream(from, to) && isAutoPlayNav) {
-                EnterTransition.None
-            } else {
-                fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
-            }
+            EnterTransition.None
         },
         popExitTransition = {
             val from = initialState.destination.route.orEmpty()
@@ -139,7 +133,7 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeOut(animationSpec = tween(durationMillis = 300, easing = LinearEasing))
             }
         }
     ) {

@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -163,6 +164,11 @@ private class DetailTapScroll {
 }
 
 private const val RAPID_DOWN_TAP_MS = 280L
+
+// Apple TV detail-page entrance: the artwork appears as soon as it is ready, then the
+// overlay (hero copy, actions, gradient and rows) waits 300 ms and fades in linearly over 300 ms.
+private const val DETAIL_ENTRY_CONTENT_DELAY_MS = 300
+private const val DETAIL_ENTRY_CONTENT_FADE_MS = 300
 
 private enum class DetailShelf(val key: String) {
     TRAILERS("trailers"),
@@ -459,6 +465,7 @@ fun MetaDetailsScreen(
     val playOnLoadReturnContentReady = !uiState.isLoading && uiState.meta != null
     var playOnLoadReturnRevealRequested by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
     var playOnLoadReturnContentRevealed by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
+    var detailEntryRevealStarted by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(playOnLoad, playOnLoadReturnObserved.value, playOnLoadReturnContentReady) {
         if (!playOnLoad || (playOnLoadReturnObserved.value && playOnLoadReturnContentReady)) {
@@ -467,10 +474,27 @@ fun MetaDetailsScreen(
     }
     val playOnLoadReturnContentAlpha by animateFloatAsState(
         targetValue = if (playOnLoadReturnRevealRequested) 1f else 0f,
-        animationSpec = NuvioMotion.mediumTween(),
+        animationSpec = tween(
+            durationMillis = DETAIL_ENTRY_CONTENT_FADE_MS,
+            easing = LinearEasing
+        ),
         label = "playOnLoadReturnContentAlpha",
         finishedListener = { playOnLoadReturnContentRevealed = it == 1f }
     )
+    val detailEntryContentAlpha = animateFloatAsState(
+        targetValue = if (playOnLoad || detailEntryRevealStarted) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = DETAIL_ENTRY_CONTENT_FADE_MS,
+            delayMillis = DETAIL_ENTRY_CONTENT_DELAY_MS,
+            easing = LinearEasing
+        ),
+        label = "detailEntryContentAlpha"
+    )
+    LaunchedEffect(playOnLoad, uiState.isLoading, uiState.meta != null) {
+        if (!playOnLoad && !detailEntryRevealStarted && !uiState.isLoading && uiState.meta != null) {
+            detailEntryRevealStarted = true
+        }
+    }
 
     val childOverlayVisible = LocalDetailChildOverlayVisible.current
     BackHandler(enabled = !childOverlayVisible) {
@@ -848,6 +872,7 @@ fun MetaDetailsScreen(
                     modifier = Modifier.graphicsLayer {
                         alpha = playOnLoadReturnContentAlpha
                     },
+                    contentRevealAlpha = detailEntryContentAlpha,
                     heroBackdropUrl = heroBackdropUrl,
                     meta = meta,
                     personalRating = customization.rating,
@@ -1199,6 +1224,7 @@ fun MetaDetailsScreen(
 @Composable
 private fun MetaDetailsContent(
     modifier: Modifier = Modifier,
+    contentRevealAlpha: State<Float>? = null,
     heroBackdropUrl: String? = null,
     meta: Meta,
     personalRating: Int?,
@@ -2364,6 +2390,7 @@ private fun MetaDetailsContent(
             onTrailerEnded = onTrailerEnded,
             isScrolledPastHero = isScrolledPastHero,
             scrollCssPx = scrollCssPx,
+            contentRevealAlpha = contentRevealAlpha,
             modifier = if (detailHeroHaze != null) Modifier.hazeSource(detailHeroHaze) else Modifier,
         )
 
@@ -2385,6 +2412,7 @@ private fun MetaDetailsContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = contentRevealAlpha?.value ?: 1f }
                 .recompositionHighlighter()
                 .fadeBelowHero(listState, belowHeroAlpha)
                 .onPreviewKeyEvent { event ->
@@ -3345,6 +3373,7 @@ private fun BackdropLayer(
     onTrailerEnded: () -> Unit,
     isScrolledPastHero: Boolean,
     scrollCssPx: () -> Float,
+    contentRevealAlpha: State<Float>? = null,
     modifier: Modifier = Modifier,
 ) {
     val isBackgroundTrailerPaused =
@@ -3403,16 +3432,21 @@ private fun BackdropLayer(
                     alpha = if (isAnyTrailerPlaying) trailerAlphaState.value else 1f
                 }
         )
-        Box(Modifier.fillMaxSize().drawWithCache {
-            val vignette = detailVignetteBrush(size)
-            onDrawBehind {
-                if (!isTrailerPlaying || !isTrailerRendered) {
-                    val scroll = scrollCssPx()
-                    drawDetailVignette((1f - scroll / 240f).coerceIn(0f, 1f), vignette)
-                    drawRect(Color.Black.copy(alpha = (scroll / 400f).coerceIn(0f, 0.55f)))
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = contentRevealAlpha?.value ?: 1f }
+                .drawWithCache {
+                    val vignette = detailVignetteBrush(size)
+                    onDrawBehind {
+                        if (!isTrailerPlaying || !isTrailerRendered) {
+                            val scroll = scrollCssPx()
+                            drawDetailVignette((1f - scroll / 240f).coerceIn(0f, 1f), vignette)
+                            drawRect(Color.Black.copy(alpha = (scroll / 400f).coerceIn(0f, 0.55f)))
+                        }
+                    }
                 }
-            }
-        })
+        )
     }
 }
 
