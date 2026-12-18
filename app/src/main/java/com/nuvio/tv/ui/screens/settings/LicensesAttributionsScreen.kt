@@ -66,7 +66,6 @@ import com.nuvio.tv.core.cloud.TorboxCloudLibraryPosterUrl
 import com.nuvio.tv.core.cloud.cloudLibraryDisplayArtworkUrl
 import com.nuvio.tv.ui.util.rememberRawSvgPainter
 
-private const val NuvioRepositoryUrl = "https://github.com/NuvioMedia/NuvioTV"
 private const val TmdbUrl = "https://www.themoviedb.org"
 private const val TraktUrl = "https://trakt.tv"
 private const val SimklUrl = "https://simkl.com"
@@ -173,19 +172,13 @@ private fun LicensesAttributionsDetailsPanel(
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
             ) {
                 AttributionSection(
-                    title = stringResource(R.string.licenses_attributions_section_app)
-                ) {
-                    AttributionDetailRow(
-                        item = appLicenseItem(),
-                        modifier = Modifier.focusRequester(firstFocusRequester)
-                    )
-                }
-
-                AttributionSection(
                     title = stringResource(R.string.licenses_attributions_section_data)
                 ) {
-                    dataAttributionItems().forEach { item ->
-                        AttributionDetailRow(item = item)
+                    dataAttributionItems().forEachIndexed { index, item ->
+                        AttributionDetailRow(
+                            item = item,
+                            modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier
+                        )
                     }
                 }
 
@@ -348,13 +341,6 @@ private fun rememberUrlSvgPainter(url: String): Painter {
     }
     return rememberAsyncImagePainter(model = request)
 }
-
-@Composable
-private fun appLicenseItem() = LicenseAttributionItem(
-    title = stringResource(R.string.licenses_attributions_nuvio_title),
-    body = stringResource(R.string.licenses_attributions_nuvio_body),
-    url = NuvioRepositoryUrl
-)
 
 @Composable
 private fun dataAttributionItems() = listOf(

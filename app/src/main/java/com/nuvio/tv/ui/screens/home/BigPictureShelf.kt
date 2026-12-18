@@ -127,6 +127,7 @@ internal fun BigPictureCard(
     cornerRadius: Dp = TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale),
     focusedScale: Float = if (width > height) TvMediaRows.LANDSCAPE_FOCUS_SCALE else TvMediaRows.POSTER_FOCUS_SCALE,
     keepFocusAppearance: Boolean = false,
+    showBorder: Boolean = true,
     content: @Composable () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -162,13 +163,15 @@ internal fun BigPictureCard(
             contentAlignment = Alignment.Center
         ) {
             content()
-            Box(
-                Modifier.fillMaxSize().border(
-                    (scale * if (highlighted) 2f else 1.2f).dp,
-                    if (highlighted) Color.Transparent else Color.White.copy(alpha = 0.14f),
-                    shape
+            if (showBorder && !highlighted) {
+                Box(
+                    Modifier.fillMaxSize().border(
+                        (scale * 1.2f).dp,
+                        Color.White.copy(alpha = 0.14f),
+                        shape
+                    )
                 )
-            )
+            }
         }
     }
 }

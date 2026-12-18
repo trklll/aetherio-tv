@@ -98,7 +98,7 @@
 
     <string name="home_no_addons">Ingen addons installeret. Tilføj en for at komme i gang.</string>
     <string name="home_no_catalog_addons">Ingen katalog-addons installeret. Installer en katalog-addon for at se indhold.</string>
-    <string name="auth_notice_nuvio_logged_out">Du er blevet logget ud af Nuvio. Log venligst ind igen.</string>
+    <string name="auth_notice_nuvio_logged_out">Du er blevet logget ud af Aetherio TV. Log venligst ind igen.</string>
     <string name="auth_notice_trakt_logged_out">Du er blevet logget ud af Trakt. Tilslut venligst igen.</string>
     <string name="error_generic">Der opstod en fejl</string>
 
@@ -342,11 +342,8 @@
     <string name="about_licenses_attributions_subtitle">Datakilder, anerkendelser og Android-licenser</string>
     <string name="licenses_attributions_title">Licenser &amp; attributioner</string>
     <string name="licenses_attributions_subtitle">Dataleverandører, servicekreditter og Android-afspilningslicenser brugt af Aetherio TV.</string>
-    <string name="licenses_attributions_section_app">APP-LICENS</string>
     <string name="licenses_attributions_section_data">DATA &amp; TJENESTER</string>
     <string name="licenses_attributions_section_playback">ANDROID-AFSPILNINGSLICENSER</string>
-    <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
-    <string name="licenses_attributions_nuvio_body">Kildekode og licensvilkår er tilgængelige i projektets repository. Licenseret under GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="licenses_attributions_tmdb_body">Aetherio TV bruger TMDB API til film- og TV-metadata, artwork, trailere, cast, produktionsdetaljer, samlinger og anbefalinger. Dette produkt bruger TMDB API, men er ikke godkendt eller certificeret af TMDB.</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
@@ -501,12 +498,12 @@
     <string name="action_close">Luk</string>
 
     <string name="supporters_contributors_title">Støtter &amp; bidragydere</string>
-    <string name="supporters_contributors_subtitle">De mennesker der støtter Nuvio og bidrager til udviklingen på tværs af TV og mobil.</string>
+    <string name="supporters_contributors_subtitle">De mennesker der støtter projektet og bidrager til udviklingen på tværs af TV og mobil.</string>
     <string name="supporters_contributors_supporters_copy">Støtter og donatorer hjælper med at holde projektet i gang, finansiere infrastrukturen og skabe plads til ambitiøse funktioner.</string>
-    <string name="supporters_contributors_donate_copy">Nuvio vil forblive gratis og open source. Hvis du vil støtte projektet, kan du hjælpe med at dække tid og infrastrukturen bag det.</string>
-    <string name="supporters_contributors_donate_button">Donér til Nuvio</string>
+    <string name="supporters_contributors_donate_copy">Projektet vil forblive gratis og open source. Hvis du vil støtte projektet, kan du hjælpe med at dække tid og infrastrukturen bag det.</string>
+    <string name="supporters_contributors_donate_button">Donér til projektet</string>
     <string name="supporters_contributors_qr_title">Skan for at donere</string>
-    <string name="supporters_contributors_qr_subtitle">Åbn linket på din telefon for at støtte Nuvio.</string>
+    <string name="supporters_contributors_qr_subtitle">Åbn linket på din telefon for at støtte projektet.</string>
     <string name="supporters_contributors_qr_hint">Peg dit kamera mod QR-koden eller brug knappen nedenfor.</string>
     <string name="supporters_contributors_back_button">Tilbage til detaljer</string>
     <string name="supporters_tab">Støtter</string>
@@ -520,7 +517,7 @@
     <string name="sponsors_loading">Indlæser sponsorer…</string>
     <string name="sponsors_empty">Ingen sponsorer fundet endnu.</string>
     <string name="sponsors_error_title">Kunne ikke indlæse sponsorer</string>
-    <string name="sponsors_detail_copy">Sponsorer hjælper med at drive Nuvio fremad gennem støtte på tværs af de forskellige dele af udviklingen.</string>
+    <string name="sponsors_detail_copy">Sponsorer hjælper med at drive projektet fremad gennem støtte på tværs af de forskellige dele af udviklingen.</string>
     <string name="sponsors_channel_unavailable">Sponsorkanal utilgængelig.</string>
     <string name="sponsors_open_channel">Åbn sponsorkanal</string>
     <string name="contributors_loading">Indlæser GitHub-bidragydere…</string>
@@ -1223,7 +1220,7 @@
     <string name="profile_addons">addons</string>
     <string name="profile_plugins">plugins</string>
     <string name="profile_choose_avatar">Vælg avatar</string>
-    <string name="profile_custom_avatar_web_panel_note">Brugerdefinerede avatar-URL\'er kan konfigureres fra Nuvio-webpanelet.</string>
+    <string name="profile_custom_avatar_web_panel_note">Brugerdefinerede avatar-URL\'er kan konfigureres fra Aetherio TV-webpanelet.</string>
     <string name="profile_avatar_none_selected">Ingen avatar valgt</string>
     <string name="profile_avatar_focus_hint">Fokusér på en avatar for at se dens navn</string>
     <string name="profile_avatar_category_all">Alle</string>
@@ -1266,7 +1263,7 @@
     <string name="profile_pin_overlay_set_support">Denne PIN vil blive krævet, inden denne profil åbnes.</string>
     <string name="profile_pin_overlay_confirm_support">Gentag de samme 4 cifre for at afslutte opsætningen.</string>
     <string name="profile_pin_overlay_mismatch">PIN-koderne stemte ikke overens. Indtast en ny PIN igen.</string>
-    <string name="profile_pin_overlay_forgot_hint">Glemt PIN? Nulstil den fra din Nuvio-konto på Nuvio-webstedet.</string>
+    <string name="profile_pin_overlay_forgot_hint">Glemt PIN? Nulstil den fra din Aetherio TV-konto på Aetherio TV-webstedet.</string>
     <string name="profile_pin_overlay_back_hint">Tryk tilbage for at annullere</string>
 
     <!-- Essential addon setup wizard -->
@@ -1341,7 +1338,7 @@
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">P2P-streaming</string>
-    <string name="p2p_consent_body">Denne stream bruger peer-to-peer (P2P)-teknologi. Ved at aktivere P2P anerkender og accepterer du, at:\n\n\u2022 Din IP-adresse vil være synlig for andre peers i netværket\n\u2022 Du er eneansvarlig for det indhold, du tilgår\n\u2022 Du bekræfter, at du har den lovlige ret til at streame dette indhold i din jurisdiktion\n\u2022 Nuvio hoster, distribuerer eller kontrollerer ikke noget P2P-indhold\n\u2022 Nuvio er ikke ansvarlig for eventuelle juridiske konsekvenser som følge af din brug af P2P-streaming\n\nDu bruger denne funktion udelukkende på eget ansvar. P2P kan deaktiveres når som helst i Indstillinger.</string>
+    <string name="p2p_consent_body">Denne stream bruger peer-to-peer (P2P)-teknologi. Ved at aktivere P2P anerkender og accepterer du, at:\n\n\u2022 Din IP-adresse vil være synlig for andre peers i netværket\n\u2022 Du er eneansvarlig for det indhold, du tilgår\n\u2022 Du bekræfter, at du har den lovlige ret til at streame dette indhold i din jurisdiktion\n\u2022 Aetherio TV hoster, distribuerer eller kontrollerer ikke noget P2P-indhold\n\u2022 Aetherio TV er ikke ansvarlig for eventuelle juridiske konsekvenser som følge af din brug af P2P-streaming\n\nDu bruger denne funktion udelukkende på eget ansvar. P2P kan deaktiveres når som helst i Indstillinger.</string>
     <string name="p2p_consent_enable">Aktivér P2P</string>
     <string name="p2p_consent_cancel">Annullér</string>
     <string name="settings_p2p_title">P2P-streaming</string>
@@ -1790,7 +1787,7 @@
     <string name="catalog_see_all_empty_title">Ingen indhold tilgængeligt</string>
     <string name="catalog_see_all_empty_subtitle">Prøv et andet katalog, eller kom tilbage senere</string>
 
-    <string name="layout_selection_welcome">Velkommen til Nuvio</string>
+    <string name="layout_selection_welcome">Velkommen til Aetherio TV</string>
     <string name="layout_selection_subtitle">Vælg dit startskærm-layout</string>
     <string name="layout_selection_continue">Fortsæt</string>
 
@@ -1801,7 +1798,7 @@
     <string name="update_unknown_sources">Tillad installationer fra ukendte kilder for at fortsætte.</string>
     <!-- AccountScreen -->
     <string name="account_title">Konto</string>
-    <string name="account_sign_in_description">Log ind for at synkronisere dit bibliotek, se-fremskridt, addons og plugins på tværs af enheder. Bibliotekssynkronisering bruger Nuvio Sync, når Trakt ikke er tilsluttet, og se-fremskridt kan bruge enten Trakt eller Nuvio Sync.</string>
+    <string name="account_sign_in_description">Log ind for at synkronisere dit bibliotek, se-fremskridt, addons og plugins på tværs af enheder. Bibliotekssynkronisering bruger Aetherio TV Sync, når Trakt ikke er tilsluttet, og se-fremskridt kan bruge enten Trakt eller Aetherio TV Sync.</string>
     <string name="account_sync_code_title">Synkroniseringskode</string>
     <string name="account_sync_code_description">Synkroniser på tværs af enheder uden at oprette en konto.</string>
     <string name="account_linked_devices">Tilknyttede enheder (%1$d)</string>
@@ -1967,7 +1964,7 @@
     <string name="cd_preview">Forhåndsvisning</string>
     <string name="cd_test">Test</string>
     <string name="cd_unlink">Fjern tilknytning</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Aetherio TV</string>
     <string name="cd_trakt_logo">Trakt-logo</string>
     <string name="cd_trakt_qr">Trakt-aktiverings-QR</string>
     <string name="cd_imdb">IMDb</string>
@@ -1978,7 +1975,7 @@
     <string name="cd_expand">Udvid %1$s</string>
     <string name="cd_collapse">Skjul %1$s</string>
     <string name="cd_qr_login">QR-loginkode</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">Aetherio TV</string>
 
     <string name="debug_signin_success">Logget ind</string>
     <string name="debug_generate_description">Debug-genereret %1$s element nr. %2$d</string>

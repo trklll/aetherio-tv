@@ -47,7 +47,6 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.localizedMembershipTitle
-import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.LocalStartupLoadingState
@@ -61,11 +60,6 @@ import com.nuvio.tv.core.tracking.supportsMembershipFor
 import com.nuvio.tv.data.local.StartupAuthNotice
 import com.nuvio.tv.ui.components.posteroptions.TrackingRemovalConfirmationDialog
 import kotlinx.coroutines.delay
-
-private data class HomePosterOptionsTarget(
-    val item: MetaPreview,
-    val addonBaseUrl: String
-)
 
 private const val HOME_STABLE_GATE_TIMEOUT_MS = 5_000L
 
@@ -125,7 +119,6 @@ fun HomeScreen(
     var homeStableGateReleased by rememberSaveable { mutableStateOf(false) }
     // Track that catalog loading has started at least once (isLoading went true→false).
     var catalogLoadingStarted by rememberSaveable { mutableStateOf(false) }
-    var posterOptionsTarget by remember { mutableStateOf<HomePosterOptionsTarget?>(null) }
 
     // Notify ViewModel of locale changes after activity recreation
     LaunchedEffect(Unit) {
@@ -140,13 +133,6 @@ fun HomeScreen(
     val isCatalogItemWatched: (MetaPreview) -> Boolean = remember {
         { item: MetaPreview -> latestMovieWatchedStatus.value[homeItemStatusKey(item.id, item.apiType)] == true }
     }
-    val onCatalogItemLongPress: (MetaPreview, String) -> Unit = remember {
-        { item, addonBaseUrl ->
-            posterOptionsTarget = HomePosterOptionsTarget(item, addonBaseUrl)
-            viewModel.refreshPosterLibraryStatus(item)
-        }
-    }
-
     val onNavigateToDetailStable = remember(onNavigateToDetail) { onNavigateToDetail }
     val onContinueWatchingClickStable = remember(onContinueWatchingClick) { onContinueWatchingClick }
     val onContinueWatchingStartFromBeginningStable = remember(onContinueWatchingStartFromBeginning) { onContinueWatchingStartFromBeginning }
@@ -235,8 +221,7 @@ fun HomeScreen(
                     onNavigateToCatalogSeeAll = onNavigateToCatalogSeeAllStable,
                     onNavigateToFolderDetail = onNavigateToFolderDetailStable,
                     onOpenPlatform = onOpenPlatform,
-                    isCatalogItemWatched = isCatalogItemWatched,
-                    onCatalogItemLongPress = onCatalogItemLongPress
+                    isCatalogItemWatched = isCatalogItemWatched
                 )
             }
         }
@@ -274,47 +259,6 @@ fun HomeScreen(
         }
     }
 
-    val selectedPoster = posterOptionsTarget
-    if (selectedPoster != null) {
-        val item = selectedPoster.item
-        val statusKey = homeItemStatusKey(item.id, item.apiType)
-        val isMovie = item.apiType.equals("movie", ignoreCase = true)
-        val isSeries = item.apiType.equals("series", ignoreCase = true) ||
-            item.apiType.equals("tv", ignoreCase = true) ||
-            item.apiType.equals("anime", ignoreCase = true)
-        HomePosterOptionsDialog(
-            title = item.name,
-            isInLibrary = uiState.posterLibraryMembership[statusKey] == true,
-            isLibraryPending = statusKey in uiState.posterLibraryPending,
-            showManageLists = uiState.librarySourceMode != LibrarySourceMode.LOCAL,
-            isMovie = isMovie,
-            isSeries = isSeries,
-            isWatched = movieWatchedStatus[statusKey] == true,
-            isWatchedPending = statusKey in uiState.movieWatchedPending,
-            onDismiss = { posterOptionsTarget = null },
-            onDetails = {
-                onNavigateToDetail(item.id, item.apiType, selectedPoster.addonBaseUrl)
-                posterOptionsTarget = null
-            },
-            onToggleLibrary = {
-                if (uiState.librarySourceMode != LibrarySourceMode.LOCAL) {
-                    viewModel.openPosterListPicker(item, selectedPoster.addonBaseUrl)
-                } else {
-                    viewModel.togglePosterLibrary(item, selectedPoster.addonBaseUrl)
-                }
-                posterOptionsTarget = null
-            },
-            onToggleWatched = {
-                if (isMovie) {
-                    viewModel.togglePosterMovieWatched(item)
-                } else {
-                    viewModel.togglePosterSeriesWatched(item)
-                }
-                posterOptionsTarget = null
-            }
-        )
-    }
-
     if (uiState.showPosterListPicker) {
         val localTab = LibraryListTab(
             key = LOCAL_LIBRARY_LIST_KEY,
@@ -345,90 +289,6 @@ fun HomeScreen(
             onConfirm = viewModel::confirmPosterListPickerRemoval,
             onDismiss = viewModel::cancelPosterListPickerRemoval
         )
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun HomePosterOptionsDialog(
-    title: String,
-    isInLibrary: Boolean,
-    isLibraryPending: Boolean,
-    showManageLists: Boolean,
-    isMovie: Boolean,
-    isSeries: Boolean = false,
-    isWatched: Boolean,
-    isWatchedPending: Boolean,
-    onDismiss: () -> Unit,
-    onDetails: () -> Unit,
-    onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
-) {
-    val primaryFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        primaryFocusRequester.requestFocus()
-    }
-
-    NuvioDialog(
-        onDismiss = onDismiss,
-        title = title,
-        subtitle = stringResource(R.string.home_poster_dialog_subtitle)
-    ) {
-        Button(
-            onClick = onDetails,
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(primaryFocusRequester),
-            colors = ButtonDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                contentColor = NuvioTheme.colors.TextPrimary
-            )
-        ) {
-            Text(stringResource(R.string.cw_action_go_to_details))
-        }
-
-        Button(
-            onClick = onToggleLibrary,
-            enabled = !isLibraryPending,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                contentColor = NuvioTheme.colors.TextPrimary
-            )
-        ) {
-            Text(
-                if (showManageLists) {
-                    stringResource(R.string.library_manage_lists)
-                } else {
-                    if (isInLibrary) {
-                        stringResource(R.string.hero_remove_from_library)
-                    } else {
-                        stringResource(R.string.hero_add_to_library)
-                    }
-                }
-            )
-        }
-
-        if (isMovie || isSeries) {
-            Button(
-                onClick = onToggleWatched,
-                enabled = !isWatchedPending,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.BackgroundCard,
-                    contentColor = NuvioTheme.colors.TextPrimary
-                )
-            ) {
-                Text(
-                    if (isWatched) {
-                        stringResource(R.string.hero_mark_unwatched)
-                    } else {
-                        stringResource(R.string.hero_mark_watched)
-                    }
-                )
-            }
-        }
     }
 }
 

@@ -4,11 +4,10 @@ package com.nuvio.tv.ui.screens.library
 
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 import com.nuvio.tv.ui.components.TvMediaRows
+import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 
 import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +44,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.LocalMovies
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,14 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -87,12 +82,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.nuvio.tv.LocalContentFocusRequester
 import com.nuvio.tv.R
 import com.nuvio.tv.bigPictureRailFocusTarget
@@ -575,42 +568,24 @@ private fun LibraryPoster(
     requester: FocusRequester?,
     onClick: () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val zoom by animateFloatAsState(if (focused) TvMediaRows.POSTER_FOCUS_SCALE else 1f, tween(180), label = "Library poster focus")
-    val shape = RoundedCornerShape(12.dp * scale)
-    Column(Modifier.zIndex(if (focused) 1f else 0f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.fillMaxWidth().height(TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale)).bigPictureRailFocusTarget(requester)
-                .onFocusChanged { focused = it.isFocused }
-                .graphicsLayer { scaleX = zoom; scaleY = zoom }
-                .clip(shape).background(Color(0xFF1C1C1E))
-                .semantics { contentDescription = item.title }
-                .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center
+    val rating = remember(locale, item.rating) {
+        item.rating?.let { NumberFormat.getNumberInstance(locale).format(it / 2.0) }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BigPictureCard(
+            width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+            height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
+            scale = scale,
+            modifier = Modifier.bigPictureRailFocusTarget(requester),
+            showBorder = false,
+            onClick = onClick
         ) {
-            var failed by remember(item.poster) { mutableStateOf(false) }
-            if (item.poster.isNullOrBlank() || failed) {
-                LibraryText(item.title, 17, scale, Color.White.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(18.dp * scale), align = TextAlign.Center)
-            } else {
-                AsyncImage(item.poster, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { failed = true })
-            }
-            Box(Modifier.matchParentSize().border(BorderStroke(2.dp * scale,
-                if (focused) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.15f)), shape))
-            val rating = item.rating
-            if (rating != null) {
-                val formatted = remember(locale, rating) { NumberFormat.getNumberInstance(locale).format(rating / 2.0) }
-                Row(
-                    Modifier.align(Alignment.TopEnd).padding(10.dp * scale)
-                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(100.dp))
-                        .padding(horizontal = 8.dp * scale, vertical = 4.dp * scale),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp * scale),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.Star, null, Modifier.size(14.dp * scale), tint = Color.White)
-                    LibraryText(formatted, 14, scale, weight = FontWeight.ExtraBold)
-                }
-            }
+            BigPictureMediaArtwork(
+                artwork = item.poster,
+                title = item.title,
+                scale = scale,
+                rating = rating
+            )
         }
         LibraryText(item.title, 16, scale, Color.White.copy(alpha = 0.85f),
             modifier = Modifier.padding(top = 15.dp * scale), singleLine = true, align = TextAlign.Center)
@@ -619,8 +594,12 @@ private fun LibraryPoster(
 
 @Composable
 private fun LibraryPosterPlaceholder(scale: Float) {
-    Box(Modifier.fillMaxWidth().height(TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale))
-        .background(Color(0xFF303030), RoundedCornerShape(12.dp * scale)))
+    Box(
+        Modifier
+            .width(TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale))
+            .height(TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale))
+            .background(Color(0xFF303030), RoundedCornerShape(TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale)))
+    )
 }
 
 @Composable

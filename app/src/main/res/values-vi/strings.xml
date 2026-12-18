@@ -98,7 +98,7 @@
 
     <string name="home_no_addons">Chưa cài đặt tiện ích nào. Thêm một tiện ích để bắt đầu.</string>
     <string name="home_no_catalog_addons">Chưa cài đặt tiện ích danh mục nào. Cài đặt tiện ích danh mục để xem nội dung.</string>
-    <string name="auth_notice_nuvio_logged_out">Bạn đã đăng xuất khỏi Nuvio. Vui lòng đăng nhập lại.</string>
+    <string name="auth_notice_nuvio_logged_out">Bạn đã đăng xuất khỏi Aetherio TV. Vui lòng đăng nhập lại.</string>
     <string name="auth_notice_trakt_logged_out">Bạn đã đăng xuất khỏi Trakt. Vui lòng kết nối lại.</string>
     <string name="error_generic">Đã xảy ra lỗi</string>
 
@@ -422,21 +422,18 @@
     <string name="update_channel_beta_description">Cập nhật sớm, có thể còn lỗi, làm hỏng tính năng hoặc hoạt động không như mong đợi.</string>
     <string name="about_privacy_policy">Chính sách quyền riêng tư</string>
     <string name="about_privacy_policy_subtitle">Xem chính sách quyền riêng tư của chúng tôi</string>
-    <string name="support_nuvio_name">Tài trợ Nuvio</string>
-    <string name="about_supporters_contributors">Tài trợ Nuvio</string>
+    <string name="support_nuvio_name">Tài trợ dự án</string>
+    <string name="about_supporters_contributors">Tài trợ dự án</string>
     <string name="about_supporters_contributors_subtitle">Tài trợ dự án và xem danh sách ghi nhận những người đóng góp</string>
     <string name="about_licenses_attributions">Giấy phép &amp; Ghi công</string>
     <string name="about_licenses_attributions_subtitle">Nguồn dữ liệu, lời cảm ơn và giấy phép Android</string>
     <string name="licenses_attributions_title">Giấy phép &amp; Ghi công</string>
     <string name="licenses_attributions_subtitle">Nhà cung cấp dữ liệu, ghi nhận dịch vụ và giấy phép phát lại Android được Aetherio TV sử dụng.</string>
-    <string name="licenses_attributions_section_app">GIẤY PHÉP ỨNG DỤNG</string>
     <string name="licenses_attributions_section_data">DỮ LIỆU &amp; DỊCH VỤ</string>
     <string name="licenses_attributions_section_playback">GIẤY PHÉP PHÁT LẠI TRÊN ANDROID</string>
     <string name="licenses_attributions_section_ui">THƯ VIỆN GIAO DIỆN NGƯỜI DÙNG</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">Dùng cho hiệu ứng làm mờ nền. Được tạo bởi Chris Banes. Được cấp phép theo Giấy phép Apache, Phiên bản 2.0.</string>
-    <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
-    <string name="licenses_attributions_nuvio_body">Mã nguồn và các điều khoản cấp phép có sẵn trong kho lưu trữ của dự án. Phần mềm được cấp phép theo Giấy phép Công cộng GNU phiên bản 3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="licenses_attributions_tmdb_body">Aetherio TV sử dụng API TMDB để lấy dữ liệu phim và TV, ảnh hiển thị, trailer, diễn viên, thông tin sản xuất, bộ sưu tập và đề xuất. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác thực hoặc chứng nhận.</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
@@ -655,20 +652,20 @@
     <string name="action_close">Đóng</string>
 
     <string name="supporters_contributors_title">Người tài trợ &amp; Người đóng góp</string>
-    <string name="supporters_contributors_subtitle">Những người tài trợ Nuvio và những người đóng góp xây dựng ứng dụng trên TV và thiết bị di động.</string>
+    <string name="supporters_contributors_subtitle">Những người tài trợ dự án và những người đóng góp xây dựng ứng dụng trên TV và thiết bị di động.</string>
     <string name="supporters_contributors_supporters_copy">Những người tài trợ và quyên góp giúp dự án tiếp tục phát triển, tài trợ cho cơ sở hạ tầng và tạo điều kiện để triển khai những tính năng đầy tham vọng.</string>
-    <string name="supporters_contributors_donate_copy">Nuvio sẽ luôn miễn phí và là mã nguồn mở. Nếu bạn muốn tài trợ dự án, bạn có thể góp phần trang trải thời gian và cơ sở hạ tầng cần thiết để duy trì dự án.</string>
+    <string name="supporters_contributors_donate_copy">Dự án sẽ luôn miễn phí và là mã nguồn mở. Nếu bạn muốn tài trợ dự án, bạn có thể góp phần trang trải thời gian và cơ sở hạ tầng cần thiết để duy trì dự án.</string>
     <string name="supporters_contributors_donation_progress_title">Máy chủ và bảo trì trong tháng này</string>
     <string name="supporters_contributors_donation_progress_complete">Đã đủ. Khoản tài trợ bổ sung hiện được dành cho việc phát triển.</string>
     <string name="supporters_contributors_donation_progress_remaining">Sau khi đạt 100%, khoản tài trợ bổ sung sẽ được dành cho việc phát triển.</string>
     <string name="supporters_contributors_loading_donation_progress">Đang tải tiến độ tài trợ…</string>
-    <string name="supporters_contributors_donate_button">Quyên góp cho Nuvio</string>
+    <string name="supporters_contributors_donate_button">Quyên góp cho dự án</string>
     <string name="supporters_contributors_qr_title">Quét để quyên góp</string>
-    <string name="supporters_contributors_qr_subtitle">Mở liên kết trên điện thoại của bạn để tài trợ Nuvio.</string>
+    <string name="supporters_contributors_qr_subtitle">Mở liên kết trên điện thoại của bạn để tài trợ dự án.</string>
     <string name="supporters_contributors_qr_hint">Hướng camera vào mã QR hoặc sử dụng nút bên dưới.</string>
     <string name="supporters_contributors_back_button">Quay lại chi tiết</string>
-    <string name="supporter_membership_title">Gói thành viên của người tài trợ Nuvio</string>
-    <string name="supporter_membership_description">Việc tài trợ Nuvio giúp chi trả cho cơ sở hạ tầng và hoạt động phát triển liên tục, đồng thời duy trì trải nghiệm cốt lõi miễn phí cho mọi người.</string>
+    <string name="supporter_membership_title">Gói thành viên của người tài trợ dự án</string>
+    <string name="supporter_membership_description">Việc tài trợ dự án giúp chi trả cho cơ sở hạ tầng và hoạt động phát triển liên tục, đồng thời duy trì trải nghiệm cốt lõi miễn phí cho mọi người.</string>
     <string name="supporter_membership_view">Xem gói thành viên</string>
     <string name="supporter_membership_manage">Quản lý gói thành viên</string>
     <string name="supporter_membership_refresh">Làm mới</string>
@@ -681,7 +678,7 @@
     <string name="supporter_membership_tier_supporter">Người tài trợ</string>
     <string name="supporter_membership_tier_supporter_plus">Người tài trợ cao cấp</string>
     <string name="supporter_membership_connected_title">Patreon đã được kết nối</string>
-    <string name="supporter_membership_connected_description">Không tìm thấy gói Nuvio đang hoạt động nào trên tài khoản Patreon này. Vui lòng xem các tùy chọn hiện có hoặc làm mới sau khi thay đổi gói thành viên Patreon.</string>
+    <string name="supporter_membership_connected_description">Không tìm thấy gói dự án đang hoạt động nào trên tài khoản Patreon này. Vui lòng xem các tùy chọn hiện có hoặc làm mới sau khi thay đổi gói thành viên Patreon.</string>
     <string name="supporter_membership_scan_support">Quét để xem gói thành viên</string>
     <string name="supporter_membership_scan_support_description">Mở trang Gói thành viên của người tài trợ trên điện thoại của bạn.</string>
     <string name="supporter_membership_scan_manage">Quét để quản lý gói thành viên</string>
@@ -696,13 +693,13 @@
     <string name="supporters_no_message">Không có tin nhắn đã chia sẻ.</string>
     <string name="supporters_level_supporter">Người tài trợ</string>
     <string name="supporters_level_supporter_plus">Người tài trợ cao cấp</string>
-    <string name="supporters_since">Đã tài trợ Nuvio từ %1$s</string>
-    <string name="supporters_since_unknown">Tự hào tài trợ Nuvio</string>
+    <string name="supporters_since">Đã tài trợ dự án từ %1$s</string>
+    <string name="supporters_since_unknown">Tự hào tài trợ dự án</string>
     <string name="supporters_open_donations">Mở trang quyên góp</string>
     <string name="sponsors_loading">Đang tải danh sách nhà tài trợ…</string>
     <string name="sponsors_empty">Không tìm thấy nhà tài trợ nào.</string>
     <string name="sponsors_error_title">Không thể tải danh sách nhà tài trợ</string>
-    <string name="sponsors_detail_copy">Nhà tài trợ giúp Nuvio phát triển thông qua sự hỗ trợ nhiều khía cạnh khác nhau trong quá trình phát triển.</string>
+    <string name="sponsors_detail_copy">Nhà tài trợ giúp dự án phát triển thông qua sự hỗ trợ nhiều khía cạnh khác nhau trong quá trình phát triển.</string>
     <string name="sponsors_channel_unavailable">Kênh nhà tài trợ không có sẵn.</string>
     <string name="sponsors_open_channel">Mở kênh nhà tài trợ</string>
     <string name="contributors_loading">Đang tải danh sách người đóng góp trên GitHub…</string>
@@ -1636,11 +1633,11 @@
     <string name="profile_addons">tiện ích</string>
     <string name="profile_plugins">trình mở rộng</string>
     <string name="profile_choose_avatar">Chọn Ảnh đại diện</string>
-    <string name="profile_custom_avatar_web_panel_note">URL ảnh đại diện tùy chỉnh có thể được cấu hình tại bảng điều khiển web Nuvio.</string>
+    <string name="profile_custom_avatar_web_panel_note">URL ảnh đại diện tùy chỉnh có thể được cấu hình tại bảng điều khiển web Aetherio TV.</string>
     <string name="profile_editor_tab_avatar">Ảnh đại diện</string>
     <string name="profile_editor_tab_background">Hình nền</string>
     <string name="profile_choose_background">Chọn hình nền hồ sơ</string>
-    <string name="profile_background_member_note">URL hình nền tùy chỉnh có thể được cấu hình từ bảng điều khiển web Nuvio.</string>
+    <string name="profile_background_member_note">URL hình nền tùy chỉnh có thể được cấu hình từ bảng điều khiển web Aetherio TV.</string>
     <string name="profile_background_normal">Mặc định</string>
     <string name="profile_background_custom">Tùy chỉnh</string>
     <string name="profile_avatar_none_selected">Chưa chọn ảnh đại diện</string>
@@ -1708,7 +1705,7 @@
     <string name="profile_pin_overlay_set_support">Mã PIN này sẽ được yêu cầu trước khi mở hồ sơ này.</string>
     <string name="profile_pin_overlay_confirm_support">Nhập lại 4 chữ số để hoàn tất thiết lập.</string>
     <string name="profile_pin_overlay_mismatch">Mã PIN không khớp. Nhập lại mã PIN mới.</string>
-    <string name="profile_pin_overlay_forgot_hint">Quên mã PIN? Vui lòng đặt lại mã PIN từ tài khoản Nuvio trên trang web Nuvio.</string>
+    <string name="profile_pin_overlay_forgot_hint">Quên mã PIN? Vui lòng đặt lại mã PIN từ tài khoản Aetherio TV trên trang web Aetherio TV.</string>
     <string name="profile_pin_overlay_back_hint">Nhấn quay lại để hủy</string>
 
     <!-- Essential addon setup wizard -->
@@ -1789,7 +1786,7 @@
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">Phát luồng P2P</string>
-    <string name="p2p_consent_body">Luồng phát này sử dụng công nghệ ngang hàng (P2P)\n\nKhi bật P2P, bạn xác nhận và đồng ý rằng:\n\n• Địa chỉ IP của bạn sẽ hiển thị với các người dùng ngang hàng khác trong mạng.\n• Bạn tự chịu trách nhiệm về nội dung mình truy cập.\n• Bạn xác nhận mình có quyền hợp pháp để phát nội dung này tại khu vực của mình.\n• Nuvio không lưu trữ, phân phối hoặc kiểm soát bất kỳ nội dung P2P nào.\n• Nuvio không chịu trách nhiệm cho bất kỳ hậu quả pháp lý nào phát sinh từ việc sử dụng P2P.\n\nBạn tự chịu mọi rủi ro khi sử dụng tính năng này. Có thể tắt P2P bất cứ lúc nào trong phần Cài đặt</string>
+    <string name="p2p_consent_body">Luồng phát này sử dụng công nghệ ngang hàng (P2P)\n\nKhi bật P2P, bạn xác nhận và đồng ý rằng:\n\n• Địa chỉ IP của bạn sẽ hiển thị với các người dùng ngang hàng khác trong mạng.\n• Bạn tự chịu trách nhiệm về nội dung mình truy cập.\n• Bạn xác nhận mình có quyền hợp pháp để phát nội dung này tại khu vực của mình.\n• Aetherio TV không lưu trữ, phân phối hoặc kiểm soát bất kỳ nội dung P2P nào.\n• Aetherio TV không chịu trách nhiệm cho bất kỳ hậu quả pháp lý nào phát sinh từ việc sử dụng P2P.\n\nBạn tự chịu mọi rủi ro khi sử dụng tính năng này. Có thể tắt P2P bất cứ lúc nào trong phần Cài đặt</string>
     <string name="p2p_consent_enable">Bật P2P</string>
     <string name="p2p_consent_cancel">Hủy</string>
     <string name="settings_p2p_title">Phát luồng P2P</string>
@@ -2261,8 +2258,8 @@
     <string name="official_server_description">Bạn sẽ bị đăng xuất khỏi máy chủ tùy chỉnh và ứng dụng sẽ khởi động lại với dịch vụ chính thức.</string>
     <string name="official_server_action">Sử dụng máy chủ chính thức</string>
     <string name="custom_server_error_invalid_url">Nhập URL Backend HTTP hoặc HTTPS hợp lệ.</string>
-    <string name="custom_server_error_official_active">api.nuvio.tv là máy chủ chính thức và đã được chọn.</string>
-    <string name="custom_server_error_official_available">api.nuvio.tv là máy chủ chính thức. Vui lòng đóng hộp thoại này và chọn “Sử dụng máy chủ chính thức” để chuyển trở lại.</string>
+    <string name="custom_server_error_official_active">Aetherio TV API là máy chủ chính thức và đã được chọn.</string>
+    <string name="custom_server_error_official_available">Aetherio TV API là máy chủ chính thức. Vui lòng đóng hộp thoại này và chọn “Sử dụng máy chủ chính thức” để chuyển trở lại.</string>
     <string name="custom_server_error_connection">Không thể tiếp cận điểm cuối phát hiện. Vui lòng kiểm tra lại URL và trạng thái hoạt động của máy chủ.</string>
     <string name="custom_server_error_http">Điểm cuối phát hiện đã trả về HTTP %1$d.</string>
     <string name="custom_server_error_response_too_large">Tài liệu khám phá có kích thước vượt quá giới hạn cho phép.</string>
@@ -2384,7 +2381,7 @@
     <string name="catalog_see_all_empty_title">Không có mục nào</string>
     <string name="catalog_see_all_empty_subtitle">Thử danh mục khác hoặc quay lại sau</string>
 
-    <string name="layout_selection_welcome">Chào mừng đến Nuvio</string>
+    <string name="layout_selection_welcome">Chào mừng đến Aetherio TV</string>
     <string name="layout_selection_subtitle">Chọn bố cục màn hình chính</string>
     <string name="layout_selection_continue">Tiếp tục</string>
 
@@ -2401,7 +2398,7 @@
     <string name="update_unknown_sources">Cho phép cài đặt từ nguồn không xác định để tiếp tục.</string>
     <!-- AccountScreen -->
     <string name="account_title">Tài khoản</string>
-    <string name="account_sign_in_description">Đăng nhập để đồng bộ thư viện, tiến trình xem, tiện ích và trình mở rộng trên các thiết bị. Tính năng đồng bộ thư viện sử dụng Đồng bộ Nuvio khi chưa kết nối Trakt, còn tiến trình xem có thể sử dụng Trakt hoặc Đồng bộ Nuvio.</string>
+    <string name="account_sign_in_description">Đăng nhập để đồng bộ thư viện, tiến trình xem, tiện ích và trình mở rộng trên các thiết bị. Tính năng đồng bộ thư viện sử dụng Đồng bộ Aetherio TV khi chưa kết nối Trakt, còn tiến trình xem có thể sử dụng Trakt hoặc Đồng bộ Aetherio TV.</string>
     <string name="account_sync_code_title">Mã đồng bộ</string>
     <string name="account_sync_code_description">Đồng bộ giữa các thiết bị mà không cần tạo tài khoản.</string>
     <string name="account_linked_devices">Thiết bị đã liên kết (%1$d)</string>
@@ -2579,7 +2576,7 @@
     <string name="cd_trailer_controls">Nút điều khiển trailer</string>
     <string name="cd_seek_bar">Thanh tua</string>
     <string name="cd_unlink">Hủy liên kết</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Aetherio TV</string>
     <string name="cd_trakt_logo">Logo Trakt</string>
     <string name="cd_trakt_qr">Mã QR kích hoạt Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2591,7 +2588,7 @@
     <string name="cd_expand">Mở rộng %1$s</string>
     <string name="cd_collapse">Thu gọn %1$s</string>
     <string name="cd_qr_login">Mã QR đăng nhập</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">Aetherio TV</string>
 
     <string name="debug_signin_success">Đăng nhập thành công</string>
     <string name="debug_generate_description">Mục %1$s được tạo để gỡ lỗi #%2$d</string>

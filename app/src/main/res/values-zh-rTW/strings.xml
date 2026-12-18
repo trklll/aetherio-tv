@@ -98,7 +98,7 @@
 
     <string name="home_no_addons">未安裝擴充套件。請新增一個以開始使用。</string>
     <string name="home_no_catalog_addons">未安裝目錄擴充套件。請安裝目錄擴充套件以瀏覽內容。</string>
-    <string name="auth_notice_nuvio_logged_out">您已登出 Nuvio。請重新登入。</string>
+    <string name="auth_notice_nuvio_logged_out">您已登出 Aetherio TV。請重新登入。</string>
     <string name="auth_notice_trakt_logged_out">您已登出 Trakt。請重新連線。</string>
     <string name="error_generic">發生錯誤</string>
 
@@ -403,21 +403,18 @@
     <string name="update_channel_beta_description">早期更新，可能包含錯誤、破壞功能或出現異常行為。</string>
     <string name="about_privacy_policy">隱私權政策</string>
     <string name="about_privacy_policy_subtitle">檢視我們的隱私權政策</string>
-    <string name="support_nuvio_name">支持 Nuvio</string>
-    <string name="about_supporters_contributors">支持 Nuvio</string>
+    <string name="support_nuvio_name">支持 該專案</string>
+    <string name="about_supporters_contributors">支持 該專案</string>
     <string name="about_supporters_contributors_subtitle">支持專案並查看社群致謝</string>
     <string name="about_licenses_attributions">授權與出處</string>
     <string name="about_licenses_attributions_subtitle">資料來源、致謝與 Android 授權</string>
     <string name="licenses_attributions_title">授權與出處</string>
     <string name="licenses_attributions_subtitle">Aetherio TV 使用的資料提供者、服務致謝與 Android 播放授權。</string>
-    <string name="licenses_attributions_section_app">應用程式授權</string>
     <string name="licenses_attributions_section_data">資料與服務</string>
     <string name="licenses_attributions_section_playback">Android 播放授權</string>
     <string name="licenses_attributions_section_ui">UI 函式庫</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">用於背景模糊效果。由 Chris Banes 建立。基於 Apache License, Version 2.0 授權。</string>
-    <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
-    <string name="licenses_attributions_nuvio_body">原始碼和授權條款可在專案倉庫中取得。基於 GNU General Public License v3.0 授權。</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="licenses_attributions_tmdb_body">Aetherio TV 使用 TMDB API 獲取電影和電視節目的中繼資料、美術圖、預告片、演員、製作細節、收藏和推薦內容。本產品使用 TMDB API，但未經 TMDB 認可或認證。</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
@@ -633,21 +630,21 @@
     <string name="action_back">返回</string>
     <string name="action_close">關閉</string>
 
-    <string name="supporters_contributors_title">支持 Nuvio</string>
-    <string name="supporters_contributors_subtitle">支持 Nuvio 的人們，以及在電視和行動裝置上共同建構的貢獻者。</string>
+    <string name="supporters_contributors_title">支持 該專案</string>
+    <string name="supporters_contributors_subtitle">支持 該專案 的人們，以及在電視和行動裝置上共同建構的貢獻者。</string>
     <string name="supporters_contributors_supporters_copy">支持者和捐贈者幫助專案持續推進，資助基礎設施，並為雄心勃勃的功能創造空間。</string>
-    <string name="supporters_contributors_donate_copy">Nuvio 將保持免費和開源。如果您想支持專案，可以幫助支付其背後的時間和基礎設施費用。</string>
+    <string name="supporters_contributors_donate_copy">該專案 將保持免費和開源。如果您想支持專案，可以幫助支付其背後的時間和基礎設施費用。</string>
     <string name="supporters_contributors_donation_progress_title">本月的伺服器與維護</string>
     <string name="supporters_contributors_donation_progress_complete">已覆蓋。額外的支持現在用於開發。</string>
     <string name="supporters_contributors_donation_progress_remaining">達到 100% 後，額外的支持將用於開發。</string>
     <string name="supporters_contributors_loading_donation_progress">正在載入資金進度...</string>
-    <string name="supporters_contributors_donate_button">支持 Nuvio</string>
+    <string name="supporters_contributors_donate_button">支持 該專案</string>
     <string name="supporters_contributors_qr_title">掃描以支持</string>
-    <string name="supporters_contributors_qr_subtitle">在手機上開啟連結以支持 Nuvio。</string>
+    <string name="supporters_contributors_qr_subtitle">在手機上開啟連結以支持 該專案。</string>
     <string name="supporters_contributors_qr_hint">將相機對準 QR 碼或使用下方的按鈕。</string>
     <string name="supporters_contributors_back_button">返回詳情</string>
-    <string name="supporter_membership_title">Nuvio 支持者會員</string>
-    <string name="supporter_membership_description">支持 Nuvio 有助於支付基礎設施和持續開發的費用，同時讓核心體驗對所有人保持免費。</string>
+    <string name="supporter_membership_title">該專案 支持者會員</string>
+    <string name="supporter_membership_description">支持 該專案 有助於支付基礎設施和持續開發的費用，同時讓核心體驗對所有人保持免費。</string>
     <string name="supporter_membership_view">檢視會員</string>
     <string name="supporter_membership_manage">管理會員</string>
     <string name="supporter_membership_refresh">重新整理</string>
@@ -660,7 +657,7 @@
     <string name="supporter_membership_tier_supporter">支持者</string>
     <string name="supporter_membership_tier_supporter_plus">支持者 Plus</string>
     <string name="supporter_membership_connected_title">Patreon 已連線</string>
-    <string name="supporter_membership_connected_description">在此 Patreon 帳戶上未找到有效的 Nuvio 會員等級。檢視可用選項，或在變更 Patreon 會員後重新整理。</string>
+    <string name="supporter_membership_connected_description">在此 Patreon 帳戶上未找到有效的 該專案 會員等級。檢視可用選項，或在變更 Patreon 會員後重新整理。</string>
     <string name="supporter_membership_scan_support">掃描以檢視會員</string>
     <string name="supporter_membership_scan_support_description">在手機上開啟支持者會員頁面。</string>
     <string name="supporter_membership_scan_manage">掃描以管理會員</string>
@@ -675,13 +672,13 @@
     <string name="supporters_no_message">未分享訊息。</string>
     <string name="supporters_level_supporter">支持者</string>
     <string name="supporters_level_supporter_plus">支持者+</string>
-    <string name="supporters_since">自 %1$s 起支持 Nuvio</string>
-    <string name="supporters_since_unknown">自豪地支持 Nuvio</string>
+    <string name="supporters_since">自 %1$s 起支持 該專案</string>
+    <string name="supporters_since_unknown">自豪地支持 該專案</string>
     <string name="supporters_open_donations">開啟支持頁面</string>
     <string name="sponsors_loading">正在載入贊助商…</string>
     <string name="sponsors_empty">尚未找到贊助商。</string>
     <string name="sponsors_error_title">無法載入贊助商</string>
-    <string name="sponsors_detail_copy">贊助商透過支持開發的各個方面來幫助 Nuvio 前進。</string>
+    <string name="sponsors_detail_copy">贊助商透過支持開發的各個方面來幫助 該專案 前進。</string>
     <string name="sponsors_channel_unavailable">贊助商頻道無法使用。</string>
     <string name="sponsors_open_channel">開啟贊助商頻道</string>
     <string name="contributors_loading">正在載入 GitHub 貢獻者…</string>
@@ -1516,11 +1513,11 @@
     <string name="profile_addons">擴充套件</string>
     <string name="profile_plugins">外掛</string>
     <string name="profile_choose_avatar">選擇頭像</string>
-    <string name="profile_custom_avatar_web_panel_note">自訂頭像網址可從 Nuvio 網頁面板配置。</string>
+    <string name="profile_custom_avatar_web_panel_note">自訂頭像網址可從 Aetherio TV 網頁面板配置。</string>
     <string name="profile_editor_tab_avatar">頭像</string>
     <string name="profile_editor_tab_background">背景</string>
     <string name="profile_choose_background">選擇個人資料背景</string>
-    <string name="profile_background_member_note">自訂背景網址可從 Nuvio 網頁面板配置。</string>
+    <string name="profile_background_member_note">自訂背景網址可從 Aetherio TV 網頁面板配置。</string>
     <string name="profile_background_normal">一般</string>
     <string name="profile_background_custom">自訂</string>
     <string name="profile_avatar_none_selected">未選擇頭像</string>
@@ -1588,7 +1585,7 @@
     <string name="profile_pin_overlay_set_support">開啟此個人資料前將需要此 PIN。</string>
     <string name="profile_pin_overlay_confirm_support">重新輸入相同的 4 位數字以完成設定。</string>
     <string name="profile_pin_overlay_mismatch">PIN 碼不相符。請重新輸入新的 PIN。</string>
-    <string name="profile_pin_overlay_forgot_hint">忘記 PIN？請從 nuvio 網站上的 Nuvio 帳戶重設。</string>
+    <string name="profile_pin_overlay_forgot_hint">忘記 PIN？請從 Aetherio TV 網站上的 Aetherio TV 帳戶重設。</string>
     <string name="profile_pin_overlay_back_hint">按返回鍵取消</string>
 
     <!-- 基礎擴充套件設定精靈 -->
@@ -1667,7 +1664,7 @@
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">P2P 串流</string>
-    <string name="p2p_consent_body">此串流使用點對點 (P2P) 技術。啟用 P2P 即表示您知悉並同意：\n\n\u2022 您的 IP 位址將對網路中的其他對等節點可見\n\u2022 您對所存取的內容負全部責任\n\u2022 您確認在您的司法管轄區內擁有串流此內容的合法權利\n\u2022 Nuvio 不託管、散佈或控制任何 P2P 內容\n\u2022 Nuvio 對您因使用 P2P 串流而產生的任何法律後果不承擔任何責任\n\n您完全自行承擔使用此功能的風險。P2P 可隨時在設定中停用。</string>
+    <string name="p2p_consent_body">此串流使用點對點 (P2P) 技術。啟用 P2P 即表示您知悉並同意：\n\n\u2022 您的 IP 位址將對網路中的其他對等節點可見\n\u2022 您對所存取的內容負全部責任\n\u2022 您確認在您的司法管轄區內擁有串流此內容的合法權利\n\u2022 Aetherio TV 不託管、散佈或控制任何 P2P 內容\n\u2022 Aetherio TV 對您因使用 P2P 串流而產生的任何法律後果不承擔任何責任\n\n您完全自行承擔使用此功能的風險。P2P 可隨時在設定中停用。</string>
     <string name="p2p_consent_enable">啟用 P2P</string>
     <string name="p2p_consent_cancel">取消</string>
     <string name="settings_p2p_title">P2P 串流</string>
@@ -2105,8 +2102,8 @@
     <string name="official_server_description">您將登出自訂伺服器，應用程式將重新啟動並連線到官方服務。</string>
     <string name="official_server_action">使用官方伺服器</string>
     <string name="custom_server_error_invalid_url">請輸入有效的 HTTP 或 HTTPS 後端網址。</string>
-    <string name="custom_server_error_official_active">api.nuvio.tv 是官方伺服器，且已被選取。</string>
-    <string name="custom_server_error_official_available">api.nuvio.tv 是官方伺服器。關閉此對話框並選擇「使用官方伺服器」以切換回去。</string>
+    <string name="custom_server_error_official_active">Aetherio TV API 是官方伺服器，且已被選取。</string>
+    <string name="custom_server_error_official_available">Aetherio TV API 是官方伺服器。關閉此對話框並選擇「使用官方伺服器」以切換回去。</string>
     <string name="custom_server_error_connection">無法存取探索端點。請檢查網址和伺服器可用性。</string>
     <string name="custom_server_error_http">探索端點回傳 HTTP %1$d。</string>
     <string name="custom_server_error_response_too_large">探索文件超出允許的大小。</string>
@@ -2228,7 +2225,7 @@
     <string name="catalog_see_all_empty_title">沒有可用的項目</string>
     <string name="catalog_see_all_empty_subtitle">請嘗試其他目錄或稍後再查看</string>
 
-    <string name="layout_selection_welcome">歡迎使用 Nuvio</string>
+    <string name="layout_selection_welcome">歡迎使用 Aetherio TV</string>
     <string name="layout_selection_subtitle">選擇您的首頁畫面佈局</string>
     <string name="layout_selection_continue">繼續</string>
 
@@ -2245,7 +2242,7 @@
     <string name="update_unknown_sources">允許從未知來源安裝以繼續。</string>
     <!-- AccountScreen -->
     <string name="account_title">帳戶</string>
-    <string name="account_sign_in_description">登入以在裝置間同步您的媒體庫、觀看進度、擴充套件和外掛。當 Trakt 未連線時，媒體庫同步使用 Nuvio Sync，觀看進度可使用 Trakt 或 Nuvio Sync。</string>
+    <string name="account_sign_in_description">登入以在裝置間同步您的媒體庫、觀看進度、擴充套件和外掛。當 Trakt 未連線時，媒體庫同步使用 Aetherio TV Sync，觀看進度可使用 Trakt 或 Aetherio TV Sync。</string>
     <string name="account_sync_code_title">同步碼</string>
     <string name="account_sync_code_description">無需建立帳戶即可跨裝置同步。</string>
     <string name="account_linked_devices">已連結的裝置 (%1$d)</string>
@@ -2412,7 +2409,7 @@
     <string name="cd_preview">預覽</string>
     <string name="cd_test">測試</string>
     <string name="cd_unlink">取消連結</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Aetherio TV</string>
     <string name="cd_trakt_logo">Trakt 標誌</string>
     <string name="cd_trakt_qr">Trakt 啟用 QR</string>
     <string name="cd_imdb">IMDb</string>
@@ -2424,7 +2421,7 @@
     <string name="cd_expand">展開 %1$s</string>
     <string name="cd_collapse">摺疊 %1$s</string>
     <string name="cd_qr_login">QR 碼登入</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">Aetherio TV</string>
 
     <string name="debug_signin_success">登入成功</string>
     <string name="debug_generate_description">除錯產生的 %1$s 項目 #%2$d</string>

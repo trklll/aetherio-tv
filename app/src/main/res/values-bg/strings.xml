@@ -97,7 +97,7 @@
     
     <string name="home_no_addons">Няма инсталирани добавки. Добавете една, за да започнете.</string>
     <string name="home_no_catalog_addons">Няма инсталирани добавки за каталог. Инсталирайте добавка за каталог, за да видите съдържанието.</string>
-    <string name="auth_notice_nuvio_logged_out">Излезли сте от Nuvio. Моля, влезте отново.</string>
+    <string name="auth_notice_nuvio_logged_out">Излезли сте от Aetherio TV. Моля, влезте отново.</string>
     <string name="auth_notice_trakt_logged_out">Излезли сте от Trakt. Моля, свържете се отново.</string>
     <string name="error_generic">Възникна грешка</string>
     
@@ -421,21 +421,18 @@
     <string name="update_channel_beta_description">Ранни актуализации, които може да съдържат грешки, да нарушават функции или да се държат неочаквано.</string>
     <string name="about_privacy_policy">Политика за поверителност</string>
     <string name="about_privacy_policy_subtitle">Вижте нашата политика за поверителност</string>
-    <string name="support_nuvio_name">Поддръжка на Nuvio</string>
-    <string name="about_supporters_contributors">Подкрепете Nuvio</string>
+    <string name="support_nuvio_name">Поддръжка на проекта</string>
+    <string name="about_supporters_contributors">Подкрепете проекта</string>
     <string name="about_supporters_contributors_subtitle">Подкрепете проекта и вижте заслугите на общността</string>
     <string name="about_licenses_attributions">Лицензи и посочване на авторството</string>
     <string name="about_licenses_attributions_subtitle">Източници на данни, благодарности и лицензи за Android</string>
     <string name="licenses_attributions_title">Лицензи и посочване на авторството</string>
     <string name="licenses_attributions_subtitle">Доставчици на данни, кредити за услуги и лицензи за възпроизвеждане на Android, използвани от Aetherio TV.</string>
-    <string name="licenses_attributions_section_app">ЛИЦЕНЗ ЗА ПРИЛОЖЕНИЕ</string>
     <string name="licenses_attributions_section_data">ДАННИ И УСЛУГИ</string>
     <string name="licenses_attributions_section_playback">ЛИЦЕНЗИ ЗА ВЪЗПРОИЗВЕЖДАНЕ НА ANDROID</string>
     <string name="licenses_attributions_section_ui">БИБЛИОТЕКИ С ПОТРЕБИТЕЛСКИ ИНТЕРНЕТ</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">Използва се за ефекти на размазване на фона. Създадено от Крис Бейнс. Лицензирано под Apache License, версия 2.0.</string>
-    <string name="licenses_attributions_nuvio_title">Nuvio телевизор</string>
-    <string name="licenses_attributions_nuvio_body">Изходният код и лицензионните условия са достъпни в хранилището на проекта. Лицензиран под GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">Базата данни за филми (TMDB)</string>
     <string name="licenses_attributions_tmdb_body">Aetherio TV използва TMDB API за метаданни за филми и телевизионни предавания, произведения на изкуството, трейлъри, актьорски състав, подробности за продукцията, колекции и препоръки. Този продукт използва TMDB API, но не е одобрен или сертифициран от TMDB.</string>
     <string name="licenses_attributions_trakt_title">Тракт</string>
@@ -653,21 +650,21 @@
     <string name="action_back">Назад</string>
     <string name="action_close">Затвори</string>
     
-    <string name="supporters_contributors_title">Подкрепете Nuvio</string>
-    <string name="supporters_contributors_subtitle">Хората, които подкрепят Nuvio, и сътрудниците, които го изграждат в телевизионни и мобилни устройства.</string>
+    <string name="supporters_contributors_title">Подкрепете проекта</string>
+    <string name="supporters_contributors_subtitle">Хората, които подкрепят проекта, и сътрудниците, които го изграждат в телевизионни и мобилни устройства.</string>
     <string name="supporters_contributors_supporters_copy">Поддръжниците и дарителите помагат за развитието на проекта, финансират инфраструктурата и осигуряват място за амбициозни функции.</string>
-    <string name="supporters_contributors_donate_copy">Nuvio ще остане безплатен и с отворен код. Ако искате да подкрепите проекта, можете да помогнете за покриване на времето и инфраструктурата, които стоят зад него.</string>
+    <string name="supporters_contributors_donate_copy">Проекта ще остане безплатен и с отворен код. Ако искате да подкрепите проекта, можете да помогнете за покриване на времето и инфраструктурата, които стоят зад него.</string>
     <string name="supporters_contributors_donation_progress_title">Сървър и поддръжка този месец</string>
     <string name="supporters_contributors_donation_progress_complete">Покрито. Допълнителна подкрепа вече отива за разработка.</string>
     <string name="supporters_contributors_donation_progress_remaining">След 100%, допълнителната подкрепа отива за разработка.</string>
     <string name="supporters_contributors_loading_donation_progress">Зареждане на напредъка на финансирането...</string>
-    <string name="supporters_contributors_donate_button">Подкрепете Nuvio</string>
+    <string name="supporters_contributors_donate_button">Подкрепете проекта</string>
     <string name="supporters_contributors_qr_title">Сканирайте, за да подкрепите</string>
-    <string name="supporters_contributors_qr_subtitle">Отворете връзката на телефона си, за да подкрепите Nuvio.</string>
+    <string name="supporters_contributors_qr_subtitle">Отворете връзката на телефона си, за да подкрепите проекта.</string>
     <string name="supporters_contributors_qr_hint">Насочете камерата си към QR кода или използвайте бутона по-долу.</string>
     <string name="supporters_contributors_back_button">Обратно към подробностите</string>
-    <string name="supporter_membership_title">Членство за поддръжници на Nuvio</string>
-    <string name="supporter_membership_description">Подкрепата за Nuvio помага за покриване на инфраструктурата и текущото развитие, като същевременно основното изживяване остава безплатно за всички.</string>
+    <string name="supporter_membership_title">Членство за поддръжници на проекта</string>
+    <string name="supporter_membership_description">Подкрепата за проекта помага за покриване на инфраструктурата и текущото развитие, като същевременно основното изживяване остава безплатно за всички.</string>
     <string name="supporter_membership_view">Преглед на членството</string>
     <string name="supporter_membership_manage">Управление на членството</string>
     <string name="supporter_membership_refresh">Обновяване</string>
@@ -680,7 +677,7 @@
     <string name="supporter_membership_tier_supporter">Поддръжник</string>
     <string name="supporter_membership_tier_supporter_plus">Поддръжник Плюс</string>
     <string name="supporter_membership_connected_title">Patreon е свързан</string>
-    <string name="supporter_membership_connected_description">В този Patreon акаунт не е намерено активно ниво в Nuvio. Вижте наличните опции или опреснете страницата, след като промените членството си в Patreon.</string>
+    <string name="supporter_membership_connected_description">В този Patreon акаунт не е намерено активно ниво в проекта. Вижте наличните опции или опреснете страницата, след като промените членството си в Patreon.</string>
     <string name="supporter_membership_scan_support">Сканирайте, за да видите членството</string>
     <string name="supporter_membership_scan_support_description">Отворете страницата за членство на поддръжници на телефона си.</string>
     <string name="supporter_membership_scan_manage">Сканиране за управление на членството</string>
@@ -695,13 +692,13 @@
     <string name="supporters_no_message">Няма споделено съобщение.</string>
     <string name="supporters_level_supporter">Поддръжник</string>
     <string name="supporters_level_supporter_plus">Поддръжник+</string>
-    <string name="supporters_since">Подкрепяме Nuvio от %1$s</string>
-    <string name="supporters_since_unknown">С гордост подкрепяме Nuvio</string>
+    <string name="supporters_since">Подкрепяме проекта от %1$s</string>
+    <string name="supporters_since_unknown">С гордост подкрепяме проекта</string>
     <string name="supporters_open_donations">Отваряне на страницата за поддръжка</string>
     <string name="sponsors_loading">Зареждане на спонсори…</string>
     <string name="sponsors_empty">Все още не са намерени спонсори.</string>
     <string name="sponsors_error_title">Не можаха да се заредят спонсорите</string>
-    <string name="sponsors_detail_copy">Спонсорите помагат за развитието на Nuvio чрез подкрепа в различните етапи на разработка.</string>
+    <string name="sponsors_detail_copy">Спонсорите помагат за развитието на проекта чрез подкрепа в различните етапи на разработка.</string>
     <string name="sponsors_channel_unavailable">Каналът на спонсора не е наличен.</string>
     <string name="sponsors_open_channel">Отвори канала за спонсори</string>
     <string name="contributors_loading">Зареждане на сътрудници от GitHub…</string>
@@ -1611,11 +1608,11 @@
     <string name="profile_addons">добавки</string>
     <string name="profile_plugins">плъгини</string>
     <string name="profile_choose_avatar">Избор на аватар</string>
-    <string name="profile_custom_avatar_web_panel_note">URL адресите за персонализирани аватари могат да бъдат конфигурирани от уеб панела на Nuvio.</string>
+    <string name="profile_custom_avatar_web_panel_note">URL адресите за персонализирани аватари могат да бъдат конфигурирани от уеб панела на Aetherio TV.</string>
     <string name="profile_editor_tab_avatar">Аватар</string>
     <string name="profile_editor_tab_background">Фон</string>
     <string name="profile_choose_background">Избор на фон на профила</string>
-    <string name="profile_background_member_note">Персонализираните URL адреси за фон могат да бъдат конфигурирани от уеб панела на Nuvio.</string>
+    <string name="profile_background_member_note">Персонализираните URL адреси за фон могат да бъдат конфигурирани от уеб панела на Aetherio TV.</string>
     <string name="profile_background_normal">Нормален</string>
     <string name="profile_background_custom">Персонализирано</string>
     <string name="profile_avatar_none_selected">Няма избран аватар</string>
@@ -1683,7 +1680,7 @@
     <string name="profile_pin_overlay_set_support">Този ПИН ще бъде необходим преди отваряне на този профил.</string>
     <string name="profile_pin_overlay_confirm_support">Въведете отново същите 4 цифри, за да завършите настройката.</string>
     <string name="profile_pin_overlay_mismatch">ПИН кодовете не съвпадат. Въведете отново нов ПИН.</string>
-    <string name="profile_pin_overlay_forgot_hint">Забравили сте ПИН кода? Нулирайте го от вашия Nuvio акаунт на уебсайта на Nuvio.</string>
+    <string name="profile_pin_overlay_forgot_hint">Забравили сте ПИН кода? Нулирайте го от вашия Aetherio TV акаунт на уебсайта на Aetherio TV.</string>
     <string name="profile_pin_overlay_back_hint">Натиснете назад за отмяна</string>
 
 <!-- Essential addon setup wizard -->
@@ -1764,7 +1761,7 @@
     <string name="stream_type_torrent">Торент</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">P2P стрийминг</string>
-    <string name="p2p_consent_body">Този източник използва технология peer-to-peer (P2P). С активирането на P2P, вие потвърждавате и се съгласявате, че:\n\n\u2022 Вашият IP адрес ще бъде видим за други потребители в мрежата\n\u2022 Вие носите пълна отговорност за съдържанието, до което осъществявате достъп\n\u2022 Вие потвърждавате, че имате законното право да стриймвате това съдържание във вашата юрисдикция\n\u2022 Nuvio не хоства, не разпространява и не контролира никакво P2P съдържание\n\u2022 Nuvio не носи отговорност за каквито и да е правни последици, произтичащи от използването на P2P стрийминг от ваша страна\n\nВие използвате тази функция изцяло на ваш собствен риск. P2P може да бъде деактивиран по всяко време в Настройки.</string>
+    <string name="p2p_consent_body">Този източник използва технология peer-to-peer (P2P). С активирането на P2P, вие потвърждавате и се съгласявате, че:\n\n\u2022 Вашият IP адрес ще бъде видим за други потребители в мрежата\n\u2022 Вие носите пълна отговорност за съдържанието, до което осъществявате достъп\n\u2022 Вие потвърждавате, че имате законното право да стриймвате това съдържание във вашата юрисдикция\n\u2022 Aetherio TV не хоства, не разпространява и не контролира никакво P2P съдържание\n\u2022 Aetherio TV не носи отговорност за каквито и да е правни последици, произтичащи от използването на P2P стрийминг от ваша страна\n\nВие използвате тази функция изцяло на ваш собствен риск. P2P може да бъде деактивиран по всяко време в Настройки.</string>
     <string name="p2p_consent_enable">Активиране на P2P</string>
     <string name="p2p_consent_cancel">Отказ</string>
     <string name="settings_p2p_title">P2P стрийминг</string>
@@ -2230,8 +2227,8 @@
     <string name="official_server_description">Ще излезете от персонализирания сървър и приложението ще се рестартира с официалната услуга.</string>
     <string name="official_server_action">Използване на официален сървър</string>
     <string name="custom_server_error_invalid_url">Въведете валиден HTTP или HTTPS URL адрес за бекенд.</string>
-    <string name="custom_server_error_official_active">api.nuvio.tv е официалният сървър и вече е избран.</string>
-    <string name="custom_server_error_official_available">api.nuvio.tv е официалният сървър. Затворете този диалогов прозорец и изберете „Използване на официален сървър“, за да се върнете обратно.</string>
+    <string name="custom_server_error_official_active">Aetherio TV API е официалният сървър и вече е избран.</string>
+    <string name="custom_server_error_official_available">Aetherio TV API е официалният сървър. Затворете този диалогов прозорец и изберете „Използване на официален сървър“, за да се върнете обратно.</string>
     <string name="custom_server_error_connection">Не можа да се достигне крайната точка за откриване. Проверете URL адреса и наличността на сървъра.</string>
     <string name="custom_server_error_http">Крайната точка за откриване върна HTTP %1$d.</string>
     <string name="custom_server_error_response_too_large">Документът за откриване е по-голям от разрешения.</string>
@@ -2353,7 +2350,7 @@
     <string name="catalog_see_all_empty_title">Няма налични артикули</string>
     <string name="catalog_see_all_empty_subtitle">Опитайте друг каталог или проверете отново по-късно</string>
     
-    <string name="layout_selection_welcome">Добре дошли в Nuvio</string>
+    <string name="layout_selection_welcome">Добре дошли в Aetherio TV</string>
     <string name="layout_selection_subtitle">Изберете оформлението на началния си екран</string>
     <string name="layout_selection_continue">Продължи</string>
     
@@ -2370,7 +2367,7 @@
     <string name="update_unknown_sources">Разрешаване на инсталиранията от неизвестни източници.</string>
 <!-- AccountScreen --> 
     <string name="account_title">Акаунт</string>
-    <string name="account_sign_in_description">Влезте, за да синхронизирате библиотеката си, напредъка си в гледането, добавките и плъгините на различни устройства. Синхронизирането на библиотеката използва Nuvio Sync, когато Trakt не е свързан, а напредъкът в гледането може да използва Trakt или Nuvio Sync.</string>
+    <string name="account_sign_in_description">Влезте, за да синхронизирате библиотеката си, напредъка си в гледането, добавките и плъгините на различни устройства. Синхронизирането на библиотеката използва Aetherio TV Sync, когато Trakt не е свързан, а напредъкът в гледането може да използва Trakt или Aetherio TV Sync.</string>
     <string name="account_sync_code_title">Код за синхронизация</string>
     <string name="account_sync_code_description">Синхронизирайте между устройства без създаване на акаунт.</string>
     <string name="account_linked_devices">Свързани устройства (%1$d)</string>
@@ -2548,7 +2545,7 @@
     <string name="cd_trailer_controls">Управление на трейлъра</string>
     <string name="cd_seek_bar">Лента за търсене</string>
     <string name="cd_unlink">Прекратяване на връзката</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Aetherio TV</string>
     <string name="cd_trakt_logo">Лого на Trakt</string>
     <string name="cd_trakt_qr">QR код за активиране на Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2560,7 +2557,7 @@
     <string name="cd_expand">Разгъване на %1$s</string>
     <string name="cd_collapse">Свиване на %1$s</string>
     <string name="cd_qr_login">QR код за вход</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">Aetherio TV</string>
     
     <string name="debug_signin_success">Влизането е осъществено успешно</string>
     <string name="debug_generate_description">Генериран от грешки %1$s елемент #%2$d</string>

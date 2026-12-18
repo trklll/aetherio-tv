@@ -98,7 +98,7 @@
 
     <string name="home_no_addons">アドオンがインストールされていません。追加して始めましょう</string>
     <string name="home_no_catalog_addons">カタログアドオンがインストールされていません。コンテンツを表示するにはカタログアドオンをインストールしてください</string>
-    <string name="auth_notice_nuvio_logged_out">Nuvioからサインアウトされました。再度サインインしてください</string>
+    <string name="auth_notice_nuvio_logged_out">Aetherio TVからサインアウトされました。再度サインインしてください</string>
     <string name="auth_notice_trakt_logged_out">Traktからサインアウトされました。再接続してください</string>
     <string name="error_generic">エラーが発生しました</string>
 
@@ -422,21 +422,18 @@
     <string name="update_channel_beta_description">早期アップデート。バグ、機能の破損、予期しない動作が含まれる可能性があります。</string>
     <string name="about_privacy_policy">プライバシーポリシー</string>
     <string name="about_privacy_policy_subtitle">プライバシーポリシーを表示</string>
-    <string name="support_nuvio_name">Nuvioを支援</string>
+    <string name="support_nuvio_name">プロジェクトを支援</string>
     <string name="about_supporters_contributors">サポーター &amp; 貢献者</string>
     <string name="about_supporters_contributors_subtitle">感謝の認定とプロジェクトクレジット</string>
     <string name="about_licenses_attributions">ライセンス &amp; 帰属</string>
     <string name="about_licenses_attributions_subtitle">データソース、謝辞、Androidライセンス</string>
     <string name="licenses_attributions_title">ライセンス &amp; 帰属</string>
     <string name="licenses_attributions_subtitle">Aetherio TVが使用するデータプロバイダー、サービス、Android再生ライセンス</string>
-    <string name="licenses_attributions_section_app">アプリライセンス</string>
     <string name="licenses_attributions_section_data">データ &amp; サービス</string>
     <string name="licenses_attributions_section_playback">Android再生ライセンス</string>
     <string name="licenses_attributions_section_ui">UIライブラリ</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">背景ぼかしエフェクトに使用。Chris Banes作。Apache License, Version 2.0 の下でライセンスされています。</string>
-    <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
-    <string name="licenses_attributions_nuvio_body">ソースコードとライセンス条項はプロジェクトリポジトリで入手可能です。GNU General Public License v3.0 の下でライセンスされています。</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="licenses_attributions_tmdb_body">Aetherio TVは映画・TVのメタデータ、アートワーク、予告編、キャスト、制作詳細、コレクション、レコメンドにTMDB APIを使用しています。この製品はTMDB APIを使用していますが、TMDBによって承認または認定されていません。</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
@@ -655,20 +652,20 @@
     <string name="action_close">閉じる</string>
 
     <string name="supporters_contributors_title">サポーター &amp; 貢献者</string>
-    <string name="supporters_contributors_subtitle">Nuvioを支援するサポーターとTV・モバイルで開発する貢献者</string>
+    <string name="supporters_contributors_subtitle">プロジェクトを支援するサポーターとTV・モバイルで開発する貢献者</string>
     <string name="supporters_contributors_supporters_copy">サポーターと寄付者はプロジェクトの継続を支え、インフラを維持し、新機能の実現を後押しします</string>
-    <string name="supporters_contributors_donate_copy">Nuvioは無料のオープンソースプロジェクトです。サポートしたい方は、開発・インフラの維持にご協力いただけます</string>
+    <string name="supporters_contributors_donate_copy">プロジェクトは無料のオープンソースプロジェクトです。サポートしたい方は、開発・インフラの維持にご協力いただけます</string>
     <string name="supporters_contributors_donation_progress_title">今月のサーバー &amp; メンテナンス</string>
     <string name="supporters_contributors_donation_progress_complete">達成済み。追加のサポートは開発に充てられます。</string>
     <string name="supporters_contributors_donation_progress_remaining">100% を超えると、追加のサポートは開発に充てられます。</string>
     <string name="supporters_contributors_loading_donation_progress">資金調達の進捗を読み込み中…</string>
-    <string name="supporters_contributors_donate_button">Nuvioに寄付</string>
+    <string name="supporters_contributors_donate_button">プロジェクトに寄付</string>
     <string name="supporters_contributors_qr_title">QRをスキャンして寄付</string>
-    <string name="supporters_contributors_qr_subtitle">スマートフォンでリンクを開いてNuvioをサポート</string>
+    <string name="supporters_contributors_qr_subtitle">スマートフォンでリンクを開いてプロジェクトをサポート</string>
     <string name="supporters_contributors_qr_hint">カメラをQRコードに向けるか、下のボタンを使用してください</string>
     <string name="supporters_contributors_back_button">詳細に戻る</string>
-    <string name="supporter_membership_title">Nuvioサポーターメンバーシップ</string>
-    <string name="supporter_membership_description">Nuvioを支援することで、コア体験を誰でも無料で利用できるまま、インフラと継続的な開発を支えることができます。</string>
+    <string name="supporter_membership_title">プロジェクトサポーターメンバーシップ</string>
+    <string name="supporter_membership_description">プロジェクトを支援することで、コア体験を誰でも無料で利用できるまま、インフラと継続的な開発を支えることができます。</string>
     <string name="supporter_membership_view">メンバーシップを見る</string>
     <string name="supporter_membership_manage">メンバーシップを管理</string>
     <string name="supporter_membership_refresh">更新</string>
@@ -681,7 +678,7 @@
     <string name="supporter_membership_tier_supporter">サポーター</string>
     <string name="supporter_membership_tier_supporter_plus">サポータープラス</string>
     <string name="supporter_membership_connected_title">Patreonが接続されています</string>
-    <string name="supporter_membership_connected_description">このPatreonアカウントにはアクティブなNuvio階層が見つかりませんでした。利用可能なオプションを表示するか、Patreonメンバーシップを変更した後に更新してください。</string>
+    <string name="supporter_membership_connected_description">このPatreonアカウントにはアクティブなプロジェクト階層が見つかりませんでした。利用可能なオプションを表示するか、Patreonメンバーシップを変更した後に更新してください。</string>
     <string name="supporter_membership_scan_support">スキャンしてメンバーシップを表示</string>
     <string name="supporter_membership_scan_support_description">スマートフォンでサポーターメンバーシップページを開きます。</string>
     <string name="supporter_membership_scan_manage">スキャンしてメンバーシップを管理</string>
@@ -696,13 +693,13 @@
     <string name="supporters_no_message">メッセージなし</string>
     <string name="supporters_level_supporter">サポーター</string>
     <string name="supporters_level_supporter_plus">サポーター+</string>
-    <string name="supporters_since">%1$sからNuvioを支援</string>
-    <string name="supporters_since_unknown">Nuvioを支援中</string>
+    <string name="supporters_since">%1$sからプロジェクトを支援</string>
+    <string name="supporters_since_unknown">プロジェクトを支援中</string>
     <string name="supporters_open_donations">寄付ページを開く</string>
     <string name="sponsors_loading">スポンサーを読み込み中…</string>
     <string name="sponsors_empty">まだスポンサーが見つかりません</string>
     <string name="sponsors_error_title">スポンサーを読み込めませんでした</string>
-    <string name="sponsors_detail_copy">スポンサーは開発のさまざまな部分を支援することでNuvioを前進させます。</string>
+    <string name="sponsors_detail_copy">スポンサーは開発のさまざまな部分を支援することでプロジェクトを前進させます。</string>
     <string name="sponsors_channel_unavailable">スポンサーチャンネルは利用できません。</string>
     <string name="sponsors_open_channel">スポンサーチャンネルを開く</string>
     <string name="contributors_loading">GitHub貢献者を読み込み中…</string>
@@ -1634,11 +1631,11 @@
     <string name="profile_addons">アドオン</string>
     <string name="profile_plugins">プラグイン</string>
     <string name="profile_choose_avatar">アバターを選択</string>
-    <string name="profile_custom_avatar_web_panel_note">カスタムアバターURLはNuvioウェブパネルから設定できます。</string>
+    <string name="profile_custom_avatar_web_panel_note">カスタムアバターURLはAetherio TVウェブパネルから設定できます。</string>
     <string name="profile_editor_tab_avatar">アバター</string>
     <string name="profile_editor_tab_background">背景</string>
     <string name="profile_choose_background">プロフィール背景を選択</string>
-    <string name="profile_background_member_note">カスタム背景URLはNuvioウェブパネルから設定できます。</string>
+    <string name="profile_background_member_note">カスタム背景URLはAetherio TVウェブパネルから設定できます。</string>
     <string name="profile_background_normal">通常</string>
     <string name="profile_background_custom">カスタム</string>
     <string name="profile_avatar_none_selected">アバターが選択されていません</string>
@@ -1706,7 +1703,7 @@
     <string name="profile_pin_overlay_set_support">このプロフィールを開く前にPINの入力が必要になります</string>
     <string name="profile_pin_overlay_confirm_support">設定を完了するには同じ4桁を再入力してください</string>
     <string name="profile_pin_overlay_mismatch">PINが一致しませんでした。もう一度新しいPINを入力してください</string>
-    <string name="profile_pin_overlay_forgot_hint">PINを忘れた場合はNuvioウェブサイトのアカウントページからリセットできます</string>
+    <string name="profile_pin_overlay_forgot_hint">PINを忘れた場合はAetherio TVウェブサイトのアカウントページからリセットできます</string>
     <string name="profile_pin_overlay_back_hint">戻るボタンでキャンセル</string>
 
     <!-- Essential addon setup wizard -->
@@ -1787,7 +1784,7 @@
     <string name="stream_type_torrent">トレント</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">P2Pストリーミング</string>
-    <string name="p2p_consent_body">このストリームはピアツーピア(P2P)技術を使用します。P2Pを有効にすると、以下を了承したものとみなされます:\n\n\u2022 あなたのIPアドレスはネットワーク上の他のピアに公開されます\n\u2022 アクセスするコンテンツに対する責任はすべてあなた自身にあります\n\u2022 あなたの管轄区域でこのコンテンツをストリーミングする法的権利を有することを確認します\n\u2022 NuvioはP2Pコンテンツをホスト、配布、または制御しません\n\u2022 NuvioはP2Pストリーミングの使用に起因する法的結果に対して一切の責任を負いません\n\nこの機能は完全に自己責任で使用してください。P2Pはいつでも設定で無効にできます。</string>
+    <string name="p2p_consent_body">このストリームはピアツーピア(P2P)技術を使用します。P2Pを有効にすると、以下を了承したものとみなされます:\n\n\u2022 あなたのIPアドレスはネットワーク上の他のピアに公開されます\n\u2022 アクセスするコンテンツに対する責任はすべてあなた自身にあります\n\u2022 あなたの管轄区域でこのコンテンツをストリーミングする法的権利を有することを確認します\n\u2022 Aetherio TVはP2Pコンテンツをホスト、配布、または制御しません\n\u2022 Aetherio TVはP2Pストリーミングの使用に起因する法的結果に対して一切の責任を負いません\n\nこの機能は完全に自己責任で使用してください。P2Pはいつでも設定で無効にできます。</string>
     <string name="p2p_consent_enable">P2Pを有効にする</string>
     <string name="p2p_consent_cancel">キャンセル</string>
     <string name="settings_p2p_title">P2Pストリーミング</string>
@@ -2259,8 +2256,8 @@
     <string name="official_server_description">カスタムサーバーからサインアウトし、公式サービスでアプリが再起動します。</string>
     <string name="official_server_action">公式サーバーを使用</string>
     <string name="custom_server_error_invalid_url">有効なHTTPまたはHTTPSバックエンドURLを入力してください。</string>
-    <string name="custom_server_error_official_active">api.nuvio.tvは公式サーバーであり、既に選択されています。</string>
-    <string name="custom_server_error_official_available">api.nuvio.tvは公式サーバーです。このダイアログを閉じて「公式サーバーを使用」を選択して戻ってください。</string>
+    <string name="custom_server_error_official_active">Aetherio TV APIは公式サーバーであり、既に選択されています。</string>
+    <string name="custom_server_error_official_available">Aetherio TV APIは公式サーバーです。このダイアログを閉じて「公式サーバーを使用」を選択して戻ってください。</string>
     <string name="custom_server_error_connection">ディスカバリエンドポイントに到達できませんでした。URLとサーバーの可用性を確認してください。</string>
     <string name="custom_server_error_http">ディスカバリエンドポイントがHTTP %1$dを返しました。</string>
     <string name="custom_server_error_response_too_large">ディスカバリドキュメントが許可されたサイズを超えています。</string>
@@ -2382,7 +2379,7 @@
     <string name="catalog_see_all_empty_title">利用可能なアイテムがありません</string>
     <string name="catalog_see_all_empty_subtitle">別のカタログを試すか、後でもう一度ご確認ください</string>
 
-    <string name="layout_selection_welcome">Nuvioへようこそ</string>
+    <string name="layout_selection_welcome">Aetherio TVへようこそ</string>
     <string name="layout_selection_subtitle">ホーム画面のレイアウトを選択</string>
     <string name="layout_selection_continue">続ける</string>
 
@@ -2399,7 +2396,7 @@
     <string name="update_unknown_sources">続けるには不明なソースからのインストールを許可してください</string>
     <!-- AccountScreen -->
     <string name="account_title">アカウント</string>
-    <string name="account_sign_in_description">サインインしてデバイス間でライブラリ、視聴進行状況、アドオン、プラグインを同期。ライブラリ同期はTraktが接続されていない場合はNuvio Syncを使用し、視聴進行状況はTraktまたはNuvio Syncのどちらかを使用できます</string>
+    <string name="account_sign_in_description">サインインしてデバイス間でライブラリ、視聴進行状況、アドオン、プラグインを同期。ライブラリ同期はTraktが接続されていない場合はAetherio TV Syncを使用し、視聴進行状況はTraktまたはAetherio TV Syncのどちらかを使用できます</string>
     <string name="account_sync_code_title">同期コード</string>
     <string name="account_sync_code_description">アカウントを作成せずにデバイス間で同期</string>
     <string name="account_linked_devices">リンク済みデバイス (%1$d)</string>
@@ -2577,7 +2574,7 @@
     <string name="cd_trailer_controls">予告編コントロール</string>
     <string name="cd_seek_bar">シークバー</string>
     <string name="cd_unlink">リンク解除</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Aetherio TV</string>
     <string name="cd_trakt_logo">Traktロゴ</string>
     <string name="cd_trakt_qr">Trakt認証QR</string>
     <string name="cd_imdb">IMDb</string>
@@ -2589,7 +2586,7 @@
     <string name="cd_expand">%1$sを展開</string>
     <string name="cd_collapse">%1$sを折りたたむ</string>
     <string name="cd_qr_login">QRログインコード</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">Aetherio TV</string>
 
     <string name="debug_signin_success">サインイン成功</string>
     <string name="debug_generate_description">デバッグ生成 %1$s アイテム #%2$d</string>

@@ -98,7 +98,7 @@
 
     <string name="home_no_addons">Er zijn geen add-ons geïnstalleerd. Voeg er één toe om te beginnen.</string>
     <string name="home_no_catalog_addons">Er zijn geen catalogus-add-ons geïnstalleerd. Installeer een catalogus-add-on om de inhoud te bekijken.</string>
-    <string name="auth_notice_nuvio_logged_out">Je bent afgemeld bij Nuvio. Meld je opnieuw aan.</string>
+    <string name="auth_notice_nuvio_logged_out">Je bent afgemeld bij Aetherio TV. Meld je opnieuw aan.</string>
     <string name="auth_notice_trakt_logged_out">Je bent afgemeld bij Trakt. Maak opnieuw verbinding.</string>
     <string name="error_generic">Er is een fout opgetreden</string>
 
@@ -395,18 +395,15 @@
     <string name="update_channel_beta_description">Vroege updates die fouten kunnen bevatten, functies kunnen breken of zich onverwacht kunnen gedragen.</string>
     <string name="about_privacy_policy">Privacybeleid</string>
     <string name="about_privacy_policy_subtitle">Bekijk ons privacybeleid</string>
-    <string name="support_nuvio_name">Steun Nuvio</string>
-    <string name="about_supporters_contributors">Steun Nuvio</string>
+    <string name="support_nuvio_name">Steun het project</string>
+    <string name="about_supporters_contributors">Steun het project</string>
     <string name="about_supporters_contributors_subtitle">Steun het project en bekijk de community-credits</string>
     <string name="about_licenses_attributions">Licenties &amp; naamsvermelding</string>
     <string name="about_licenses_attributions_subtitle">Gegevensbronnen, dankbetuigingen en Android-licenties</string>
     <string name="licenses_attributions_title">Licenties &amp; naamsvermelding</string>
     <string name="licenses_attributions_subtitle">Gegevensleveranciers, service-credits en Android-afspeellicenties die door Aetherio TV worden gebruikt.</string>
-    <string name="licenses_attributions_section_app">APP-LICENTIE</string>
     <string name="licenses_attributions_section_data">GEGEVENS &amp; SERVICES</string>
     <string name="licenses_attributions_section_playback">ANDROID-AFSPEELLICENTIES</string>
-    <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
-    <string name="licenses_attributions_nuvio_body">De broncode en licentievoorwaarden zijn beschikbaar in de projectrepository. Gelicentieerd onder de GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="licenses_attributions_tmdb_body">Aetherio TV gebruikt de TMDB-API voor metadata, illustraties, trailers, cast, productiedetails, collecties en aanbevelingen van films en series. Dit product gebruikt de TMDB-API, maar wordt niet onderschreven of gecertificeerd door TMDB.</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
@@ -620,21 +617,21 @@
     <string name="action_back">Terug</string>
     <string name="action_close">Sluiten</string>
 
-    <string name="supporters_contributors_title">Steun Nuvio</string>
-    <string name="supporters_contributors_subtitle">De mensen die Nuvio steunen en de bijdragers die eraan bouwen voor tv en mobiel.</string>
+    <string name="supporters_contributors_title">Steun het project</string>
+    <string name="supporters_contributors_subtitle">De mensen die het project steunen en de bijdragers die eraan bouwen voor tv en mobiel.</string>
     <string name="supporters_contributors_supporters_copy">Ondersteuners en donateurs houden het project in beweging, financieren de infrastructuur en maken ruimte voor ambitieuze functies.</string>
-    <string name="supporters_contributors_donate_copy">Nuvio blijft gratis en opensource. Wil je het project steunen, dan kun je helpen de tijd en infrastructuur erachter te dekken.</string>
+    <string name="supporters_contributors_donate_copy">Het project blijft gratis en opensource. Wil je het project steunen, dan kun je helpen de tijd en infrastructuur erachter te dekken.</string>
     <string name="supporters_contributors_donation_progress_title">Server &amp; onderhoud van deze maand</string>
     <string name="supporters_contributors_donation_progress_complete">Gedekt. Extra steun gaat nu naar de ontwikkeling.</string>
     <string name="supporters_contributors_donation_progress_remaining">Na 100% gaat extra steun naar de ontwikkeling.</string>
     <string name="supporters_contributors_loading_donation_progress">Financieringsvoortgang laden...</string>
-    <string name="supporters_contributors_donate_button">Steun Nuvio</string>
+    <string name="supporters_contributors_donate_button">Steun het project</string>
     <string name="supporters_contributors_qr_title">Scan om te steunen</string>
-    <string name="supporters_contributors_qr_subtitle">Open de link op je telefoon om Nuvio te steunen.</string>
+    <string name="supporters_contributors_qr_subtitle">Open de link op je telefoon om het project te steunen.</string>
     <string name="supporters_contributors_qr_hint">Richt je camera op de QR-code of gebruik de knop hieronder.</string>
     <string name="supporters_contributors_back_button">Terug naar details</string>
-    <string name="supporter_membership_title">Nuvio-ondersteunerslidmaatschap</string>
-    <string name="supporter_membership_description">Nuvio steunen helpt de infrastructuur en doorlopende ontwikkeling te dekken, terwijl de kernervaring gratis blijft voor iedereen.</string>
+    <string name="supporter_membership_title">Het project-ondersteunerslidmaatschap</string>
+    <string name="supporter_membership_description">Het project steunen helpt de infrastructuur en doorlopende ontwikkeling te dekken, terwijl de kernervaring gratis blijft voor iedereen.</string>
     <string name="supporter_membership_view">Lidmaatschap bekijken</string>
     <string name="supporter_membership_manage">Lidmaatschap beheren</string>
     <string name="supporter_membership_refresh">Vernieuwen</string>
@@ -647,7 +644,7 @@
     <string name="supporter_membership_tier_supporter">Ondersteuner</string>
     <string name="supporter_membership_tier_supporter_plus">Ondersteuner Plus</string>
     <string name="supporter_membership_connected_title">Patreon is verbonden</string>
-    <string name="supporter_membership_connected_description">Er is geen actieve Nuvio-tier gevonden op dit Patreon-account. Bekijk de beschikbare opties of vernieuw nadat je je Patreon-lidmaatschap hebt gewijzigd.</string>
+    <string name="supporter_membership_connected_description">Er is geen actieve het project-tier gevonden op dit Patreon-account. Bekijk de beschikbare opties of vernieuw nadat je je Patreon-lidmaatschap hebt gewijzigd.</string>
     <string name="supporter_membership_scan_support">Scan om lidmaatschap te bekijken</string>
     <string name="supporter_membership_scan_support_description">Open de pagina Ondersteunerslidmaatschap op je telefoon.</string>
     <string name="supporter_membership_scan_manage">Scan om lidmaatschap te beheren</string>
@@ -662,13 +659,13 @@
     <string name="supporters_no_message">Geen bericht gedeeld.</string>
     <string name="supporters_level_supporter">Ondersteuner</string>
     <string name="supporters_level_supporter_plus">Ondersteuner+</string>
-    <string name="supporters_since">Steunt Nuvio sinds %1$s</string>
-    <string name="supporters_since_unknown">Steunt Nuvio met trots</string>
+    <string name="supporters_since">Steunt het project sinds %1$s</string>
+    <string name="supporters_since_unknown">Steunt het project met trots</string>
     <string name="supporters_open_donations">Steunpagina openen</string>
     <string name="sponsors_loading">Sponsors laden…</string>
     <string name="sponsors_empty">Nog geen sponsors gevonden.</string>
     <string name="sponsors_error_title">Kon sponsors niet laden</string>
-    <string name="sponsors_detail_copy">Sponsors helpen Nuvio vooruit door steun aan de verschillende onderdelen van de ontwikkeling.</string>
+    <string name="sponsors_detail_copy">Sponsors helpen het project vooruit door steun aan de verschillende onderdelen van de ontwikkeling.</string>
     <string name="sponsors_channel_unavailable">Sponsorkanaal niet beschikbaar.</string>
     <string name="sponsors_open_channel">Sponsorkanaal openen</string>
     <string name="contributors_loading">GitHub-bijdragers laden…</string>
@@ -1436,11 +1433,11 @@
     <string name="profile_addons">add-ons</string>
     <string name="profile_plugins">plug-ins</string>
     <string name="profile_choose_avatar">Avatar kiezen</string>
-    <string name="profile_custom_avatar_web_panel_note">Eigen avatar-URL\'s kunnen worden ingesteld via het Nuvio-webpaneel.</string>
+    <string name="profile_custom_avatar_web_panel_note">Eigen avatar-URL\'s kunnen worden ingesteld via het Aetherio TV-webpaneel.</string>
     <string name="profile_editor_tab_avatar">Avatar</string>
     <string name="profile_editor_tab_background">Achtergrond</string>
     <string name="profile_choose_background">Profielachtergrond kiezen</string>
-    <string name="profile_background_member_note">Eigen achtergrond-URL\'s kunnen worden ingesteld via het Nuvio-webpaneel.</string>
+    <string name="profile_background_member_note">Eigen achtergrond-URL\'s kunnen worden ingesteld via het Aetherio TV-webpaneel.</string>
     <string name="profile_background_normal">Normaal</string>
     <string name="profile_background_custom">Aangepast</string>
     <string name="profile_avatar_none_selected">Geen avatar geselecteerd</string>
@@ -1508,7 +1505,7 @@
     <string name="profile_pin_overlay_set_support">Deze pincode is vereist voordat dit profiel wordt geopend.</string>
     <string name="profile_pin_overlay_confirm_support">Voer dezelfde 4 cijfers nogmaals in om het instellen te voltooien.</string>
     <string name="profile_pin_overlay_mismatch">De pincodes kwamen niet overeen. Voer opnieuw een nieuwe pincode in.</string>
-    <string name="profile_pin_overlay_forgot_hint">Pincode vergeten? Stel deze opnieuw in via je Nuvio-account op de Nuvio-website.</string>
+    <string name="profile_pin_overlay_forgot_hint">Pincode vergeten? Stel deze opnieuw in via je Aetherio TV-account op de Aetherio TV-website.</string>
     <string name="profile_pin_overlay_back_hint">Druk op terug om te annuleren</string>
 
     <!-- Essential addon setup wizard -->
@@ -1587,7 +1584,7 @@
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">P2P-streaming</string>
-    <string name="p2p_consent_body">Deze stream gebruikt peer-to-peer-technologie (P2P). Door P2P in te schakelen erken je en ga je ermee akkoord dat:\n\n\u2022 Je IP-adres zichtbaar is voor andere peers in het netwerk\n\u2022 Jij als enige verantwoordelijk bent voor de inhoud die je opent\n\u2022 Je bevestigt dat je het wettelijke recht hebt om deze inhoud in jouw rechtsgebied te streamen\n\u2022 Nuvio geen P2P-inhoud host, verspreidt of beheert\n\u2022 Nuvio geen aansprakelijkheid draagt voor juridische gevolgen van jouw gebruik van P2P-streaming\n\nJe gebruikt deze functie volledig op eigen risico. P2P kan altijd worden uitgeschakeld in de instellingen.</string>
+    <string name="p2p_consent_body">Deze stream gebruikt peer-to-peer-technologie (P2P). Door P2P in te schakelen erken je en ga je ermee akkoord dat:\n\n\u2022 Je IP-adres zichtbaar is voor andere peers in het netwerk\n\u2022 Jij als enige verantwoordelijk bent voor de inhoud die je opent\n\u2022 Je bevestigt dat je het wettelijke recht hebt om deze inhoud in jouw rechtsgebied te streamen\n\u2022 Aetherio TV geen P2P-inhoud host, verspreidt of beheert\n\u2022 Aetherio TV geen aansprakelijkheid draagt voor juridische gevolgen van jouw gebruik van P2P-streaming\n\nJe gebruikt deze functie volledig op eigen risico. P2P kan altijd worden uitgeschakeld in de instellingen.</string>
     <string name="p2p_consent_enable">P2P inschakelen</string>
     <string name="p2p_consent_cancel">Annuleren</string>
     <string name="settings_p2p_title">P2P-streaming</string>
@@ -2024,8 +2021,8 @@
     <string name="official_server_description">Je wordt afgemeld bij de eigen server en de app start opnieuw op met de officiële service.</string>
     <string name="official_server_action">Officiële server gebruiken</string>
     <string name="custom_server_error_invalid_url">Voer een geldige HTTP- of HTTPS-backend-URL in.</string>
-    <string name="custom_server_error_official_active">api.nuvio.tv is de officiële server en is al geselecteerd.</string>
-    <string name="custom_server_error_official_available">api.nuvio.tv is de officiële server. Sluit dit venster en kies Officiële server gebruiken om terug te schakelen.</string>
+    <string name="custom_server_error_official_active">Aetherio TV API is de officiële server en is al geselecteerd.</string>
+    <string name="custom_server_error_official_available">Aetherio TV API is de officiële server. Sluit dit venster en kies Officiële server gebruiken om terug te schakelen.</string>
     <string name="custom_server_error_connection">Kon het discovery-eindpunt niet bereiken. Controleer de URL en of de server beschikbaar is.</string>
     <string name="custom_server_error_http">Het discovery-eindpunt gaf HTTP %1$d terug.</string>
     <string name="custom_server_error_response_too_large">Het discovery-document is groter dan toegestaan.</string>
@@ -2147,7 +2144,7 @@
     <string name="catalog_see_all_empty_title">Geen items beschikbaar</string>
     <string name="catalog_see_all_empty_subtitle">Probeer een andere catalogus of kom later terug</string>
 
-    <string name="layout_selection_welcome">Welkom bij Nuvio</string>
+    <string name="layout_selection_welcome">Welkom bij Aetherio TV</string>
     <string name="layout_selection_subtitle">Kies je startschermindeling</string>
     <string name="layout_selection_continue">Doorgaan</string>
 
@@ -2164,7 +2161,7 @@
     <string name="update_unknown_sources">Sta installaties van onbekende bronnen toe om door te gaan.</string>
     <!-- AccountScreen -->
     <string name="account_title">Account</string>
-    <string name="account_sign_in_description">Meld je aan om je bibliotheek, kijkvoortgang, add-ons en plug-ins op al je apparaten te synchroniseren. Bibliotheeksynchronisatie gebruikt Nuvio Sync wanneer Trakt niet is verbonden. Voor kijkvoortgang kan Trakt of Nuvio Sync worden gebruikt.</string>
+    <string name="account_sign_in_description">Meld je aan om je bibliotheek, kijkvoortgang, add-ons en plug-ins op al je apparaten te synchroniseren. Bibliotheeksynchronisatie gebruikt Aetherio TV Sync wanneer Trakt niet is verbonden. Voor kijkvoortgang kan Trakt of Aetherio TV Sync worden gebruikt.</string>
     <string name="account_sync_code_title">Synchronisatiecode</string>
     <string name="account_sync_code_description">Synchroniseer apparaten zonder account aan te maken.</string>
     <string name="account_linked_devices">Verbonden apparaten (%1$d)</string>
@@ -2331,7 +2328,7 @@
     <string name="cd_preview">Voorbeeld</string>
     <string name="cd_test">Testen</string>
     <string name="cd_unlink">Ontkoppelen</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Aetherio TV</string>
     <string name="cd_trakt_logo">Trakt-logo</string>
     <string name="cd_trakt_qr">QR-code voor Trakt-activering</string>
     <string name="cd_imdb">IMDb</string>
@@ -2343,7 +2340,7 @@
     <string name="cd_expand">%1$s uitvouwen</string>
     <string name="cd_collapse">%1$s samenvouwen</string>
     <string name="cd_qr_login">QR-aanmeldcode</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">Aetherio TV</string>
 
     <string name="debug_signin_success">Aanmelden gelukt</string>
     <string name="debug_generate_description">Door debug gegenereerd %1$s-item #%2$d</string>
