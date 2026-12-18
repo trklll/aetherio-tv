@@ -17,6 +17,9 @@ object SharedSpatialPosters {
     const val MORE_LIKE_THIS_POSTER_PATTERN =
         "$PORTRAIT_POSTER_PATTERN&by=0&br=0&badges=0&ranking=0"
 
+    /** Top shelves keep only Aetherio's own card numbering, with no SpatialPosters badges. */
+    const val TOP_ROW_POSTER_PATTERN = MORE_LIKE_THIS_POSTER_PATTERN
+
     /** Previous app releases used this URL before year/rating were disabled by default. */
     internal const val LEGACY_DEFAULT_POSTER_PATTERN = PORTRAIT_POSTER_PATTERN
 

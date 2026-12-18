@@ -101,6 +101,33 @@ class CustomPosterScreenTest {
     }
 
     @Test
+    fun topRowsOnHomeAndPlatformsHideSpatialPostersBadges() {
+        val screens = CustomPosterScreen.SPATIAL_POSTER_SCREENS
+        val expected = SharedSpatialPosters.TOP_ROW_POSTER_PATTERN
+
+        assertEquals(expected, patternForScreen(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterScreen.HOME,
+            screens,
+            topRankedRow = true
+        ))
+        assertEquals(expected, patternForScreen(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterScreen.PLATFORMS,
+            screens,
+            topRankedRow = true
+        ))
+        assertEquals(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.HOME, screens)
+        )
+        assertEquals(
+            "https://custom.example/{tmdb_id}",
+            patternForScreen("https://custom.example/{tmdb_id}", CustomPosterScreen.HOME, screens, topRankedRow = true)
+        )
+    }
+
+    @Test
     fun newSupportedSurfacesHavePersistedScreenKeys() {
         assertTrue(CustomPosterScreen.PLATFORMS in CustomPosterScreen.ALL)
         assertTrue(CustomPosterScreen.MORE_LIKE_THIS in CustomPosterScreen.ALL)

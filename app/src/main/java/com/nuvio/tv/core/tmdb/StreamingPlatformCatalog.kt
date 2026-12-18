@@ -113,7 +113,9 @@ internal class StreamingPlatformCatalog @Inject constructor(
                 .take(shelf.limit)
             if (items.isNotEmpty() || region != null) {
                 return PlatformCatalogPage(
-                    items = items.withCustomPosterUrls(platformPosterPattern()),
+                    items = items.withCustomPosterUrls(
+                        platformPosterPattern(topRankedRow = shelf.isTopShelf())
+                    ),
                     number = page,
                     hasMore = shelf.limit > 10 && page < (body.totalPages ?: 0),
                     region = watchRegion
@@ -157,10 +159,15 @@ internal class StreamingPlatformCatalog @Inject constructor(
             .withCustomPosterPattern(platformPosterPattern())
     }
 
-    private suspend fun platformPosterPattern(): String {
+    private suspend fun platformPosterPattern(topRankedRow: Boolean = false): String {
         val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
         val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
-        return patternForScreen(pattern, CustomPosterScreen.PLATFORMS, enabledScreens)
+        return patternForScreen(
+            pattern,
+            CustomPosterScreen.PLATFORMS,
+            enabledScreens,
+            topRankedRow = topRankedRow
+        )
     }
 
     private suspend fun movieDetails(id: Int): TmdbDetailsResponse? =
@@ -182,6 +189,16 @@ internal class StreamingPlatformCatalog @Inject constructor(
             ).toTmdbPreview("movie")
         }.distinctBy(MetaPreview::id)
     )
+}
+
+private fun PlatformShelf.isTopShelf(): Boolean = when (this) {
+    PlatformShelf.ANIME_TOP,
+    PlatformShelf.TOP_MOVIES,
+    PlatformShelf.TOP_SERIES -> true
+    PlatformShelf.POPULAR_MOVIES,
+    PlatformShelf.POPULAR_SERIES,
+    PlatformShelf.TRENDING_MOVIES,
+    PlatformShelf.TRENDING_SERIES -> false
 }
 
 private fun PlatformSaga.withCustomPosterPattern(pattern: String): PlatformSaga =

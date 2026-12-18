@@ -7,10 +7,15 @@ package com.nuvio.tv.core.poster
 fun patternForScreen(
     pattern: String,
     screen: CustomPosterScreen,
-    enabledScreens: Set<CustomPosterScreen>
+    enabledScreens: Set<CustomPosterScreen>,
+    topRankedRow: Boolean = false
 ): String {
     if (screen !in CustomPosterScreen.SPATIAL_POSTER_SCREENS || screen !in enabledScreens) return ""
     if (!SharedSpatialPosters.isDefaultPosterPattern(pattern)) return pattern
+
+    if (topRankedRow && screen in TOP_RANKED_SPATIAL_POSTER_SCREENS) {
+        return SharedSpatialPosters.TOP_ROW_POSTER_PATTERN
+    }
 
     return if (screen in BADGELESS_SPATIAL_POSTER_SCREENS) {
         SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN
@@ -24,4 +29,9 @@ private val BADGELESS_SPATIAL_POSTER_SCREENS = setOf(
     CustomPosterScreen.ACTORS,
     CustomPosterScreen.PRODUCTIONS,
     CustomPosterScreen.LIBRARY
+)
+
+private val TOP_RANKED_SPATIAL_POSTER_SCREENS = setOf(
+    CustomPosterScreen.HOME,
+    CustomPosterScreen.PLATFORMS
 )

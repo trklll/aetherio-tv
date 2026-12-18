@@ -87,7 +87,8 @@ class CatalogRepositoryImpl @Inject constructor(
             val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(
                 posterPattern,
                 posterScreen,
-                enabledScreens
+                enabledScreens,
+                topRankedRow = isTopTenHomeCatalog(posterScreen, catalogName)
             )
             emit(NetworkResult.Success(row.copy(items = row.items.withCustomPosterUrls(effectivePattern))))
             return@flow
@@ -116,7 +117,12 @@ class CatalogRepositoryImpl @Inject constructor(
                     .mapNotNull { it?.toDomainOrNull(type, addonBaseUrl) }
                     .distinctBy { it.id }
                     .withCustomPosterUrls(
-                        com.nuvio.tv.core.poster.patternForScreen(posterPattern, posterScreen, enabledScreens)
+                        com.nuvio.tv.core.poster.patternForScreen(
+                            posterPattern,
+                            posterScreen,
+                            enabledScreens,
+                            topRankedRow = isTopTenHomeCatalog(posterScreen, catalogName)
+                        )
                     )
                 Log.d(
                     TAG,
@@ -152,6 +158,12 @@ class CatalogRepositoryImpl @Inject constructor(
             NetworkResult.Loading -> { /* Already emitted */ }
         }
     }
+
+    private fun isTopTenHomeCatalog(
+        screen: com.nuvio.tv.core.poster.CustomPosterScreen,
+        catalogName: String
+    ): Boolean = screen == com.nuvio.tv.core.poster.CustomPosterScreen.HOME &&
+        catalogName.trimStart().startsWith("Top 10", ignoreCase = true)
 
     private fun buildCatalogUrl(
         baseUrl: String,
