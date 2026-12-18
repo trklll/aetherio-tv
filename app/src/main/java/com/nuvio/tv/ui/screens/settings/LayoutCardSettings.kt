@@ -322,7 +322,10 @@ internal fun LayoutCustomPosterSection(
             CustomPosterScreen.HOME to R.string.layout_custom_poster_screen_home,
             CustomPosterScreen.CONTINUE_WATCHING to R.string.layout_custom_poster_screen_continue_watching,
             CustomPosterScreen.MORE_LIKE_THIS to R.string.layout_custom_poster_screen_more_like_this,
-            CustomPosterScreen.PLATFORMS to R.string.layout_custom_poster_screen_platforms
+            CustomPosterScreen.ACTORS to R.string.layout_custom_poster_screen_actors,
+            CustomPosterScreen.PRODUCTIONS to R.string.layout_custom_poster_screen_productions,
+            CustomPosterScreen.PLATFORMS to R.string.layout_custom_poster_screen_platforms,
+            CustomPosterScreen.LIBRARY to R.string.layout_custom_poster_screen_library
         ).forEach { (screen, label) ->
             val enabled = screen in uiState.customPosterEnabledScreens
             SettingsToggleRow(

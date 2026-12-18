@@ -71,7 +71,7 @@ class CastDetailViewModel @Inject constructor(
                 if (detail != null) {
                     val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                     val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
-                    val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+                    val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.ACTORS, enabledScreens)
                     val overlaidDetail = if (effectivePattern.isNotBlank()) {
                         detail.copy(
                             movieCredits = detail.movieCredits.withCustomPosterUrls(effectivePattern),

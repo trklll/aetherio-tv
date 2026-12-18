@@ -1195,6 +1195,8 @@
     <string name="layout_custom_poster_screen_details">Pantalla de detalles</string>
     <string name="layout_custom_poster_screen_tv_recommendations">Recomendaciones de TV</string>
     <string name="layout_custom_poster_screen_more_like_this">Más como esto</string>
+    <string name="layout_custom_poster_screen_actors">Páginas de actores</string>
+    <string name="layout_custom_poster_screen_productions">Productoras y cadenas</string>
     <string name="layout_custom_poster_screen_platforms">Plataformas de streaming</string>
 
     <!-- Custom Poster Web Page -->

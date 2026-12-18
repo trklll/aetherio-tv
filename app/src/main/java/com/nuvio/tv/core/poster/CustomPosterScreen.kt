@@ -15,6 +15,10 @@ enum class CustomPosterScreen(val key: String) {
     DETAILS("details"),
     /** More Like This row on a title detail page */
     MORE_LIKE_THIS("more_like_this"),
+    /** Actor/person credit rows */
+    ACTORS("actors"),
+    /** Production-company and network pages */
+    PRODUCTIONS("productions"),
     /** Streaming-platform catalog pages */
     PLATFORMS("platforms"),
     /** Android TV Watch Next / launcher recommendations */
@@ -30,7 +34,10 @@ enum class CustomPosterScreen(val key: String) {
             HOME,
             CONTINUE_WATCHING,
             MORE_LIKE_THIS,
-            PLATFORMS
+            ACTORS,
+            PRODUCTIONS,
+            PLATFORMS,
+            LIBRARY
         )
 
         /** Default per-profile selection; Continue Watching is part of the Home experience. */

@@ -33,19 +33,22 @@ class CustomPosterScreenTest {
     @Test
     fun excludedLegacyScreensAreRemovedFromStoredSelection() {
         assertEquals(
-            setOf(CustomPosterScreen.HOME),
+            setOf(CustomPosterScreen.HOME, CustomPosterScreen.LIBRARY),
             CustomPosterScreen.fromStorageValue("home,search,library,tv_recommendations")
         )
     }
 
     @Test
-    fun onlyHomeMoreLikeThisAndPlatformSurfacesCanUseCustomPosters() {
+    fun onlySupportedSurfacesCanUseCustomPosters() {
         val pattern = "https://posters.example/{tmdb_id}"
         val expected = setOf(
             CustomPosterScreen.HOME,
             CustomPosterScreen.CONTINUE_WATCHING,
             CustomPosterScreen.MORE_LIKE_THIS,
-            CustomPosterScreen.PLATFORMS
+            CustomPosterScreen.ACTORS,
+            CustomPosterScreen.PRODUCTIONS,
+            CustomPosterScreen.PLATFORMS,
+            CustomPosterScreen.LIBRARY
         )
 
         assertEquals(expected, CustomPosterScreen.DEFAULT)
@@ -54,7 +57,6 @@ class CustomPosterScreenTest {
         }
         setOf(
             CustomPosterScreen.SEARCH,
-            CustomPosterScreen.LIBRARY,
             CustomPosterScreen.DETAILS,
             CustomPosterScreen.COLLECTIONS,
             CustomPosterScreen.TV_RECOMMENDATIONS,
@@ -82,6 +84,16 @@ class CustomPosterScreenTest {
             SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN,
             patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.MORE_LIKE_THIS, screens)
         )
+        setOf(
+            CustomPosterScreen.ACTORS,
+            CustomPosterScreen.PRODUCTIONS,
+            CustomPosterScreen.LIBRARY
+        ).forEach { screen ->
+            assertEquals(
+                SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN,
+                patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, screen, screens)
+            )
+        }
         assertEquals(
             "https://custom.example/{tmdb_id}",
             patternForScreen("https://custom.example/{tmdb_id}", CustomPosterScreen.MORE_LIKE_THIS, screens)
@@ -89,12 +101,18 @@ class CustomPosterScreenTest {
     }
 
     @Test
-    fun platformAndMoreLikeThisHavePersistedScreenKeys() {
+    fun newSupportedSurfacesHavePersistedScreenKeys() {
         assertTrue(CustomPosterScreen.PLATFORMS in CustomPosterScreen.ALL)
         assertTrue(CustomPosterScreen.MORE_LIKE_THIS in CustomPosterScreen.ALL)
         assertEquals(
-            setOf(CustomPosterScreen.PLATFORMS, CustomPosterScreen.MORE_LIKE_THIS),
-            CustomPosterScreen.fromStorageValue("platforms,more_like_this")
+            setOf(
+                CustomPosterScreen.PLATFORMS,
+                CustomPosterScreen.MORE_LIKE_THIS,
+                CustomPosterScreen.ACTORS,
+                CustomPosterScreen.PRODUCTIONS,
+                CustomPosterScreen.LIBRARY
+            ),
+            CustomPosterScreen.fromStorageValue("platforms,more_like_this,actors,productions,library")
         )
     }
 }

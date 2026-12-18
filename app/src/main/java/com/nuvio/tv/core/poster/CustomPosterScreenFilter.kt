@@ -12,9 +12,16 @@ fun patternForScreen(
     if (screen !in CustomPosterScreen.SPATIAL_POSTER_SCREENS || screen !in enabledScreens) return ""
     if (!SharedSpatialPosters.isDefaultPosterPattern(pattern)) return pattern
 
-    return if (screen == CustomPosterScreen.MORE_LIKE_THIS) {
+    return if (screen in BADGELESS_SPATIAL_POSTER_SCREENS) {
         SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN
     } else {
         SharedSpatialPosters.DEFAULT_POSTER_PATTERN
     }
 }
+
+private val BADGELESS_SPATIAL_POSTER_SCREENS = setOf(
+    CustomPosterScreen.MORE_LIKE_THIS,
+    CustomPosterScreen.ACTORS,
+    CustomPosterScreen.PRODUCTIONS,
+    CustomPosterScreen.LIBRARY
+)

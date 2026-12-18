@@ -110,7 +110,7 @@ class TmdbEntityBrowseViewModel @Inject constructor(
                     latestData.withUpdatedRail(mediaType, railType) {
                         it.copy(
                             items = mergedItems.withCustomPosterUrls(
-                                com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+                                com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.PRODUCTIONS, enabledScreens)
                             ),
                             currentPage = nextPage,
                             hasMore = pageResult.hasMore,
@@ -144,7 +144,7 @@ class TmdbEntityBrowseViewModel @Inject constructor(
                     val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                     val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
                     TmdbEntityBrowseUiState.Success(browseData.withCustomPosterUrls(
-                        com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+                        com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.PRODUCTIONS, enabledScreens)
                     ))
                 } else {
                     TmdbEntityBrowseUiState.Error(
