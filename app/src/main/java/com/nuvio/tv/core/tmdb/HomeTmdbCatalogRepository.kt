@@ -1,6 +1,10 @@
 package com.nuvio.tv.core.tmdb
 
 import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.poster.CustomPosterScreen
+import com.nuvio.tv.core.poster.patternForScreen
+import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.remote.api.TmdbApi
 import com.nuvio.tv.data.remote.api.TmdbDiscoverResponse
 import com.nuvio.tv.data.remote.api.TmdbDiscoverResult
@@ -12,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
@@ -63,22 +68,32 @@ internal data class HomeTmdbRailDefinition(
 
 @Singleton
 class HomeTmdbCatalogRepository @Inject constructor(
-    private val tmdbApi: TmdbApi
+    private val tmdbApi: TmdbApi,
+    private val layoutPreferenceDataStore: LayoutPreferenceDataStore
 ) {
     suspend fun loadCuratedRows(): List<CatalogRow> = fetchRows(CURATED_RAILS + ANIME_RAILS)
 
     suspend fun loadStarterRows(): List<CatalogRow> = fetchRows(STARTER_RAILS)
 
-    private suspend fun fetchRows(definitions: List<HomeTmdbRailDefinition>): List<CatalogRow> = coroutineScope {
-        val semaphore = Semaphore(4)
-        definitions.map { definition ->
-            async {
-                semaphore.withPermit { fetchRow(definition) }
-            }
-        }.awaitAll().filterNotNull()
+    private suspend fun fetchRows(definitions: List<HomeTmdbRailDefinition>): List<CatalogRow> {
+        val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+        val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+        val homePosterPattern = patternForScreen(pattern, CustomPosterScreen.HOME, enabledScreens)
+
+        return coroutineScope {
+            val semaphore = Semaphore(4)
+            definitions.map { definition ->
+                async {
+                    semaphore.withPermit { fetchRow(definition, homePosterPattern) }
+                }
+            }.awaitAll().filterNotNull()
+        }
     }
 
-    private suspend fun fetchRow(definition: HomeTmdbRailDefinition): CatalogRow? {
+    private suspend fun fetchRow(
+        definition: HomeTmdbRailDefinition,
+        posterPattern: String
+    ): CatalogRow? {
         val variants = listOf(definition.params) + definition.fallbacks
         for (params in variants) {
             val response = try {
@@ -103,6 +118,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 .filter { seen.add("${it.apiType}:${it.id}") }
                 .take(HOME_ROW_LIMIT)
                 .toList()
+                .withCustomPosterUrls(posterPattern)
             if (items.isNotEmpty()) {
                 return CatalogRow(
                     addonId = STARTER_ADDON_ID,

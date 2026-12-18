@@ -8,6 +8,13 @@ fun patternForScreen(
     pattern: String,
     screen: CustomPosterScreen,
     enabledScreens: Set<CustomPosterScreen>
-): String = if (
-    screen in CustomPosterScreen.SPATIAL_POSTER_SCREENS && screen in enabledScreens
-) pattern else ""
+): String {
+    if (screen !in CustomPosterScreen.SPATIAL_POSTER_SCREENS || screen !in enabledScreens) return ""
+    if (!SharedSpatialPosters.isDefaultPosterPattern(pattern)) return pattern
+
+    return if (screen == CustomPosterScreen.MORE_LIKE_THIS) {
+        SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN
+    } else {
+        SharedSpatialPosters.DEFAULT_POSTER_PATTERN
+    }
+}

@@ -4,10 +4,22 @@ package com.nuvio.tv.core.poster
 object SharedSpatialPosters {
     const val BASE_URL = "https://aetherio-spatialposters.vercel.app"
 
+    private const val PORTRAIT_POSTER_PATTERN =
+        "$BASE_URL/api/poster/{type}/{tmdb_id|imdb_id}?lang=es&region=MX"
+
     /**
      * SpatialPosters returns portrait artwork from this route. It accepts both
      * TMDB IDs and IMDb IDs; unsupported namespaces keep Aetherio's original art.
      */
-    const val DEFAULT_POSTER_PATTERN =
-        "$BASE_URL/api/poster/{type}/{tmdb_id|imdb_id}?lang=es&region=MX"
+    const val DEFAULT_POSTER_PATTERN = "$PORTRAIT_POSTER_PATTERN&by=0&br=0"
+
+    /** More Like This hides both global and ranking badges in addition to year/rating. */
+    const val MORE_LIKE_THIS_POSTER_PATTERN =
+        "$PORTRAIT_POSTER_PATTERN&by=0&br=0&badges=0&ranking=0"
+
+    /** Previous app releases used this URL before year/rating were disabled by default. */
+    internal const val LEGACY_DEFAULT_POSTER_PATTERN = PORTRAIT_POSTER_PATTERN
+
+    fun isDefaultPosterPattern(pattern: String): Boolean =
+        pattern == DEFAULT_POSTER_PATTERN || pattern == LEGACY_DEFAULT_POSTER_PATTERN
 }

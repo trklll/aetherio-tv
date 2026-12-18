@@ -82,7 +82,14 @@ class CatalogRepositoryImpl @Inject constructor(
                 emit(NetworkResult.Error(context.getString(error.serverFailure().messageRes())))
                 return@flow
             }
-            emit(NetworkResult.Success(row))
+            val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+            val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+            val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(
+                posterPattern,
+                posterScreen,
+                enabledScreens
+            )
+            emit(NetworkResult.Success(row.copy(items = row.items.withCustomPosterUrls(effectivePattern))))
             return@flow
         }
 

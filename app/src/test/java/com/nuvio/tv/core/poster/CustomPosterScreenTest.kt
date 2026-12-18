@@ -65,6 +65,30 @@ class CustomPosterScreenTest {
     }
 
     @Test
+    fun sharedSpatialPostersHideYearAndRatingAndMoreLikeThisHidesBadges() {
+        val screens = CustomPosterScreen.SPATIAL_POSTER_SCREENS
+
+        assertTrue(SharedSpatialPosters.DEFAULT_POSTER_PATTERN.contains("&by=0&br=0"))
+        assertTrue(SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN.contains("&badges=0&ranking=0"))
+        assertEquals(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            patternForScreen(SharedSpatialPosters.LEGACY_DEFAULT_POSTER_PATTERN, CustomPosterScreen.HOME, screens)
+        )
+        assertEquals(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.PLATFORMS, screens)
+        )
+        assertEquals(
+            SharedSpatialPosters.MORE_LIKE_THIS_POSTER_PATTERN,
+            patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.MORE_LIKE_THIS, screens)
+        )
+        assertEquals(
+            "https://custom.example/{tmdb_id}",
+            patternForScreen("https://custom.example/{tmdb_id}", CustomPosterScreen.MORE_LIKE_THIS, screens)
+        )
+    }
+
+    @Test
     fun platformAndMoreLikeThisHavePersistedScreenKeys() {
         assertTrue(CustomPosterScreen.PLATFORMS in CustomPosterScreen.ALL)
         assertTrue(CustomPosterScreen.MORE_LIKE_THIS in CustomPosterScreen.ALL)
