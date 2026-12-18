@@ -179,6 +179,8 @@ private enum class DetailShelf(val key: String) {
 
 private const val DETAIL_CONTENT_HEADER_INDEX = 1
 
+private data class SeasonMenuTarget(val season: Int, val anchor: Rect?, val requester: FocusRequester)
+
 private data class DetailReturnEpisodeFocusRequest(val season: Int?, val episode: Int?)
 
 private fun resolveDetailReturnEpisodeFocusTarget(
@@ -1895,7 +1897,7 @@ private fun MetaDetailsContent(
     val showContent = showEpisodesRow || shelves.isNotEmpty()
     val commentsItemIndex = (if (showEpisodesRow) episodesItemIndex + visibleEpisodeSeasons.size else 2) +
         shelves.indexOf(DetailShelf.COMMENTS).coerceAtLeast(0)
-    var seasonOptionsDialogSeason by remember { mutableStateOf<Int?>(null) }
+    var seasonMenuTarget by remember(meta.id) { mutableStateOf<SeasonMenuTarget?>(null) }
     var openEpisodeDescription by remember(meta.id) { mutableStateOf<Pair<Video, FocusRequester>?>(null) }
     var focusSeasonAfterSwitch by remember(meta.id) { mutableStateOf<Int?>(null) }
     var nextSeasonRepeat by remember(meta.id) { mutableLongStateOf(0L) }
@@ -2744,7 +2746,9 @@ private fun MetaDetailsContent(
                                 seasons = mainSeasons,
                                 selectedSeason = mainSeason,
                                 onSeasonSelected = onSeasonSelected,
-                                onSeasonLongPress = { seasonOptionsDialogSeason = it },
+                                onSeasonLongPress = { season, anchor, requester ->
+                                    seasonMenuTarget = SeasonMenuTarget(season, anchor, requester)
+                                },
                                 selectedTabFocusRequester = selectedSeasonFocusRequester,
                                 onNavigateUp = ::focusDetailHero,
                                 downFocusRequester = seasonDownFocusRequester,
@@ -3179,27 +3183,22 @@ private fun MetaDetailsContent(
             }
         }
 
-        seasonOptionsDialogSeason?.let { season ->
-            val hasPreviousSeasons = remember(season, seasons) {
-                seasons.any { it != 0 && it < season }
-            }
-            SeasonOptionsDialog(
-                season = season,
-                isFullyWatched = isSeasonFullyWatched(season),
-                hasPreviousSeasons = hasPreviousSeasons,
-                onDismiss = { seasonOptionsDialogSeason = null },
-                onMarkSeasonWatched = {
-                    onMarkSeasonWatched(season)
-                    seasonOptionsDialogSeason = null
+        seasonMenuTarget?.let { target ->
+            val season = target.season
+            val fullyWatched = isSeasonFullyWatched(season)
+            SeasonContextMenu(
+                anchor = target.anchor,
+                isFullyWatched = fullyWatched,
+                onDismiss = {
+                    seasonMenuTarget = null
+                    coroutineScope.launch { target.requester.requestFocusAfterFrames() }
                 },
-                onMarkSeasonUnwatched = {
-                    onMarkSeasonUnwatched(season)
-                    seasonOptionsDialogSeason = null
+                onToggleWatched = {
+                    if (fullyWatched) onMarkSeasonUnwatched(season) else onMarkSeasonWatched(season)
                 },
-                onMarkPreviousSeasonsWatched = {
-                    onMarkPreviousSeasonsWatched(season)
-                    seasonOptionsDialogSeason = null
-                }
+                onMarkPreviousSeasonsWatched = if (season > 0 && seasons.any { it in 1 until season }) {
+                    { onMarkPreviousSeasonsWatched(season) }
+                } else null
             )
         }
 

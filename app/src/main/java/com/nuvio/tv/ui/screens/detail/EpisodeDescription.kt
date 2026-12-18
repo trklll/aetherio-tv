@@ -157,20 +157,25 @@ internal fun EpisodeDescriptionCard(
             )
             val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
             else episode.overview?.trim().orEmpty()
-            SoftShadowText(
-                overview, style = detailTextStyle(15, 20), color = episodeSecondary,
-                minLines = 5, maxLines = 5, overflow = TextOverflow.Ellipsis
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
-                if (date != null) {
-                    SoftShadowText(date, style = detailTextStyle(14, 18), color = episodeSecondary)
-                }
-                ageRating?.takeIf { it.isNotBlank() }?.let {
-                    SoftShadowText(
-                        it, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
-                            .padding(horizontal = layout.dp(4)),
-                        style = detailTextStyle(14, 17), color = episodeSecondary
-                    )
+            if (overview.isNotEmpty()) {
+                SoftShadowText(
+                    overview, style = detailTextStyle(15, 20), color = episodeSecondary,
+                    maxLines = 5, overflow = TextOverflow.Ellipsis
+                )
+            }
+            val rating = ageRating?.takeIf { it.isNotBlank() }
+            if (date != null || rating != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
+                    if (date != null) {
+                        SoftShadowText(date, style = detailTextStyle(14, 18), color = episodeSecondary)
+                    }
+                    if (rating != null) {
+                        SoftShadowText(
+                            rating, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
+                                .padding(horizontal = layout.dp(4)),
+                            style = detailTextStyle(14, 17), color = episodeSecondary
+                        )
+                    }
                 }
             }
         }

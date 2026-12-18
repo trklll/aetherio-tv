@@ -72,8 +72,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -89,9 +87,7 @@ import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.LightweightCard
-import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.NuvioLazyRow
-import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.ui.draw.shadow
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
@@ -108,7 +104,7 @@ fun SeasonTabs(
     seasons: List<Int>,
     selectedSeason: Int,
     onSeasonSelected: (Int) -> Unit,
-    onSeasonLongPress: (Int) -> Unit = {},
+    onSeasonLongPress: (Int, Rect?, FocusRequester) -> Unit = { _, _, _ -> },
     selectedTabFocusRequester: FocusRequester,
     onNavigateUp: (() -> Unit)? = null,
     downFocusRequester: FocusRequester? = null,
@@ -261,6 +257,7 @@ fun SeasonTabs(
             val isRightEdge = if (isRtl) season == sortedSeasons.first() else season == sortedSeasons.last()
             val isLeftEdge = if (isRtl) season == sortedSeasons.last() else season == sortedSeasons.first()
             var isFocused by remember { mutableStateOf(false) }
+            var tabBounds by remember { mutableStateOf<Rect?>(null) }
             var longPressTriggered by remember { mutableStateOf(false) }
             val longPressKeyTracker = rememberLongPressKeyTracker()
             val seasonFocusRequester = if (isSelected) {
@@ -278,6 +275,7 @@ fun SeasonTabs(
                     }
                 },
                 modifier = Modifier
+                    .onGloballyPositioned { tabBounds = it.boundsInWindow() }
                     .bigPictureRailFocusTarget(seasonFocusRequester)
                     .focusProperties {
                         canFocus = isFocusEnabled
@@ -308,13 +306,13 @@ fun SeasonTabs(
                             }
                             if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
                                 longPressTriggered = true
-                                onSeasonLongPress(season)
+                                onSeasonLongPress(season, tabBounds, seasonFocusRequester)
                                 return@onPreviewKeyEvent true
                             }
                         }
                         if (longPressKeyTracker.handle(native, ::isSelectKey) {
                                 longPressTriggered = true
-                                onSeasonLongPress(season)
+                                onSeasonLongPress(season, tabBounds, seasonFocusRequester)
                             }
                         ) {
                             if (native.action == AndroidKeyEvent.ACTION_UP) {
@@ -926,51 +924,33 @@ private fun EpisodeCard(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun SeasonOptionsDialog(
-    season: Int,
+internal fun SeasonContextMenu(
+    anchor: Rect?,
     isFullyWatched: Boolean,
-    hasPreviousSeasons: Boolean = false,
     onDismiss: () -> Unit,
-    onMarkSeasonWatched: () -> Unit,
-    onMarkSeasonUnwatched: () -> Unit,
-    onMarkPreviousSeasonsWatched: () -> Unit = {}
+    onToggleWatched: () -> Unit,
+    onMarkPreviousSeasonsWatched: (() -> Unit)?
 ) {
-    val primaryFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        primaryFocusRequester.requestFocus()
-    }
-
-    NuvioDialog(
-        onDismiss = onDismiss,
-        title = if (season == 0) stringResource(R.string.episodes_specials) else stringResource(R.string.episodes_season, season),
-        subtitle = stringResource(R.string.episodes_season_actions)
-    ) {
-        Button(
-            onClick = if (isFullyWatched) onMarkSeasonUnwatched else onMarkSeasonWatched,
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(primaryFocusRequester),
-            colors = ButtonDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                contentColor = NuvioTheme.colors.TextPrimary
-            )
+    val firstItem = remember { FocusRequester() }
+    DetailContextMenu(onDismiss = onDismiss, firstItem = firstItem, anchor = anchor) {
+        DetailMenuItem(
+            icon = if (isFullyWatched) Icons.Default.VisibilityOff else Icons.Default.Check,
+            label = stringResource(
+                if (isFullyWatched) R.string.episodes_mark_season_unwatched else R.string.episodes_mark_season_watched
+            ),
+            modifier = Modifier.focusRequester(firstItem)
         ) {
-            Text(if (isFullyWatched) stringResource(R.string.episodes_mark_season_unwatched) else stringResource(R.string.episodes_mark_season_watched))
+            onDismiss()
+            onToggleWatched()
         }
-
-        if (hasPreviousSeasons && season > 0) {
-            Button(
-                onClick = onMarkPreviousSeasonsWatched,
-                colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.BackgroundCard,
-                    contentColor = NuvioTheme.colors.TextPrimary
-                ),
-                modifier = Modifier.fillMaxWidth()
+        if (onMarkPreviousSeasonsWatched != null) {
+            DetailMenuItem(
+                Icons.Default.Check,
+                stringResource(R.string.episodes_mark_previous_seasons_watched)
             ) {
-                Text(stringResource(R.string.episodes_mark_previous_seasons_watched))
+                onDismiss()
+                onMarkPreviousSeasonsWatched()
             }
         }
     }
