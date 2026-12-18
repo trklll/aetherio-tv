@@ -2,6 +2,7 @@ package com.nuvio.tv.core.poster
 
 import com.nuvio.tv.core.poster.CustomPosterUrlResolver.ContentIds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -91,6 +92,41 @@ class CustomPosterUrlResolverTest {
             ids, "series"
         )
         assertEquals("https://example.com/poster?id=kitsu:7442&id_type=kitsu&type=series", url)
+    }
+
+    @Test
+    fun `default shared SpatialPosters pattern resolves TMDB movie and series routes`() {
+        val movie = CustomPosterUrlResolver.resolve(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterUrlResolver.extractIds("tmdb:550"),
+            "movie"
+        )
+        val series = CustomPosterUrlResolver.resolve(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterUrlResolver.extractIds("tmdb:1396"),
+            "series"
+        )
+
+        assertEquals("${SharedSpatialPosters.BASE_URL}/api/poster/movie/550?lang=es&region=MX", movie)
+        assertEquals("${SharedSpatialPosters.BASE_URL}/api/poster/series/1396?lang=es&region=MX", series)
+        assertFalse(CustomPosterUrlResolver.supportsShape(SharedSpatialPosters.DEFAULT_POSTER_PATTERN))
+    }
+
+    @Test
+    fun `default shared SpatialPosters pattern falls back to IMDb and leaves unsupported IDs for original art`() {
+        val imdb = CustomPosterUrlResolver.resolve(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterUrlResolver.extractIds("tt0137523"),
+            "movie"
+        )
+        val unsupported = CustomPosterUrlResolver.resolve(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterUrlResolver.extractIds("kitsu:7442"),
+            "series"
+        )
+
+        assertEquals("${SharedSpatialPosters.BASE_URL}/api/poster/movie/tt0137523?lang=es&region=MX", imdb)
+        assertNull(unsupported)
     }
 
     // ── RPDB standard pattern ───────────────────────────────────────────

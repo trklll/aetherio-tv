@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.poster.SharedSpatialPosters
 import com.nuvio.tv.core.sync.LocalHomeCatalogSettingsState
 import com.nuvio.tv.core.sync.SyncHomeCatalogPayload
 import com.nuvio.tv.core.sync.buildHomeCatalogSyncPayload
@@ -412,9 +413,9 @@ class LayoutPreferenceDataStore @Inject constructor(
         prefs[composeHighlighterEnabledKey] ?: false
     }
 
-    /** Custom poster URL pattern with `{placeholder}` tokens. Empty string means disabled. */
+    /** Per-profile override of the shared SpatialPosters URL pattern. */
     val customPosterUrlPattern: Flow<String> = profileFlow { prefs ->
-        prefs[customPosterUrlPatternKey] ?: ""
+        prefs[customPosterUrlPatternKey] ?: SharedSpatialPosters.DEFAULT_POSTER_PATTERN
     }
 
     val customPosterEnabledScreens: Flow<Set<com.nuvio.tv.core.poster.CustomPosterScreen>> = profileFlow { prefs ->
