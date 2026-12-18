@@ -947,7 +947,10 @@ internal fun PlayerRuntimeController.currentWatchProgress(
     episodeTitle = currentEpisodeTitle,
     position = position,
     duration = duration,
-    lastWatched = lastWatched
+    lastWatched = lastWatched,
+    episodeThumbnail = if (currentSeason != null && currentEpisode != null) {
+        _uiState.value.let { it.tmdbEpisodeThumbnailUrl ?: it.episodeThumbnailUrl }
+    } else null
 )
 
 internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, duration: Long, syncRemote: Boolean = true) {

@@ -22,9 +22,4 @@ class SeriesDetailEntryPolicyTest {
 
         assertEquals(385.2f, layout.seriesHeroHeight(540.dp).value, 0.01f)
     }
-
-    @Test
-    fun `series content handoff uses the pc transition duration`() {
-        assertEquals(740, SERIES_DETAIL_SCROLL_DURATION_MS)
-    }
 }

@@ -798,6 +798,7 @@ class WatchProgressPreferences @Inject constructor(
                     backdrop = progress.backdrop ?: existing.backdrop,
                     logo = progress.logo ?: existing.logo,
                     episodeTitle = progress.episodeTitle ?: existing.episodeTitle,
+                    episodeThumbnail = progress.episodeThumbnail ?: existing.episodeThumbnail,
                 )
             } else {
                 progress
@@ -822,6 +823,7 @@ class WatchProgressPreferences @Inject constructor(
             backdrop = existing.backdrop ?: remote.backdrop,
             logo = existing.logo ?: remote.logo,
             episodeTitle = existing.episodeTitle ?: remote.episodeTitle,
+            episodeThumbnail = existing.episodeThumbnail ?: remote.episodeThumbnail,
             addonBaseUrl = remote.addonBaseUrl ?: existing.addonBaseUrl
         )
     }
@@ -884,7 +886,8 @@ class WatchProgressPreferences @Inject constructor(
             traktPlaybackId = obj.getLong("traktPlaybackId", "trakt_playback_id"),
             traktMovieId = obj.getInt("traktMovieId", "trakt_movie_id"),
             traktShowId = obj.getInt("traktShowId", "trakt_show_id"),
-            traktEpisodeId = obj.getInt("traktEpisodeId", "trakt_episode_id")
+            traktEpisodeId = obj.getInt("traktEpisodeId", "trakt_episode_id"),
+            episodeThumbnail = obj.getString("episodeThumbnail", "episode_thumbnail")
         )
     }
 

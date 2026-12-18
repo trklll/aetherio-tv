@@ -373,6 +373,7 @@ internal fun continueWatchingImageModel(
         val backdrop = posterNextUp?.backdrop ?: posterProgress?.backdrop
         val thumbnail = posterNextUp?.thumbnail
             ?: (item as? ContinueWatchingItem.InProgress)?.episodeThumbnail
+            ?: posterProgress?.episodeThumbnail
         fun firstUsable(vararg candidates: String?): String? =
             candidates.firstOrNull { !it.isNullOrBlank() && it !in brokenImageUrls }?.trim()
         // Movies carry no episode thumbnail, so they keep their poster without needing a content type check.
@@ -401,6 +402,7 @@ internal fun continueWatchingImageModel(
             firstNonBroken(customLandscape, nextUp.backdrop, nextUp.poster)
         useEpisodeThumbnails -> firstNonBroken(
             (item as? ContinueWatchingItem.InProgress)?.episodeThumbnail,
+            progress?.episodeThumbnail,
             customLandscape,
             progress?.backdrop,
             progress?.poster
@@ -423,7 +425,8 @@ internal fun continueWatchingShouldBlur(
     if (!blurUnwatchedEpisodes || !useEpisodeThumbnails) return false
     if (item is ContinueWatchingItem.InProgress && item.progress.isCompleted()) return false
     val thumbnail = when (item) {
-        is ContinueWatchingItem.InProgress -> item.episodeThumbnail
+        is ContinueWatchingItem.InProgress -> item.episodeThumbnail?.takeUnless { it in brokenImageUrls }
+            ?: item.progress.episodeThumbnail
         is ContinueWatchingItem.NextUp -> item.info.thumbnail
     }?.trim()?.takeIf { it.isNotBlank() } ?: return false
     val resolved = continueWatchingImageModel(item, useEpisodeThumbnails, preferPosterArtwork)

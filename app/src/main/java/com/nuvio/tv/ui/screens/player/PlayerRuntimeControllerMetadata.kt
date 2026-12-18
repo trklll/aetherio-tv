@@ -73,7 +73,7 @@ internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
     }
     val description = resolveDescription(meta)
     val currentEpisodeMetadata = if (
-        contentType in listOf("series", "tv") && currentSeason != null && currentEpisode != null
+        contentType in listOf("series", "tv", "anime") && currentSeason != null && currentEpisode != null
     ) {
         meta.videos.firstOrNull { video ->
             video.season == currentSeason && video.episode == currentEpisode

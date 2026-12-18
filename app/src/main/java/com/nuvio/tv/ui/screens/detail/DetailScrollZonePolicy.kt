@@ -1,6 +1,5 @@
 package com.nuvio.tv.ui.screens.detail
 
-internal const val SERIES_DETAIL_SCROLL_DURATION_MS = 740
 internal const val SERIES_HERO_COLLAPSED_SEASON_HEADER_HEIGHT_CSS_PX = 40
 
 internal fun shouldCollapseSeriesSeasonHeader(
@@ -59,8 +58,8 @@ internal fun resolveDetailZoneAction(
     }
 }
 
-/** Calculates the absolute list scroll needed to align the movie hero at top. */
-internal fun resolveMovieDetailScrollToTopPx(
+/** Calculates the absolute list scroll needed to align the detail hero at top. */
+internal fun resolveDetailHeroScrollToTopPx(
     firstVisibleItemIndex: Int,
     firstVisibleItemScrollOffset: Int,
     heroHeightPx: Float,

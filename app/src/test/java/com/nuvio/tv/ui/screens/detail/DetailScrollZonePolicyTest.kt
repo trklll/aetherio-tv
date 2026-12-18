@@ -83,16 +83,16 @@ class DetailScrollZonePolicyTest {
     fun `scroll distance back to hero includes only the preceding visible items`() {
         assertEquals(
             13f,
-            resolveMovieDetailScrollToTopPx(0, 13, 400f, 94f)
+            resolveDetailHeroScrollToTopPx(0, 13, 400f, 94f)
         )
         assertEquals(
             416f,
-            resolveMovieDetailScrollToTopPx(1, 16, 400f, 94f)
+            resolveDetailHeroScrollToTopPx(1, 16, 400f, 94f)
         )
         assertEquals(
             516f,
-            resolveMovieDetailScrollToTopPx(2, 22, 400f, 94f)
+            resolveDetailHeroScrollToTopPx(2, 22, 400f, 94f)
         )
-        assertNull(resolveMovieDetailScrollToTopPx(3, 5, 400f, 94f))
+        assertNull(resolveDetailHeroScrollToTopPx(3, 5, 400f, 94f))
     }
 }

@@ -1414,8 +1414,7 @@ private fun MetaDetailsContent(
     var lastFocusedTrailerId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
     var lastFocusedCollectionItemId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
     var focusedDetailRowKey by remember(meta.id) { mutableStateOf<String?>(null) }
-    var suppressMovieEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
-    var suppressSeriesEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
+    var movingBetweenDetailZones by remember(meta.id) { mutableStateOf(false) }
     var detailRowMoveJob by remember(meta.id) { mutableStateOf<Job?>(null) }
     var detailRowTarget by remember(meta.id) { mutableStateOf<FocusRequester?>(null) }
     var movieDetailScrollZone by remember(meta.id) { mutableStateOf(DetailScrollZone.HERO) }
@@ -1517,7 +1516,7 @@ private fun MetaDetailsContent(
                 size: Float,
                 containerSize: Float
             ): Float {
-                if (detailFastScrollingState.value || suppressSeriesEntryBringIntoView ||
+                if (detailFastScrollingState.value || movingBetweenDetailZones ||
                     detailRowMoveJob?.isActive == true
                 ) return 0f
                 return detailScrollDistanceToFit(offset, size, containerSize)
@@ -1954,14 +1953,20 @@ private fun MetaDetailsContent(
     val fullContentHeaderHeight = layout.dp(if (isSeries) 132 else 159)
     var seasonRowHeight by remember(meta.id, showSeasonTabs, showSingleSeasonTitle) { mutableIntStateOf(0) }
 
+    val heroHeightPx = with(localDensity) {
+        (if (isSeries) layout.seriesHeroHeight(configuration.screenHeightDp.dp)
+        else layout.heroHeight(configuration.screenHeightDp.dp)).toPx()
+    }
+
     fun upwardRowOffset(index: Int): Int? {
         val first = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return null
         if (index >= first.index) return null
         var offset = first.offset
         for (previous in index until first.index) {
             val height = when {
+                previous == 0 -> heroHeightPx.roundToInt()
                 previous == DETAIL_CONTENT_HEADER_INDEX -> with(localDensity) { fullContentHeaderHeight.roundToPx() }
-                previous < episodesItemIndex && (showSeasonTabs || showSingleSeasonTitle) ->
+                previous == episodesItemIndex - 1 && (showSeasonTabs || showSingleSeasonTitle) ->
                     seasonRowHeight.takeIf { it > 0 }
                 else -> rowHeights[previous]
             } ?: return null
@@ -1989,7 +1994,7 @@ private fun MetaDetailsContent(
         showContentHeader: Boolean = false,
         preferBottom: Boolean = false
     ) {
-        if (suppressSeriesEntryBringIntoView) return
+        if (movingBetweenDetailZones) return
         if (detailRowMoveJob?.isActive == true && detailRowTarget == requester) return
         detailRowMoveJob?.cancel()
         val move = coroutineScope.launch(start = CoroutineStart.LAZY) {
@@ -2021,8 +2026,6 @@ private fun MetaDetailsContent(
         move.start()
     }
 
-    fun focusDetailHero() = focusDetailRow(0, heroPlayButtonFocusRequester)
-
     fun isInSeriesEpisodeBlock(row: String?): Boolean =
         row == "season_tabs" || row?.startsWith("episodes_") == true || row?.startsWith("descriptions_") == true
 
@@ -2040,69 +2043,56 @@ private fun MetaDetailsContent(
         }
     }
 
-    fun enterDetailContent(): Boolean {
-        val requester = seasonDownFocusRequester ?: episodesDownFocusRequester
-        if (requester == null) return false
-        if (isSeries && suppressSeriesEntryBringIntoView) return true
+    suspend fun scrollToDetailZone(enteringContent: Boolean) {
+        val index = if (enteringContent) DETAIL_CONTENT_HEADER_INDEX else 0
+        val visibleHero = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+        val offset = if (enteringContent) {
+            visibleHero?.let { it.offset + it.size }
+        } else {
+            resolveDetailHeroScrollToTopPx(
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+                heroHeightPx = visibleHero?.size?.toFloat() ?: heroHeightPx,
+                contentHeaderHeightPx = with(localDensity) { fullContentHeaderHeight.toPx() }
+            )?.roundToInt()?.let { -it } ?: upwardRowOffset(0)
+        }
+        listState.animateContentRowTo(index, offscreenOffsetPx = offset)
+        frameDetailRow(index, alignTop = true)
+    }
+
+    fun moveBetweenDetailZones(enteringContent: Boolean, requester: FocusRequester) {
+        if (movingBetweenDetailZones) return
         detailRowMoveJob?.cancel()
-        if (isSeries) suppressSeriesEntryBringIntoView = true
+        movingBetweenDetailZones = true
+        if (!isSeries) {
+            movieDetailScrollZone = if (enteringContent) DetailScrollZone.ENTERING_CONTENT
+                else DetailScrollZone.EXITING_TO_HERO
+        }
         coroutineScope.launch {
-            if (!isSeries) {
-                movieDetailScrollZone = DetailScrollZone.ENTERING_CONTENT
-                // Align the header before focusing the first shelf, so focus
-                // doesn't scroll away the space above the logo.
-                suppressMovieEntryBringIntoView = true
-                try {
-                    withFrameNanos { }
-                    listState.animateScrollToItem(DETAIL_CONTENT_HEADER_INDEX)
-                    requester.requestFocusAfterFrames()
-                } finally {
-                    suppressMovieEntryBringIntoView = false
-                    if (movieDetailScrollZone == DetailScrollZone.ENTERING_CONTENT) {
-                        movieDetailScrollZone = if (focusedDetailRowKey == null) {
-                            DetailScrollZone.HERO
-                        } else {
-                            DetailScrollZone.CONTENT
-                        }
-                    }
-                }
-            } else {
-                suppressSeriesEntryBringIntoView = true
-                try {
-                    // Scroll the hero edge out over PC's 740ms transition before
-                    // requesting episode focus; the row is not composed yet at
-                    // the top of the series page, so focusing first falls back
-                    // to the season tabs and triggers a competing header scroll.
-                    repeat(2) { withFrameNanos { } }
-                    val visibleItems = listState.layoutInfo.visibleItemsInfo
-                    val contentTopOffsetPx = visibleItems
-                        .firstOrNull { it.index == DETAIL_CONTENT_HEADER_INDEX }
-                        ?.offset
-                        ?: visibleItems.firstOrNull { it.index == 0 }
-                            ?.let { it.offset + it.size }
-                    when {
-                        contentTopOffsetPx == null ->
-                            listState.animateScrollToItem(DETAIL_CONTENT_HEADER_INDEX)
-                        contentTopOffsetPx != 0 ->
-                            listState.animateScrollBy(
-                                contentTopOffsetPx.toFloat(),
-                                tween(SERIES_DETAIL_SCROLL_DURATION_MS)
-                            )
-                    }
-                    repeat(2) { withFrameNanos { } }
-                    requester.requestFocusAfterFrames()
-                } finally {
-                    suppressSeriesEntryBringIntoView = false
+            try {
+                withFrameNanos { }
+                scrollToDetailZone(enteringContent)
+                // The hero's focus targets are composed lazily. Request focus only
+                // after the viewport settles so they cannot interrupt the scroll.
+                requester.requestFocusAfterFrames()
+            } finally {
+                movingBetweenDetailZones = false
+                if (!isSeries) {
+                    movieDetailScrollZone = if (focusedDetailRowKey == null) DetailScrollZone.HERO
+                        else DetailScrollZone.CONTENT
                 }
             }
         }
+    }
+
+    fun focusDetailHero() = moveBetweenDetailZones(enteringContent = false, requester = heroPlayButtonFocusRequester)
+
+    fun enterDetailContent(): Boolean {
+        val requester = seasonDownFocusRequester ?: episodesDownFocusRequester ?: return false
+        moveBetweenDetailZones(enteringContent = true, requester = requester)
         return true
     }
 
-    val heroHeightPx = with(localDensity) {
-        (if (isSeries) layout.seriesHeroHeight(configuration.screenHeightDp.dp)
-        else layout.heroHeight(configuration.screenHeightDp.dp)).toPx()
-    }
     // Match PC's CONTENT_LOGO_REVEAL_DISTANCE: reveal while the hero is still
     // leaving the viewport, so the logo is in place before focus reaches rows.
     val revealDistancePx = with(localDensity) { layout.dp(520).toPx() }
@@ -2153,37 +2143,7 @@ private fun MetaDetailsContent(
         )
         if (action != DetailZoneAction.EXIT_TO_HERO_ZONE) return action == DetailZoneAction.CONSUME_DPAD
 
-        detailRowMoveJob?.cancel()
-        movieDetailScrollZone = DetailScrollZone.EXITING_TO_HERO
-        suppressMovieEntryBringIntoView = true
-        coroutineScope.launch {
-            try {
-                repeat(2) { withFrameNanos { } }
-                val headerHeightPx = with(localDensity) { contentHeaderHeight.toPx() }
-                val distanceToHero = resolveMovieDetailScrollToTopPx(
-                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
-                    firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
-                    heroHeightPx = heroHeightPx,
-                    contentHeaderHeightPx = headerHeightPx
-                )
-                if (distanceToHero != null && distanceToHero > 1f) {
-                    listState.animateScrollBy(-distanceToHero, tween(740))
-                } else {
-                    listState.animateScrollToItem(0)
-                }
-                heroPlayButtonFocusRequester.requestFocusAfterFrames()
-                movieDetailScrollZone = DetailScrollZone.HERO
-            } finally {
-                suppressMovieEntryBringIntoView = false
-                if (movieDetailScrollZone == DetailScrollZone.EXITING_TO_HERO) {
-                    movieDetailScrollZone = if (focusedDetailRowKey == null) {
-                        DetailScrollZone.HERO
-                    } else {
-                        DetailScrollZone.CONTENT
-                    }
-                }
-            }
-        }
+        focusDetailHero()
         return true
     }
     val scrollCssPx: () -> Float = {
@@ -2397,10 +2357,8 @@ private fun MetaDetailsContent(
             // scrolling to follow the focused hero while it resizes.
             LocalKeepShelfFocusInsidePadding provides true,
             LocalBringIntoViewSpec provides if (
-                suppressRestoreBringIntoView || isTrailerPlaying || suppressSeriesEntryBringIntoView
+                suppressRestoreBringIntoView || isTrailerPlaying || movingBetweenDetailZones
             ) {
-                restoreNoScrollBringIntoViewSpec
-            } else if (suppressMovieEntryBringIntoView) {
                 restoreNoScrollBringIntoViewSpec
             } else {
                 detailPageBringIntoViewSpec
@@ -2459,7 +2417,7 @@ private fun MetaDetailsContent(
                         }
                         val isVertical = native.keyCode == KeyEvent.KEYCODE_DPAD_UP ||
                             native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-                        if (isVertical && suppressSeriesEntryBringIntoView) return@onPreviewKeyEvent true
+                        if (isVertical && movingBetweenDetailZones) return@onPreviewKeyEvent true
                         if (isVertical && native.repeatCount == 0 && !detailFastScrolling) {
                             val shelfIndex = shelves.indexOfFirst { it.key == focusedDetailRowKey }
                             val singleRow = when (shelves.getOrNull(shelfIndex)) {
@@ -2673,11 +2631,11 @@ private fun MetaDetailsContent(
                             ) {
                                 movieDetailScrollZone = DetailScrollZone.HERO
                             }
-                            if (!suppressSeriesEntryBringIntoView && !suppressMovieEntryBringIntoView &&
+                            if (!movingBetweenDetailZones &&
                                 detailRowMoveJob?.isActive != true &&
                                 (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
                             ) {
-                                coroutineScope.launch { listState.animateContentRowTo(0) }
+                                coroutineScope.launch { scrollToDetailZone(enteringContent = false) }
                             }
                             initialHeroFocusRequested = true
                             if (pendingRestoreType != RestoreTarget.HERO) {

@@ -66,6 +66,17 @@ class ContinueWatchingImageModelTest {
     )
 
     @Test
+    fun `landscape uses the saved episode thumbnail before enrichment`() {
+        val item = inProgress(backdrop = "series.jpg").let {
+            it.copy(progress = it.progress.copy(episodeThumbnail = "episode.jpg"))
+        }
+
+        assertEquals("episode.jpg", continueWatchingImageModel(item, useEpisodeThumbnails = true))
+        assertEquals("series.jpg", continueWatchingImageModel(item, useEpisodeThumbnails = false))
+        assertTrue(continueWatchingShouldBlur(item, blurUnwatchedEpisodes = true, useEpisodeThumbnails = true))
+    }
+
+    @Test
     fun `poster style does not fall back to the episode thumbnail before artwork hydrates`() {
         val item = inProgress(poster = null, backdrop = null, thumbnail = "thumb.jpg")
 

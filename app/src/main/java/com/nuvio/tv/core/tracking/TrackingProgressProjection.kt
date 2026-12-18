@@ -33,7 +33,11 @@ internal fun mergeContinueWatchingProgress(
         if (current == null || progress.lastWatched > current.lastWatched ||
             (progress.lastWatched == current.lastWatched && progress.isCompleted() && !current.isCompleted())
         ) {
-            latest[key] = progress
+            latest[key] = if (progress.episodeThumbnail.isNullOrBlank() && !current?.episodeThumbnail.isNullOrBlank()) {
+                progress.copy(episodeThumbnail = current?.episodeThumbnail)
+            } else progress
+        } else if (current.episodeThumbnail.isNullOrBlank() && !progress.episodeThumbnail.isNullOrBlank()) {
+            latest[key] = current.copy(episodeThumbnail = progress.episodeThumbnail)
         }
     }
     return latest.values.sortedByDescending(WatchProgress::lastWatched)

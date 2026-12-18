@@ -32,7 +32,8 @@ data class WatchProgress(
     override val trackingProviderItemId: String? = null,
     override val trackingSourceUrl: String? = null,
     val completionThresholdOverride: Float? = null,
-    val excludedNextUpSeasons: Set<Int> = emptySet()
+    val excludedNextUpSeasons: Set<Int> = emptySet(),
+    val episodeThumbnail: String? = null
 ) : TrackingAttributedItem {
     override val trackingContentId: String
         get() = contentId
