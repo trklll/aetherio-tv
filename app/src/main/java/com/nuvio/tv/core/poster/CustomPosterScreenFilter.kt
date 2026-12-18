@@ -8,4 +8,6 @@ fun patternForScreen(
     pattern: String,
     screen: CustomPosterScreen,
     enabledScreens: Set<CustomPosterScreen>
-): String = if (screen in enabledScreens) pattern else ""
+): String = if (
+    screen in CustomPosterScreen.SPATIAL_POSTER_SCREENS && screen in enabledScreens
+) pattern else ""

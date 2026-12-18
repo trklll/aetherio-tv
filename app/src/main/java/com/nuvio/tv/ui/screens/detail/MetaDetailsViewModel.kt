@@ -1509,7 +1509,7 @@ class MetaDetailsViewModel @Inject constructor(
             } else {
                 rawRecommendations
             }.withCustomPosterUrls(
-                com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+                com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.MORE_LIKE_THIS, enabledScreens)
             )
 
             _uiState.update { state ->

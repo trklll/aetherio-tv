@@ -154,7 +154,7 @@ data class LibraryUiState(
     val pendingOperation: Boolean = false,
     val customPosterUrlPattern: String = "",
     val customPosterEnabledScreens: Set<com.nuvio.tv.core.poster.CustomPosterScreen> =
-        com.nuvio.tv.core.poster.CustomPosterScreen.ALL
+        com.nuvio.tv.core.poster.CustomPosterScreen.DEFAULT
 )
 
 @HiltViewModel

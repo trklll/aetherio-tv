@@ -86,7 +86,8 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
             skip = skip,
             skipStep = descriptor.skipStep(),
             extraArgs = genre?.let { mapOf("genre" to it) }.orEmpty(),
-            supportsSkip = descriptor.supportsExtra("skip")
+            supportsSkip = descriptor.supportsExtra("skip"),
+            posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.LIBRARY
         ).first { it !is NetworkResult.Loading }
         val row = (result as? NetworkResult.Success)?.data
             ?: error((result as? NetworkResult.Error)?.message.orEmpty())

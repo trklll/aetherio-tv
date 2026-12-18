@@ -8,9 +8,9 @@ import org.junit.Test
 class CustomPosterScreenTest {
 
     @Test
-    fun unsetStorageDefaultsToAll() {
-        assertEquals(CustomPosterScreen.ALL, CustomPosterScreen.fromStorageValue(null))
-        assertNull(CustomPosterScreen.toStorageValue(CustomPosterScreen.ALL))
+    fun unsetStorageDefaultsToRequestedSurfaces() {
+        assertEquals(CustomPosterScreen.DEFAULT, CustomPosterScreen.fromStorageValue(null))
+        assertNull(CustomPosterScreen.toStorageValue(CustomPosterScreen.DEFAULT))
     }
 
     @Test
@@ -24,18 +24,53 @@ class CustomPosterScreenTest {
 
     @Test
     fun partialSelectionRoundTrips() {
-        val screens = setOf(CustomPosterScreen.HOME, CustomPosterScreen.SEARCH)
+        val screens = setOf(CustomPosterScreen.HOME, CustomPosterScreen.PLATFORMS)
         val stored = CustomPosterScreen.toStorageValue(screens)
-        assertEquals("home,search", stored)
+        assertEquals("home,platforms", stored)
         assertEquals(screens, CustomPosterScreen.fromStorageValue(stored))
     }
 
     @Test
-    fun tvRecommendationsIsIncludedInDefaultAll() {
-        assertTrue(CustomPosterScreen.TV_RECOMMENDATIONS in CustomPosterScreen.ALL)
+    fun excludedLegacyScreensAreRemovedFromStoredSelection() {
         assertEquals(
-            setOf(CustomPosterScreen.TV_RECOMMENDATIONS),
-            CustomPosterScreen.fromStorageValue("tv_recommendations")
+            setOf(CustomPosterScreen.HOME),
+            CustomPosterScreen.fromStorageValue("home,search,library,tv_recommendations")
+        )
+    }
+
+    @Test
+    fun onlyHomeMoreLikeThisAndPlatformSurfacesCanUseCustomPosters() {
+        val pattern = "https://posters.example/{tmdb_id}"
+        val expected = setOf(
+            CustomPosterScreen.HOME,
+            CustomPosterScreen.CONTINUE_WATCHING,
+            CustomPosterScreen.MORE_LIKE_THIS,
+            CustomPosterScreen.PLATFORMS
+        )
+
+        assertEquals(expected, CustomPosterScreen.DEFAULT)
+        expected.forEach { screen ->
+            assertEquals(pattern, patternForScreen(pattern, screen, CustomPosterScreen.ALL))
+        }
+        setOf(
+            CustomPosterScreen.SEARCH,
+            CustomPosterScreen.LIBRARY,
+            CustomPosterScreen.DETAILS,
+            CustomPosterScreen.COLLECTIONS,
+            CustomPosterScreen.TV_RECOMMENDATIONS,
+            CustomPosterScreen.AMBIENT
+        ).forEach { screen ->
+            assertEquals("", patternForScreen(pattern, screen, CustomPosterScreen.ALL))
+        }
+    }
+
+    @Test
+    fun platformAndMoreLikeThisHavePersistedScreenKeys() {
+        assertTrue(CustomPosterScreen.PLATFORMS in CustomPosterScreen.ALL)
+        assertTrue(CustomPosterScreen.MORE_LIKE_THIS in CustomPosterScreen.ALL)
+        assertEquals(
+            setOf(CustomPosterScreen.PLATFORMS, CustomPosterScreen.MORE_LIKE_THIS),
+            CustomPosterScreen.fromStorageValue("platforms,more_like_this")
         )
     }
 }

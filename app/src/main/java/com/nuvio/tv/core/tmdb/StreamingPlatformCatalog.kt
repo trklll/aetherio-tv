@@ -1,6 +1,10 @@
 package com.nuvio.tv.core.tmdb
 
 import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.poster.CustomPosterScreen
+import com.nuvio.tv.core.poster.patternForScreen
+import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.remote.api.TmdbApi
 import com.nuvio.tv.data.remote.api.TmdbCollectionResponse
 import com.nuvio.tv.data.remote.api.TmdbDetailsResponse
@@ -14,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -46,7 +51,10 @@ internal data class PlatformSaga(
     val movies: List<MetaPreview>
 )
 
-internal class StreamingPlatformCatalog @Inject constructor(private val api: TmdbApi) {
+internal class StreamingPlatformCatalog @Inject constructor(
+    private val api: TmdbApi,
+    private val layoutPreferenceDataStore: LayoutPreferenceDataStore
+) {
     suspend fun load(
         platform: StreamingPlatform,
         shelf: PlatformShelf,
@@ -104,7 +112,12 @@ internal class StreamingPlatformCatalog @Inject constructor(private val api: Tmd
                 .distinctBy(MetaPreview::id)
                 .take(shelf.limit)
             if (items.isNotEmpty() || region != null) {
-                return PlatformCatalogPage(items, page, shelf.limit > 10 && page < (body.totalPages ?: 0), watchRegion)
+                return PlatformCatalogPage(
+                    items = items.withCustomPosterUrls(platformPosterPattern()),
+                    number = page,
+                    hasMore = shelf.limit > 10 && page < (body.totalPages ?: 0),
+                    region = watchRegion
+                )
             }
         }
         check(hadResponse) { "No TMDB response for ${platform.id}/${shelf.name}" }
@@ -112,6 +125,7 @@ internal class StreamingPlatformCatalog @Inject constructor(private val api: Tmd
     }
 
     suspend fun loadSagas(movies: List<MetaPreview>): List<PlatformSaga> = coroutineScope {
+        val posterPattern = platformPosterPattern()
         val movieIds = movies.mapNotNull { it.id.removePrefix("tmdb:").toIntOrNull() }.distinct().take(30)
         val requests = Semaphore(4)
         val summaries = movieIds.map { id ->
@@ -130,7 +144,9 @@ internal class StreamingPlatformCatalog @Inject constructor(private val api: Tmd
                         async { (requests.withPermit { optionalTmdb { movieDetails(part.id) } }?.runtime ?: 0) >= 60 }
                     }.awaitAll().count { it }
                 }
-                collection.toSaga(count).takeIf { count >= 2 }
+                collection.toSaga(count)
+                    .withCustomPosterPattern(posterPattern)
+                    .takeIf { count >= 2 }
             }
         }.awaitAll().filterNotNull().take(10)
     }
@@ -138,6 +154,13 @@ internal class StreamingPlatformCatalog @Inject constructor(private val api: Tmd
     suspend fun loadSaga(id: Int): PlatformSaga? {
         val collection = collectionDetails(id) ?: return null
         return collection.toSaga(collection.parts.orEmpty().size)
+            .withCustomPosterPattern(platformPosterPattern())
+    }
+
+    private suspend fun platformPosterPattern(): String {
+        val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+        val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+        return patternForScreen(pattern, CustomPosterScreen.PLATFORMS, enabledScreens)
     }
 
     private suspend fun movieDetails(id: Int): TmdbDetailsResponse? =
@@ -160,6 +183,9 @@ internal class StreamingPlatformCatalog @Inject constructor(private val api: Tmd
         }.distinctBy(MetaPreview::id)
     )
 }
+
+private fun PlatformSaga.withCustomPosterPattern(pattern: String): PlatformSaga =
+    copy(movies = movies.withCustomPosterUrls(pattern))
 
 private val ISO_RELEASE_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 private val SERIES_COLLECTION = Regex("""\bseries\b|シリーズ""", RegexOption.IGNORE_CASE)

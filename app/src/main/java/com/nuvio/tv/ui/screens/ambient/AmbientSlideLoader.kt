@@ -71,7 +71,8 @@ class AmbientSlideLoader @Inject constructor(
             type = entry.catalog.apiType,
             skip = 0,
             skipStep = entry.catalog.skipStep(),
-            supportsSkip = entry.catalog.supportsExtra("skip")
+            supportsSkip = entry.catalog.supportsExtra("skip"),
+            posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.AMBIENT
         ).first { it !is NetworkResult.Loading }
         val row = (result as? NetworkResult.Success)?.data ?: return emptyList()
         val visible = if (hideUnreleased) row.filterReleasedItems(LocalDate.now()) else row

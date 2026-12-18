@@ -1205,6 +1205,8 @@
 
 <!-- Custom Poster Web Page -->
     <string name="layout_custom_poster_screen_tv_recommendations">Recomendaciones de TV</string>
+    <string name="layout_custom_poster_screen_more_like_this">Más como esto</string>
+    <string name="layout_custom_poster_screen_platforms">Plataformas de streaming</string>
     <string name="layout_always_show_landscape_clearlogo">Mostrar siempre fondo con logotipo para pósters horizontales</string>
     <string name="layout_always_show_landscape_clearlogo_sub">Ignorar el póster horizontal del addon y usar el fondo con el logotipo superpuesto en su lugar.</string>
     <string name="web_custom_poster_title">Fuente de póster personalizada</string>
