@@ -24,8 +24,6 @@ import androidx.compose.ui.Modifier
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.domain.model.PosterShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.nuvio.tv.bigPictureRailFocusTarget
@@ -171,14 +169,12 @@ fun MoreLikeThisSection(
                         }
                     )
                 ) {
-                    var focused by remember(item.id) { mutableStateOf(false) }
                     androidx.compose.runtime.CompositionLocalProvider(LocalLandscapePosterMode provides false) {
                         GridContentCard(
                             item = item.copy(posterShape = PosterShape.POSTER),
                             onClick = { onItemClick(item) },
                             onLongPress = { onItemLongPress(item) },
-                            modifier = Modifier.bigPictureRailFocusTarget(focusRequester)
-                                .onFocusChanged { focused = it.hasFocus },
+                            modifier = Modifier.bigPictureRailFocusTarget(focusRequester),
                             posterCardStyle = cardStyle,
                             showLabel = false,
                             imageCrossfade = true,
@@ -195,16 +191,6 @@ fun MoreLikeThisSection(
                             }
                         )
                     }
-                    Text(
-                        item.name,
-                        modifier = Modifier.width(cardStyle.width).padding(top = layout.dp(10))
-                            .graphicsLayer { alpha = if (focused) 1f else 0f },
-                        style = detailTextStyle(13, 18, androidx.compose.ui.text.font.FontWeight.Medium),
-                        color = androidx.compose.ui.graphics.Color.White,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-
                 }
             }
         }
