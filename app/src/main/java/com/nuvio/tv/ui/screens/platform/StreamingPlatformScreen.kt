@@ -335,6 +335,7 @@ private fun BigPictureSagaShelf(
                 (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
                 (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
                 scale,
+                focusedScale = 1.045f,
                 modifier = focusModifier("saga:${saga.id}"),
                 onClick = { onOpen(saga.id) }
             ) {

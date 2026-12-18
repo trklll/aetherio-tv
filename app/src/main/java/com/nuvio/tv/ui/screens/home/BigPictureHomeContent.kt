@@ -591,7 +591,8 @@ internal fun BigPictureHomeContent(
                                 },
                                 accent = Color(platform.accent),
                                 cornerRadius = (21.6f * scale).dp,
-                                focusedScale = 1.07f,
+                                // Match the Continue Watching horizontal card size in every state.
+                                focusedScale = 1.045f,
                                 onClick = { onOpenPlatform(platform) },
                                 onFocused = { recordFocus(PLATFORMS_KEY, key) }
                             ) {
