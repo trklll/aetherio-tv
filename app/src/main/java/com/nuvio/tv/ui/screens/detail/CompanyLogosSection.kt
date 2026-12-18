@@ -23,10 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -51,7 +49,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -79,10 +76,8 @@ fun CompanyLogosSection(
     lastFocusedCompanyId: Int? = null,
     onLastFocusedCompanyIdChange: (Int) -> Unit = {},
     onRestoreFocusHandled: () -> Unit = {},
-    onCompanyFocused: (revealOverflowPx: Float) -> Unit = {},
     upFocusRequester: FocusRequester? = null,
     sectionFocusRequester: FocusRequester? = null,
-    allowPageScroll: () -> Boolean = { false },
     windowResetKey: String? = null,
     modifier: Modifier = Modifier,
     downFocusRequester: FocusRequester? = null,
@@ -117,12 +112,7 @@ fun CompanyLogosSection(
     }
 
     var holdRestoreScrollSuppress by remember { mutableStateOf(false) }
-    var revealOverflowPx by remember { mutableFloatStateOf(0f) }
     var rowHasFocus by remember { mutableStateOf(false) }
-    val view = LocalView.current
-    val density = LocalDensity.current
-    val revealPaddingPx = remember(density) { with(density) { NuvioTheme.spacing.md.toPx() } }
-    val allowPageScrollState = rememberUpdatedState(allowPageScroll)
     val suppressRestoreScroll =
         holdRestoreScrollSuppress || (restoreCompanyId != null && restoreFocusToken > 0)
     var restorePending by remember(restoreCompanyId, restoreFocusToken) {
@@ -135,20 +125,6 @@ fun CompanyLogosSection(
             override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
         }
     }
-    val stayVerticalResponder = remember {
-        object : BringIntoViewResponder {
-            override fun calculateRectForParent(localRect: Rect): Rect {
-                return if (allowPageScrollState.value()) {
-                    localRect
-                } else {
-                    Rect(localRect.left, 0f, localRect.right, 0f)
-                }
-            }
-
-            override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
-        }
-    }
-
     LaunchedEffect(restoreCompanyId, restoreFocusToken) {
         if (restoreFocusToken <= 0 || restoreCompanyId == null) return@LaunchedEffect
         holdRestoreScrollSuppress = true
@@ -205,21 +181,16 @@ fun CompanyLogosSection(
                     else -> null
                 }
                 Box(
-                    modifier = Modifier
-                        .bringIntoViewResponder(
-                            if (suppressRestoreScroll) restoreNoScrollResponder else stayVerticalResponder
-                        )
-                        .then(
-                            if (isRestoreTarget && suppressRestoreScroll) {
-                                Modifier.onPlaced {
-                                    if (placedFocused) return@onPlaced
-                                    placedFocused = true
-                                    focusRequester?.let { runCatching { it.requestFocus() } }
-                                }
-                            } else {
-                                Modifier
+                    modifier = if (isRestoreTarget && suppressRestoreScroll) {
+                        Modifier.bringIntoViewResponder(restoreNoScrollResponder)
+                            .onPlaced {
+                                if (placedFocused) return@onPlaced
+                                placedFocused = true
+                                focusRequester?.let { runCatching { it.requestFocus() } }
                             }
-                        )
+                    } else {
+                        Modifier
+                    }
                 ) {
                     CompanyLogoCard(
                         company = company,
@@ -228,7 +199,6 @@ fun CompanyLogosSection(
                         downFocusRequester = downFocusRequester,
                         onFocused = {
                             companyId?.let(onLastFocusedCompanyIdChange)
-                            onCompanyFocused(if (suppressRestoreScroll) 0f else revealOverflowPx)
                             if (isRestoreTarget) {
                                 restorePending = false
                                 onRestoreFocusHandled()
