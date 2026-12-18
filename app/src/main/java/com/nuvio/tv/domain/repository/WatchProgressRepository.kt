@@ -14,6 +14,9 @@ interface WatchProgressRepository {
      * Get all watch progress items sorted by last watched (most recent first)
      */
     val allProgress: Flow<List<WatchProgress>>
+
+    /** Includes playback already saved locally even if the active tracker has not caught up. */
+    fun observeContinueWatchingProgress(): Flow<List<WatchProgress>> = allProgress
     
     /**
      * Get items currently in progress (not completed, suitable for "Continue Watching")

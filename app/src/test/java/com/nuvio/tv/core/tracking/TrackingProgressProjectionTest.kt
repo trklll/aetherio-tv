@@ -7,6 +7,22 @@ import org.junit.Test
 
 class TrackingProgressProjectionTest {
     @Test
+    fun `continue watching shows new local playback while the provider is stale`() {
+        val staleRemote = progress("tt100", 1, 2, 10L, 25L)
+        val resumed = progress("tt100", 1, 2, 30L, 75L)
+        val localAnime = progress("kitsu:44", 1, 2, 20L, 50L).copy(contentType = "anime")
+        val completedElsewhere = progress("tt200", null, null, 40L, 100L)
+        val staleLocalMovie = progress("tt200", null, null, 15L, 50L)
+
+        val result = mergeContinueWatchingProgress(
+            providerEntries = listOf(staleRemote, completedElsewhere),
+            localEntries = listOf(staleLocalMovie, localAnime, resumed)
+        )
+
+        assertEquals(listOf(completedElsewhere, resumed, localAnime), result)
+    }
+
+    @Test
     fun `projection keeps eligible local entries without replacing provider entries`() {
         val providerEntry = progress("tt100", 1, 1, 10L, 25L)
         val duplicateLocal = progress("tt100", 1, 1, 30L, 75L)

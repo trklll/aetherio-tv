@@ -8,6 +8,36 @@ import org.junit.Test
 
 class ContinueWatchingNextUpReconciliationTest {
     @Test
+    fun `local completion advances next up before Trakt updates its episode`() {
+        val previous = inProgress("series").progress
+            .copy(source = WatchProgress.SOURCE_TRAKT_SHOW_PROGRESS, position = 100L)
+        val justFinished = previous.copy(
+            episode = 2,
+            lastWatched = previous.lastWatched + 1,
+            source = WatchProgress.SOURCE_LOCAL
+        )
+
+        assertEquals(justFinished, choosePreferredNextUpSeed(listOf(previous, justFinished)))
+        assertEquals(justFinished, choosePreferredNextUpSeed(listOf(previous, justFinished), false))
+    }
+
+    @Test
+    fun `dismissed playback stays hidden when a next up refresh arrives`() {
+        val removed = inProgress("movie")
+        val unrelated = inProgress("another")
+
+        assertEquals(
+            listOf(unrelated),
+            reconcileConclusiveNextUpItems(
+                currentItems = listOf(removed, unrelated),
+                resolvedItems = emptyList(),
+                conclusivelyProcessedContentIds = emptySet(),
+                dismissedNextUpKeys = setOf("movie")
+            )
+        )
+    }
+
+    @Test
     fun `transient resolution failure retains the existing next up`() {
         val existing = nextUp("series", season = 1, episode = 2, seedSeason = 1, seedEpisode = 1)
 

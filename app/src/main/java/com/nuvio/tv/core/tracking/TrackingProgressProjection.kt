@@ -21,6 +21,24 @@ internal fun mergeProgressProjectionWithRetainedLocal(
 
 private fun WatchProgress.projectionKey() = Triple(contentId, season, episode)
 
+/** The active tracker can lag behind a playback that is already saved on this device. */
+internal fun mergeContinueWatchingProgress(
+    providerEntries: List<WatchProgress>,
+    localEntries: List<WatchProgress>
+): List<WatchProgress> {
+    val latest = LinkedHashMap<Triple<String, Int?, Int?>, WatchProgress>()
+    for (progress in providerEntries.asSequence() + localEntries.asSequence()) {
+        val key = progress.projectionKey()
+        val current = latest[key]
+        if (current == null || progress.lastWatched > current.lastWatched ||
+            (progress.lastWatched == current.lastWatched && progress.isCompleted() && !current.isCompleted())
+        ) {
+            latest[key] = progress
+        }
+    }
+    return latest.values.sortedByDescending(WatchProgress::lastWatched)
+}
+
 internal fun mergeWatchedEpisodeProjection(
     providerEpisodes: Map<String, Set<Pair<Int, Int>>>,
     localItems: List<WatchedItem>,

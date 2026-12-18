@@ -19,8 +19,8 @@ internal fun reconcileConclusiveNextUpItems(
         (item as? ContinueWatchingItem.InProgress)?.progress?.contentId
     }
     val retainedItems = currentItems.filterNot { item ->
-        item is ContinueWatchingItem.NextUp &&
-            item.info.contentId in conclusivelyProcessedContentIds
+        item.contentId().trim() in dismissedNextUpKeys ||
+            (item is ContinueWatchingItem.NextUp && item.info.contentId in conclusivelyProcessedContentIds)
     }
     val acceptedResolvedItems = resolvedByContentId.values.filter { item ->
         item.info.contentId !in inProgressContentIds &&

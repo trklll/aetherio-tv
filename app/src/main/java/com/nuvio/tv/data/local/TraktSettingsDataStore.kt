@@ -146,12 +146,12 @@ class TraktSettingsDataStore @Inject constructor(
         }
     }
 
-    suspend fun addDismissedNextUpKey(key: String) {
+    suspend fun addDismissedNextUpKey(key: String, profileId: Int = profileManager.activeProfileId.value) {
         if (key.isBlank()) return
         // Store just the contentId (no season/episode suffix) so dismiss
         // survives anime episode remapping and seed changes.
         val contentIdOnly = key.trim().substringBefore("|")
-        store().edit { prefs ->
+        store(profileId).edit { prefs ->
             val current = prefs[dismissedNextUpKeysKey] ?: emptySet()
             prefs[dismissedNextUpKeysKey] = current + contentIdOnly
         }

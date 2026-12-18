@@ -24,6 +24,7 @@ import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingProgressProvider
 import com.nuvio.tv.core.tracking.TrackingProgressProviderRegistry
 import com.nuvio.tv.core.tracking.mergeProgressProjectionWithRetainedLocal
+import com.nuvio.tv.core.tracking.mergeContinueWatchingProgress
 import com.nuvio.tv.core.tracking.mergeWatchedEpisodeProjection
 import com.nuvio.tv.core.tracking.TrackingProviderId
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
@@ -429,7 +430,13 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override val allProgress: Flow<List<WatchProgress>>
-        get() = profileManager.activeProfileId.flatMapLatest { profileId ->
+        get() = observeProgress(includeRecentLocalPlayback = false)
+
+    override fun observeContinueWatchingProgress(): Flow<List<WatchProgress>> =
+        observeProgress(includeRecentLocalPlayback = true)
+
+    private fun observeProgress(includeRecentLocalPlayback: Boolean): Flow<List<WatchProgress>> =
+        profileManager.activeProfileId.flatMapLatest { profileId ->
             if (lastHydratedProfileId != profileId) {
                 lastHydratedProfileId = profileId
                 metadataState.value = emptyMap()
@@ -443,16 +450,20 @@ class WatchProgressRepositoryImpl @Inject constructor(
             activeProgressProviderFlow().flatMapLatest { provider ->
                 if (provider != null) {
                     combine(
-                        provider.allProgress,
+                        if (includeRecentLocalPlayback) provider.allProgress.onStart { emit(emptyList()) }
+                        else provider.allProgress,
                         watchProgressPreferences.observeAllProgress(profileId),
                         metadataState
                     ) { items, localItems, metadata ->
-                        mergeProgressProjectionWithRetainedLocal(
-                            providerEntries = items,
-                            localEntries = localItems,
-                            retainsLocalProgress = provider::retainsLocalProgress
-                        ).map { progress -> enrichWithMetadata(progress, metadata) }
-                            .sortedByDescending(WatchProgress::lastWatched)
+                        val merged = if (includeRecentLocalPlayback) {
+                            mergeContinueWatchingProgress(items, localItems.filter { progress ->
+                                progress.source == WatchProgress.SOURCE_LOCAL ||
+                                    provider.retainsLocalProgress(progress.contentId)
+                            })
+                        } else {
+                            mergeProgressProjectionWithRetainedLocal(items, localItems, provider::retainsLocalProgress)
+                        }
+                        merged.map { progress -> enrichWithMetadata(progress, metadata) }
                     }.onEach { items ->
                         val needsMetadata = items.filter { progress ->
                             val key = ProfileContentKey(profileId, progress.contentId)
@@ -498,10 +509,14 @@ class WatchProgressRepositoryImpl @Inject constructor(
         return profileProgressProviderFlow(profileId)
             .flatMapLatest { provider ->
                 if (provider != null) {
-                    provider.allProgress.map { items ->
-                        items
+                    combine(
+                        provider.allProgress,
+                        watchProgressPreferences.getProgress(contentId, profileId)
+                    ) { items, local ->
+                        val remote = items
                             .filter { it.contentId.equals(contentId, ignoreCase = true) }
                             .maxByOrNull(WatchProgress::lastWatched)
+                        newestPlaybackProgress(remote, local)
                     }
                 } else {
                     watchProgressPreferences.getProgress(contentId, profileId)
@@ -526,21 +541,27 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 if (provider != null) {
                     combine(
                         provider.episodeProgress(contentId),
-                        provider.allProgress
-                    ) { items, allProgress ->
-                        resolveProviderEpisodeProgress(
+                        provider.allProgress,
+                        watchProgressPreferences.getEpisodeProgress(contentId, season, episode, profileId)
+                    ) { items, allProgress, local ->
+                        val remote = resolveProviderEpisodeProgress(
                             contentId = contentId,
                             season = season,
                             episode = episode,
                             episodeProgress = items,
                             allProgress = allProgress
                         )
+                        newestPlaybackProgress(remote, local)
                     }
                 } else {
                     watchProgressPreferences.getEpisodeProgress(contentId, season, episode, profileId)
                 }
             }
     }
+
+    private fun newestPlaybackProgress(remote: WatchProgress?, local: WatchProgress?): WatchProgress? =
+        listOfNotNull(remote, local?.takeIf { it.source == WatchProgress.SOURCE_LOCAL })
+            .maxWithOrNull(compareBy(WatchProgress::lastWatched).thenBy { it.isCompleted() })
 
     override fun getAllEpisodeProgress(contentId: String): Flow<Map<Pair<Int, Int>, WatchProgress>> {
         return profileManager.activeProfileId.flatMapLatest { profileId ->
@@ -601,7 +622,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
                         items
                             .filter { item ->
                                 (item.contentType.equals("series", ignoreCase = true) ||
-                                    item.contentType.equals("tv", ignoreCase = true)) &&
+                                    item.contentType.equals("tv", ignoreCase = true) ||
+                                    item.contentType.equals("anime", ignoreCase = true)) &&
                                     item.season != null &&
                                     item.episode != null &&
                                     item.season != 0 &&
@@ -797,10 +819,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
         profileId: Int,
         syncRemote: Boolean
     ) {
-        if (progress.contentType.equals("series", ignoreCase = true) ||
-            progress.contentType.equals("tv", ignoreCase = true)) {
-            traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
-        }
         val progressKey = progressKey(progress)
         val shouldPushRemote = syncRemote &&
             authManager.isAuthenticated &&
@@ -817,6 +835,9 @@ class WatchProgressRepositoryImpl @Inject constructor(
             activeProgressProvider()?.applyOptimisticProgress(progress, quiet = !syncRemote)
         }
         watchProgressPreferences.saveProgress(progress, profileId = profileId)
+        if (progress.isInProgress() || progress.isCompleted()) {
+            traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
+        }
 
         if (shouldPushRemote) {
             syncScope.launch(NonCancellable) {
@@ -1008,10 +1029,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
         profileId: Int,
         broadcastTrackingHistory: Boolean
     ) {
-        if (progress.contentType.equals("series", ignoreCase = true) ||
-            progress.contentType.equals("tv", ignoreCase = true)) {
-            traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
-        }
         val now = System.currentTimeMillis()
         val progressKey = progressKey(progress)
         val duration = progress.duration.takeIf { it > 1L }
@@ -1023,6 +1040,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
             position = duration,
             duration = duration,
             progressPercent = 100f,
+            source = WatchProgress.SOURCE_LOCAL,
             lastWatched = now
         )
         mutationStore.queueProgressUpserts(mapOf(progressKey to completed), profileId)
@@ -1033,6 +1051,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
         watchProgressPreferences.saveProgress(completed, profileId = profileId)
         val watchedItem = completed.toWatchedItem(watchedAt = now)
         watchedItemsPreferences.markAsWatched(watchedItem, profileId = profileId)
+        traktSettingsDataStore.removeDismissedNextUpKeysForContent(completed.contentId, profileId)
         mutationStore.queueWatchedUpserts(listOf(watchedItem), profileId)
         if (broadcastTrackingHistory) {
             broadcastHistoryAdd(profileId, listOf(completed.toTrackingHistoryItem(now)))
@@ -1045,11 +1064,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
     override suspend fun markAsCompletedBatch(progressList: List<WatchProgress>) {
         if (progressList.isEmpty()) return
         val profileId = profileManager.activeProfileId.value
-        val firstProgress = progressList.first()
-        if (firstProgress.contentType.equals("series", ignoreCase = true) ||
-            firstProgress.contentType.equals("tv", ignoreCase = true)) {
-            traktSettingsDataStore.removeDismissedNextUpKeysForContent(firstProgress.contentId, profileId)
-        }
         val now = System.currentTimeMillis()
         val rawEntries = watchProgressPreferences.getAllRawEntries(profileId)
 
@@ -1061,6 +1075,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 position = duration,
                 duration = duration,
                 progressPercent = 100f,
+                source = WatchProgress.SOURCE_LOCAL,
                 lastWatched = now
             )
         }
@@ -1077,6 +1092,9 @@ class WatchProgressRepositoryImpl @Inject constructor(
         watchProgressPreferences.saveProgressBatch(completedList, profileId = profileId)
         val watchedItems = completedList.map { progress -> progress.toWatchedItem(watchedAt = now) }
         watchedItemsPreferences.markAsWatchedBatch(watchedItems, profileId = profileId)
+        for (contentId in completedList.mapTo(mutableSetOf(), WatchProgress::contentId)) {
+            traktSettingsDataStore.removeDismissedNextUpKeysForContent(contentId, profileId)
+        }
         mutationStore.queueWatchedUpserts(watchedItems, profileId)
         broadcastHistoryAdd(profileId, completedList.map { it.toTrackingHistoryItem(now) })
         syncServerWatched(completedList.map { it.toServerWatchMark() }, played = true, profileId = profileId)

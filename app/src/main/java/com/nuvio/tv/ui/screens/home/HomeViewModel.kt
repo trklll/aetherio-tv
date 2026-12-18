@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -419,7 +420,7 @@ class HomeViewModel @Inject constructor(
                     cwLastBadgeEpisodeKeys = emptySet()
                     cwLastShowIdSiblings = emptyMap()
                     _uiState.update {
-                        it.copy(layoutPreferencesReady = false, continueWatchingItems = emptyList())
+                        it.copy(layoutPreferencesReady = false, continueWatchingItems = emptyList(), upcomingItems = emptyList())
                     }
                     clearFocusState()
                     _gridFocusState.value = HomeScreenFocusState()
@@ -717,6 +718,7 @@ class HomeViewModel @Inject constructor(
 
     private fun loadContinueWatching() {
         // Immediately restore last known CW from disk cache for instant display.
+        val profileId = profileManager.activeProfileId.value
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val cachedInProgress = runCatching { cwEnrichmentCache.getInProgressSnapshot() }.getOrDefault(emptyList())
             val cachedNextUp = runCatching { cwEnrichmentCache.getNextUpSnapshot() }.getOrDefault(emptyList())
@@ -725,6 +727,7 @@ class HomeViewModel @Inject constructor(
             // Render cached items immediately — don't wait for Trakt/allProgress.
             // The pipeline will replace these with live data once it completes.
             val inProgressItems = cachedInProgress
+                .filter { it.contentId.trim() !in dismissedNextUp }
                 .filter { !watchProgressRepository.isDroppedShow(it.contentId) }
                 .map { cached ->
                     ContinueWatchingItem.InProgress(
@@ -793,9 +796,12 @@ class HomeViewModel @Inject constructor(
                 mode = sortMode
             )
             if (items.isNotEmpty()) {
-                val (mainItems, upcomingOnly) = splitUpcomingItems(items, sortMode)
-                _uiState.update { it.copy(continueWatchingItems = mainItems, upcomingItems = upcomingOnly) }
-                _initialCwResolved.value = true
+                withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                    if (profileManager.activeProfileId.value != profileId || _initialCwResolved.value) return@withContext
+                    val (mainItems, upcomingOnly) = splitUpcomingItems(items, sortMode)
+                    _uiState.update { it.copy(continueWatchingItems = mainItems, upcomingItems = upcomingOnly) }
+                    _initialCwResolved.value = true
+                }
             }
         }
         loadContinueWatchingPipeline()
