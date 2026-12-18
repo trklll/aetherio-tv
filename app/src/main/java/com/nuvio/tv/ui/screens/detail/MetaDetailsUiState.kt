@@ -4,6 +4,7 @@ import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
 import com.nuvio.tv.domain.model.DetailImdbRatingsVisibility
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.model.MetaCastMember
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.MetaTrailer
 import com.nuvio.tv.domain.model.NextToWatch
@@ -29,6 +30,7 @@ enum class CommentsMode {
 data class MetaDetailsUiState(
     val isLoading: Boolean = true,
     val meta: Meta? = null,
+    val animeCast: List<MetaCastMember>? = null,
     val error: String? = null,
     val selectedSeason: Int = 1,
     val seasons: List<Int> = emptyList(),

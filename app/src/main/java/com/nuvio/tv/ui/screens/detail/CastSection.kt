@@ -1,14 +1,11 @@
 package com.nuvio.tv.ui.screens.detail
 
 import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.domain.model.CardDepthSurface
-import com.nuvio.tv.ui.components.LocalCardDepthStyle
-import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.NuvioLazyRow
-import com.nuvio.tv.ui.components.nuvioCardDepth
 import com.nuvio.tv.ui.util.contentTextDirection
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
@@ -38,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -54,6 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -67,7 +66,6 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.MetaCastMember
 
@@ -76,9 +74,8 @@ import com.nuvio.tv.domain.model.MetaCastMember
 fun CastSection(
     cast: List<MetaCastMember>,
     listState: LazyListState,
+    isCharacterCast: Boolean,
     modifier: Modifier = Modifier,
-    title: String = "Cast",
-    leadingCast: List<MetaCastMember> = emptyList(),
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     sectionFocusRequester: FocusRequester? = null,
@@ -93,38 +90,34 @@ fun CastSection(
     windowResetKey: String? = null,
     onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
-    if (cast.isEmpty() && leadingCast.isEmpty()) return
+    if (cast.isEmpty()) return
 
-    val castIds = remember(leadingCast, cast) { castWindowIds(leadingCast, cast) }
+    val castIds = remember(cast, isCharacterCast) {
+        cast.map { member ->
+            val identity = if (isCharacterCast) member.name else member.tmdbId ?: member.name
+            "cast:$identity:${member.character.orEmpty()}"
+        }
+    }
     listState.keepDetailRowWindow(
         itemIds = castIds,
-        lazyKeyAt = { index -> castLazyKeyAt(index, leadingCast, cast) },
+        lazyKeyAt = { index -> cast.getOrNull(index)?.let { castMemberLazyKey(index, it) } },
         resetKey = windowResetKey
     )
 
     val firstItemFocusRequester = remember { FocusRequester() }
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var restoreTargetRequester by remember { mutableStateOf(firstItemFocusRequester) }
-    val lastFocusedRequester = remember(lastFocusedPersonKey, leadingCast, cast) {
-        resolveCastFocusRequester(
-            key = lastFocusedPersonKey,
-            leadingCast = leadingCast,
-            cast = cast,
-            firstItemFocusRequester = firstItemFocusRequester,
-            itemFocusRequesters = itemFocusRequesters
-        )
+    val lastFocusedRequester = remember(lastFocusedPersonKey, castIds) {
+        val key = lastFocusedPersonKey?.replaceFirst("leading:", "cast:")
+        if (key == null || key == castIds.first() || key !in castIds) {
+            firstItemFocusRequester
+        } else {
+            itemFocusRequesters.getOrPut(key) { FocusRequester() }
+        }
     }
 
-    LaunchedEffect(cast, leadingCast) {
-        val validKeys = buildSet {
-            leadingCast.forEach { member ->
-                add("leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}")
-            }
-            cast.forEach { member ->
-                add("cast:${member.tmdbId ?: member.name}:${member.character.orEmpty()}")
-            }
-        }
-        itemFocusRequesters.keys.retainAll(validKeys)
+    LaunchedEffect(castIds) {
+        itemFocusRequesters.keys.retainAll(castIds.toSet())
     }
 
     // Track whether a restore is pending so focusRestorer can use the correct fallback
@@ -153,26 +146,18 @@ fun CastSection(
             holdRestoreScrollSuppress = false
             return@LaunchedEffect
         }
-        val leadingIndex = leadingCast.indexOfFirst { it.tmdbId == restorePersonId }
-        val castIndex = cast.indexOfFirst { it.tmdbId == restorePersonId }
-        if (leadingIndex < 0 && castIndex < 0) {
+        val rememberedIndex = lastFocusedPersonKey?.let(castIds::indexOf) ?: -1
+        val castIndex = rememberedIndex.takeIf { cast.getOrNull(it)?.tmdbId == restorePersonId }
+            ?: cast.indexOfFirst { it.tmdbId == restorePersonId }
+        if (castIndex < 0) {
             restorePending = false
             holdRestoreScrollSuppress = false
             return@LaunchedEffect
         }
-        val targetRequester = when {
-            leadingIndex == 0 -> firstItemFocusRequester
-            leadingIndex >= 0 -> {
-                val member = leadingCast[leadingIndex]
-                val key = "leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-                itemFocusRequesters.getOrPut(key) { FocusRequester() }
-            }
-            castIndex == 0 && leadingCast.isEmpty() -> firstItemFocusRequester
-            else -> {
-                val member = cast[castIndex]
-                val key = "cast:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-                itemFocusRequesters.getOrPut(key) { FocusRequester() }
-            }
+        val targetRequester = if (castIndex == 0) {
+            firstItemFocusRequester
+        } else {
+            itemFocusRequesters.getOrPut(castIds[castIndex]) { FocusRequester() }
         }
         restoreTargetRequester = targetRequester
         restorePending = true
@@ -184,8 +169,7 @@ fun CastSection(
     }
 
     val layout = currentBigPictureDetailLayout()
-    val cardSize = layout.dp(159)
-    val hasTitle = title.isNotBlank()
+    val cardSize = layout.mediaDp(260f)
     val currentUpFocusRequester by rememberUpdatedState(upFocusRequester)
     val currentDownFocusRequester by rememberUpdatedState(downFocusRequester)
 
@@ -198,192 +182,78 @@ fun CastSection(
         Modifier
     }
 
-    Column(
+    NuvioLazyRow(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = if (hasTitle) layout.dp(16) else 0.dp)
-
-    ) {
-        if (hasTitle) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = NuvioTheme.colors.TextPrimary,
-                modifier = Modifier.padding(horizontal = layout.shelfGutter)
-            )
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-        }
-
-        NuvioLazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .detailRowNavigation()
-                .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
-                .onFocusChanged { onRowFocusChanged(it.hasFocus) }
-                .focusRestorer {
-                    when {
-                        restorePending -> restoreTargetRequester
-                        blockDefaultRestore -> FocusRequester.Cancel
-                        else -> lastFocusedRequester
-                    }
-                }
-                .focusGroup(),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.dp(6)),
-            horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
-        ) {
-
-            if (leadingCast.isNotEmpty()) {
-                itemsIndexed(
-                    items = leadingCast,
-                    key = { index, member -> leadingCastLazyKey(index, member) }
-                ) { index, member ->
-                    val isRestoreTarget = member.tmdbId == restorePersonId
-                    val isFirstItem = index == 0
-                    val focusKey = "leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-                    val focusRequester = if (isFirstItem) {
-                        firstItemFocusRequester
-                    } else {
-                        remember(focusKey) { itemFocusRequesters.getOrPut(focusKey) { FocusRequester() } }
-                    }
-
-                    Box(modifier = restoreItemModifier) {
-                        CastMemberItem(
-                            member = member,
-                            modifier = Modifier
-                                .bigPictureRailFocusTarget(focusRequester)
-                                .then(itemFocusPropertiesModifier),
-                            cardSize = cardSize,
-                            onFocused = {
-                                onLastFocusedPersonKeyChange(focusKey)
-                                onCastMemberFocused(member)
-                                if (isRestoreTarget && restoreFocusToken > 0) {
-                                    restorePending = false
-                                }
-                            },
-                            onClick = { onCastMemberClick(member) }
-                        )
-                    }
+            .detailRowNavigation()
+            .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
+            .focusRestorer {
+                when {
+                    restorePending -> restoreTargetRequester
+                    blockDefaultRestore -> FocusRequester.Cancel
+                    else -> lastFocusedRequester
                 }
             }
+            .focusGroup(),
+        state = listState,
+        contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.mediaDp(8f)),
+        horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
+    ) {
+        itemsIndexed(
+            items = cast,
+            key = { index, member -> castMemberLazyKey(index, member) }
+        ) { index, member ->
+            val isRestoreTarget = member.tmdbId == restorePersonId
+            val focusKey = castIds[index]
+            val focusRequester = if (index == 0) {
+                firstItemFocusRequester
+            } else {
+                remember(focusKey) { itemFocusRequesters.getOrPut(focusKey) { FocusRequester() } }
+            }
 
-            itemsIndexed(
-                items = cast,
-                key = { index, member -> castMemberLazyKey(index, member) }
-            ) { index, member ->
-                val isRestoreTarget = member.tmdbId == restorePersonId
-                val isFirstCastItem = index == 0 && leadingCast.isEmpty()
-                val focusKey = "cast:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-                val focusRequester = if (isFirstCastItem) {
-                    firstItemFocusRequester
-                } else {
-                    remember(focusKey) { itemFocusRequesters.getOrPut(focusKey) { FocusRequester() } }
-                }
-
-                Box(modifier = restoreItemModifier) {
-                    CastMemberItem(
-                        member = member,
-                        modifier = Modifier
-                                .bigPictureRailFocusTarget(focusRequester)
-                            .then(itemFocusPropertiesModifier),
-                        cardSize = cardSize,
-                        onFocused = {
-                            onLastFocusedPersonKeyChange(focusKey)
-                            onCastMemberFocused(member)
-                            if (isRestoreTarget && restoreFocusToken > 0) {
-                                restorePending = false
-                            }
-                        },
-                        onClick = { onCastMemberClick(member) }
-                    )
-                }
+            Box(modifier = restoreItemModifier) {
+                CastMemberItem(
+                    member = member,
+                    modifier = Modifier
+                        .bigPictureRailFocusTarget(focusRequester)
+                        .then(itemFocusPropertiesModifier),
+                    cardSize = cardSize,
+                    onFocused = {
+                        onLastFocusedPersonKeyChange(focusKey)
+                        onCastMemberFocused(member)
+                        if (isRestoreTarget && restoreFocusToken > 0) {
+                            restorePending = false
+                        }
+                    },
+                    onClick = { onCastMemberClick(member) }
+                )
             }
         }
     }
 }
-
-private fun castMemberWindowId(member: MetaCastMember, leading: Boolean): String {
-    val prefix = if (leading) "leading" else "cast"
-    return "$prefix:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-}
-
-private fun castWindowIds(
-    leadingCast: List<MetaCastMember>,
-    cast: List<MetaCastMember>,
-): List<String> {
-    val ids = ArrayList<String>(leadingCast.size + cast.size)
-    leadingCast.forEach { member -> ids += castMemberWindowId(member, leading = true) }
-    cast.forEach { member -> ids += castMemberWindowId(member, leading = false) }
-    return ids
-}
-
-private fun leadingCastLazyKey(index: Int, member: MetaCastMember): String =
-    "leading|" + index + "|" + (member.tmdbId?.toString() ?: member.name) + "|" +
-        (member.character ?: "") + "|" + (member.photo ?: "")
 
 private fun castMemberLazyKey(index: Int, member: MetaCastMember): String =
     index.toString() + "|" + (member.tmdbId?.toString() ?: member.name) + "|" +
         (member.character ?: "") + "|" + (member.photo ?: "")
-
-private fun castLazyKeyAt(
-    index: Int,
-    leadingCast: List<MetaCastMember>,
-    cast: List<MetaCastMember>,
-): Any? {
-    return when {
-        index < leadingCast.size -> leadingCast.getOrNull(index)?.let { leadingCastLazyKey(index, it) }
-        else -> {
-            val castIndex = index - leadingCast.size
-            cast.getOrNull(castIndex)?.let { castMemberLazyKey(castIndex, it) }
-        }
-    }
-}
-
-private fun resolveCastFocusRequester(
-    key: String?,
-    leadingCast: List<MetaCastMember>,
-    cast: List<MetaCastMember>,
-    firstItemFocusRequester: FocusRequester,
-    itemFocusRequesters: MutableMap<String, FocusRequester>
-): FocusRequester {
-    if (key.isNullOrEmpty()) return firstItemFocusRequester
-    val firstLeadingKey = leadingCast.firstOrNull()?.let { member ->
-        "leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-    }
-    val firstCastKey = if (leadingCast.isEmpty()) {
-        cast.firstOrNull()?.let { member ->
-            "cast:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-        }
-    } else {
-        null
-    }
-    if (key == firstLeadingKey || key == firstCastKey) return firstItemFocusRequester
-    val known = leadingCast.any { member ->
-        key == "leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-    } || cast.any { member ->
-        key == "cast:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
-    }
-    if (!known) return firstItemFocusRequester
-    return itemFocusRequesters.getOrPut(key) { FocusRequester() }
-}
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CastMemberItem(
     member: MetaCastMember,
     modifier: Modifier = Modifier,
-    cardSize: Dp = 100.dp,
+    cardSize: Dp,
     onFocused: () -> Unit = {},
     onClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val cardSizePx = remember(cardSize, density) {
-        with(density) { cardSize.roundToPx() }
+        with(density) { (cardSize * CAST_FOCUS_SCALE).roundToPx() }.coerceAtLeast(1)
     }
     val layout = currentBigPictureDetailLayout()
-    val nameStyle = detailTextStyle(14, 18, androidx.compose.ui.text.font.FontWeight.SemiBold)
-    val characterStyle = detailTextStyle(12, 16, androidx.compose.ui.text.font.FontWeight.Medium)
+    val nameStyle = detailTextStyle(25, 30, androidx.compose.ui.text.font.FontWeight.Medium)
+    val characterStyle = detailTextStyle(20, 25, androidx.compose.ui.text.font.FontWeight.Medium)
     val initialsStyle = detailTextStyle(42, 44, androidx.compose.ui.text.font.FontWeight.Black)
     val photo = member.photo
     val photoModel = remember(context, photo, cardSizePx) {
@@ -397,17 +267,15 @@ private fun CastMemberItem(
     }
 
     var isFocused by remember { mutableStateOf(false) }
-    val cardDepthStyle = LocalCardDepthStyle.current
-    val labelAreaHeight = remember(density, nameStyle, characterStyle) {
-        with(density) {
-            nameStyle.lineHeight.toDp() * 2 +
-                NuvioTheme.spacing.xs +
-                characterStyle.lineHeight.toDp()
-        }
-    }
+    var photoFailed by remember(photo) { mutableStateOf(false) }
+    val labelDrop = layout.mediaDp(20f)
+    val labelOffset by animateDpAsState(
+        if (isFocused) labelDrop else 0.dp,
+        label = "Cast label focus position"
+    )
 
     Column(
-        modifier = Modifier.width(cardSize),
+        modifier = Modifier.width(cardSize).zIndex(if (isFocused) 1f else 0f),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // The visible name/character live in the sibling Column below and the portrait carries the
@@ -439,31 +307,26 @@ private fun CastMemberItem(
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
             border = CardDefaults.border(focusedBorder = Border.None),
-            scale = CardDefaults.scale(focusedScale = TvMediaRows.POSTER_FOCUS_SCALE)
+            scale = CardDefaults.scale(focusedScale = CAST_FOCUS_SCALE)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(CircleShape)
-                    .nuvioCardDepth(
-                        shape = CircleShape,
-                        surface = CardDepthSurface.CAST,
-                        style = cardDepthStyle
-                    ),
+                    .shadow(layout.mediaDp(8f), CircleShape)
+                    .clip(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 val currentBgColor = Color(0xFF797979)
                 val bgPainter = remember(currentBgColor) { androidx.compose.ui.graphics.painter.ColorPainter(currentBgColor) }
 
-                if (photoModel != null) {
+                if (photoModel != null && !photoFailed) {
                     AsyncImage(
                         model = photoModel,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                         placeholder = bgPainter,
-                        error = bgPainter,
-                        fallback = bgPainter
+                        onError = { photoFailed = true }
                     )
                 } else {
                     androidx.compose.foundation.layout.Box(
@@ -481,12 +344,13 @@ private fun CastMemberItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(layout.dp(9)))
+        Spacer(modifier = Modifier.height(layout.mediaDp(12f)))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(labelAreaHeight)
+                .padding(bottom = labelDrop)
+                .offset(y = labelOffset)
         ) {
             Text(
                 text = member.name,
@@ -494,7 +358,7 @@ private fun CastMemberItem(
                 color = Color.White,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
@@ -506,7 +370,7 @@ private fun CastMemberItem(
                     character.equals("Writer", ignoreCase = true) -> stringResource(R.string.cast_role_writer)
                     else -> character
                 }
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                Spacer(modifier = Modifier.height(layout.mediaDp(3f)))
                 Text(
                     text = displayCharacter,
                     style = characterStyle.copy(
@@ -515,10 +379,12 @@ private fun CastMemberItem(
                     color = Color.White.copy(alpha = if (isFocused) 1f else 0.56f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
     }
 }
+
+private const val CAST_FOCUS_SCALE = 300f / 260f

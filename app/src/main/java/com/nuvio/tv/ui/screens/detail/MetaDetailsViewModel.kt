@@ -9,6 +9,8 @@ import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.core.tmdb.AnimeCastRepository
+import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbMovieCollection
 import com.nuvio.tv.core.tmdb.TmdbService
@@ -100,6 +102,7 @@ class MetaDetailsViewModel @Inject constructor(
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
     private val tmdbService: TmdbService,
     private val tmdbMetadataService: TmdbMetadataService,
+    private val animeCastRepository: AnimeCastRepository,
     private val imdbEpisodeRatingsRepository: ImdbEpisodeRatingsRepository,
     private val mdbListRepository: MDBListRepository,
     private val mdbListSettingsDataStore: MDBListSettingsDataStore,
@@ -210,6 +213,7 @@ class MetaDetailsViewModel @Inject constructor(
     private var episodeRatingsJob: Job? = null
     private var nextToWatchJob: Job? = null
     private var commentsJob: Job? = null
+    private var animeCastJob: Job? = null
     private var commentsLoadMoreJob: Job? = null
     private var pendingDefaultLibraryToggle: LibraryEntryInput? = null
 
@@ -811,6 +815,7 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun loadMeta() {
+        animeCastJob?.cancel()
         viewModelScope.launch {
             cancelCommentsRequests()
             val mdbListSettings = mdbListSettingsDataStore.settings.first()
@@ -825,6 +830,7 @@ class MetaDetailsViewModel @Inject constructor(
                     mdbListRatings = null,
                     isMdbListRatingsActive = isMdbListActive,
                     tmdbRating = null,
+                    animeCast = null,
                     moreLikeThis = emptyList(),
                     moreLikeThisSource = null,
                     collection = emptyList(),
@@ -985,7 +991,7 @@ class MetaDetailsViewModel @Inject constructor(
             // path would smuggle TMDB trailers in unconditionally.
             trailers = if (settings.useTrailers) enrichment.trailers else emptyList()
         )
-        applyMetaWithEnrichment(meta)
+        applyMetaWithEnrichment(meta, isTmdbAnime = enrichment.isAnime)
         return true
     }
 
@@ -1024,6 +1030,7 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun applyMeta(
         meta: Meta,
+        isAnime: Boolean,
         initialNextToWatch: NextToWatch?
     ) {
         // Update the effective content ID so watch-progress observers pick up
@@ -1074,6 +1081,7 @@ class MetaDetailsViewModel @Inject constructor(
             it.copy(
                 isLoading = false,
                 meta = meta,
+                animeCast = if (isAnime) emptyList() else null,
                 seasons = seasons,
                 selectedSeason = effectiveSeason,
                 episodesForSeason = effectiveEpisodes,
@@ -1086,7 +1094,7 @@ class MetaDetailsViewModel @Inject constructor(
 
     }
 
-    private suspend fun applyMetaWithEnrichment(meta: Meta) {
+    private suspend fun applyMetaWithEnrichment(meta: Meta, isTmdbAnime: Boolean = false) {
         if (!isServerItem) loadMoreLikeThisAsync(meta)
         syncEffectiveContentId(meta)
         val cachedNextToWatch = metaDetailsSessionState.getNextToWatch(
@@ -1096,8 +1104,10 @@ class MetaDetailsViewModel @Inject constructor(
             contentType = meta.apiType
         )?.resolveForMeta(meta)
 
+        val isAnime = !isServerItem && (isTmdbAnime || isAnimeDetail(meta))
         applyMeta(
             meta = meta,
+            isAnime = isAnime,
             initialNextToWatch = cachedNextToWatch
         )
 
@@ -1105,7 +1115,7 @@ class MetaDetailsViewModel @Inject constructor(
             loadTmdbLogo(meta)
         }
 
-        val enriched = if (isServerItem) meta else enrichMeta(meta)
+        val enriched = if (isServerItem) meta else enrichMeta(meta, isAnime)
         if (enriched != meta) {
             applyEnrichedMeta(meta, enriched)
         } else if (_uiState.value.meta?.id == meta.id) {
@@ -1704,16 +1714,53 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun enrichMeta(meta: Meta): Meta {
-        val settings = tmdbSettingsDataStore.settings.first()
-        val tmdbContentType = resolveTmdbContentType(meta) ?: return meta
-        val tmdbLookupType = tmdbContentType.toApiString()
-        val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
-            ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-            ?: meta.takeIf { it.id.isAnimeProviderId() || it.apiType == "anime" }?.let {
-                withTimeoutOrNull(4_000L) { tmdbService.matchAnimeTitle(it.name, tmdbLookupType, it.releaseInfo) }
+    private fun isAnimeDetail(meta: Meta): Boolean =
+        itemId.isAnimeProviderId() || meta.id.isAnimeProviderId() ||
+            itemType.equals("anime", ignoreCase = true) || meta.apiType.equals("anime", ignoreCase = true) ||
+            meta.genres.any { it.equals("anime", ignoreCase = true) } ||
+            (meta.language.equals("ja", ignoreCase = true) &&
+                meta.genres.any { normalizeSearchTitle(it) in setOf("animation", "animacion") })
+
+    private fun loadAnimeCast(meta: Meta, tmdbId: String? = null, originalTitle: String? = null) {
+        animeCastJob?.cancel()
+        _uiState.update { state ->
+            if (state.meta?.id == meta.id && state.animeCast == null) state.copy(animeCast = emptyList())
+            else state
+        }
+        animeCastJob = viewModelScope.launch {
+            val knownActors = meta.castMembers.filter { it.tmdbId != null }
+                .associateBy { normalizeSearchTitle(it.name) }
+            val characters = animeCastRepository.load(
+                contentIds = listOf(itemId, meta.id),
+                tmdbId = tmdbId ?: (parseContentIds(itemId).tmdb ?: parseContentIds(meta.id).tmdb)?.toString(),
+                imdbId = meta.imdbId ?: parseContentIds(meta.id).imdb ?: parseContentIds(itemId).imdb,
+                titles = listOfNotNull(meta.name, originalTitle),
+                year = (meta.released ?: meta.releaseInfo)?.trim()?.take(4)?.toIntOrNull()
+            ).map { character ->
+                val actorId = character.character?.let(::normalizeSearchTitle)?.let { knownActors[it]?.tmdbId }
+                character.copy(tmdbId = actorId)
             }
-            ?: return meta
+            _uiState.update { state ->
+                if (!state.isLoading && state.meta?.id == meta.id) state.copy(animeCast = characters)
+                else state
+            }
+        }
+    }
+
+    private suspend fun enrichMeta(meta: Meta, isAnime: Boolean): Meta {
+        val settings = tmdbSettingsDataStore.settings.first()
+        val tmdbContentType = resolveTmdbContentType(meta)
+        val tmdbId = tmdbContentType?.toApiString()?.let { lookupType ->
+            tmdbService.ensureTmdbId(meta.id, lookupType, fallbackImdbId = meta.imdbId)
+                ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
+                ?: if (isAnime) {
+                    withTimeoutOrNull(4_000L) { tmdbService.matchAnimeTitle(meta.name, lookupType, meta.releaseInfo) }
+                } else null
+        }
+        if (tmdbContentType == null || tmdbId == null) {
+            if (isAnime) loadAnimeCast(meta)
+            return meta
+        }
 
         val seasonsToEnrich = if (tmdbContentType == ContentType.SERIES) {
             meta.videos.asSequence()
@@ -1842,6 +1889,9 @@ class MetaDetailsViewModel @Inject constructor(
             loadCollectionAsync(enrichment.collectionId, enrichment.collectionName, settings)
         }
 
+        if (isAnime || enrichment?.isAnime == true) {
+            loadAnimeCast(updated, tmdbId, enrichment?.originalTitle)
+        }
         return updated
     }
 

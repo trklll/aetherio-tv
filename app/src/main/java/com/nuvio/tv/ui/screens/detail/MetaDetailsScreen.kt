@@ -888,6 +888,7 @@ fun MetaDetailsScreen(
                     backdropRevealAlpha = detailEntryBackdropAlpha,
                     heroBackdropUrl = heroBackdropUrl,
                     meta = meta,
+                    animeCast = uiState.animeCast,
                     personalRating = customization.rating,
                     featuredAward = featuredAward,
                     onRate = viewModel::rateDetail,
@@ -1241,6 +1242,7 @@ private fun MetaDetailsContent(
     backdropRevealAlpha: State<Float>? = null,
     heroBackdropUrl: String? = null,
     meta: Meta,
+    animeCast: List<MetaCastMember>?,
     personalRating: Int?,
     featuredAward: FeaturedDetailAward?,
     onRate: (Int) -> Unit,
@@ -1846,14 +1848,6 @@ private fun MetaDetailsContent(
     )
 
     // Pre-compute cast members to avoid recomputation in lazy scope
-    val castMembersToShow = remember(meta.castMembers, meta.cast) {
-        if (meta.castMembers.isNotEmpty()) {
-            meta.castMembers
-        } else {
-            meta.cast.map { name -> MetaCastMember(name = name) }
-        }
-    }
-
     fun isLeadCreditRole(role: String?): Boolean {
         val r = role?.trim().orEmpty()
         return r.equals("Creator", ignoreCase = true) ||
@@ -1861,32 +1855,10 @@ private fun MetaDetailsContent(
             r.equals("Writer", ignoreCase = true)
     }
 
-    val directorWriterMembers = remember(castMembersToShow) {
-        val creators = castMembersToShow.filter { it.character.equals("Creator", ignoreCase = true) }
-        val directors = castMembersToShow.filter { it.character.equals("Director", ignoreCase = true) }
-        val writers = castMembersToShow.filter { it.character.equals("Writer", ignoreCase = true) }
-        when {
-            creators.isNotEmpty() -> creators
-            directors.isNotEmpty() -> directors
-            else -> writers
-        }
-    }
-
-    val normalCastMembers = remember(castMembersToShow, directorWriterMembers) {
-        val leadingKeys = directorWriterMembers.map {
-            listOf(
-                it.tmdbId?.toString().orEmpty(),
-                it.name.trim().lowercase(),
-                it.character.orEmpty().trim().lowercase()
-            ).joinToString("|")
-        }.toSet()
-        castMembersToShow.filterNot {
-            isLeadCreditRole(it.character) && listOf(
-                it.tmdbId?.toString().orEmpty(),
-                it.name.trim().lowercase(),
-                it.character.orEmpty().trim().lowercase()
-            ).joinToString("|") in leadingKeys
-        }
+    val castMembersToShow = remember(animeCast, meta.castMembers, meta.cast) {
+        animeCast ?: meta.castMembers.takeIf { it.isNotEmpty() }
+            ?.sortedBy { isLeadCreditRole(it.character) }
+            ?: meta.cast.map { name -> MetaCastMember(name = name) }
     }
     val isTvShow = remember(meta.type, meta.apiType) {
         meta.type == ContentType.SERIES ||
@@ -1894,7 +1866,7 @@ private fun MetaDetailsContent(
             meta.apiType in listOf("series", "tv")
     }
     val seriesMarkedWatched = isSeries && regularSeasons.isNotEmpty() && regularSeasons.all(isSeasonFullyWatched)
-    val hasCastSection = directorWriterMembers.isNotEmpty() || normalCastMembers.isNotEmpty()
+    val hasCastSection = castMembersToShow.isNotEmpty()
     val hasMoreLikeThisSection = moreLikeThis.isNotEmpty()
     val hasTrailerSection = !isSeries && meta.trailers.any { !it.ytId.isNullOrBlank() }
     val showEpisodeImdbRatings = detailImdbRatingsVisibility.showEpisodeRatings
@@ -2477,9 +2449,11 @@ private fun MetaDetailsContent(
                             val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
                             val targetIndex = shelfIndex + if (up) -1 else 1
                             val target = shelves.getOrNull(targetIndex)
-                            if (singleRow && target != null &&
-                                (up || target == DetailShelf.RELATED || target == DetailShelf.COMPANIES)
-                            ) {
+                            val frameTarget = when (target) {
+                                DetailShelf.RELATED, DetailShelf.CAST, DetailShelf.COMPANIES -> true
+                                else -> false
+                            }
+                            if (singleRow && target != null && (up || frameTarget)) {
                                 focusDetailRow(firstShelfIndex + targetIndex, shelfFocus(target))
                                 return@onPreviewKeyEvent true
                             }
@@ -2910,8 +2884,10 @@ private fun MetaDetailsContent(
                     Column(
                         Modifier.onSizeChanged { rowHeights[pageIndex] = it.height }
                             .bringIntoViewResponder(
-                                if (shelf == DetailShelf.RELATED || shelf == DetailShelf.COMPANIES) shelfResponder
-                                else detailRowStayVerticalResponder
+                                when (shelf) {
+                                    DetailShelf.RELATED, DetailShelf.CAST, DetailShelf.COMPANIES -> shelfResponder
+                                    else -> detailRowStayVerticalResponder
+                                }
                             )
                             .padding(top = if (index > 0 || showEpisodesRow) layout.rowGap else 0.dp)
                     ) {
@@ -2945,16 +2921,16 @@ private fun MetaDetailsContent(
                             }
                             DetailShelf.CAST -> {
                                 DetailRowTitle(
-                                    stringResource(R.string.big_picture_detail_cast),
+                                    stringResource(R.string.big_picture_detail_cast_and_crew),
                                     modifier = Modifier.padding(bottom = layout.dp(12))
                                         .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key
+                                    focused = focusedDetailRowKey == shelf.key,
+                                    style = detailTextStyle(26, 32, androidx.compose.ui.text.font.FontWeight.Bold)
                                 )
                                 CastSection(
-                                    cast = normalCastMembers,
+                                    cast = castMembersToShow,
                                     listState = castRowListState,
-                                    title = "",
-                                    leadingCast = directorWriterMembers,
+                                    isCharacterCast = animeCast != null,
                                     upFocusRequester = previousFocus,
                                     downFocusRequester = nextFocus,
                                     sectionFocusRequester = castSectionFocusRequester,
@@ -2974,10 +2950,8 @@ private fun MetaDetailsContent(
                                     onCastMemberClick = { member ->
                                         member.tmdbId?.let { id ->
                                             markCastMemberRestore(id)
-                                            val preferCrew = member.character.equals("Creator", ignoreCase = true) ||
-                                                member.character.equals("Director", ignoreCase = true) ||
-                                                member.character.equals("Writer", ignoreCase = true)
-                                            onNavigateToCastDetail(id, member.name, preferCrew)
+                                            val actorName = if (animeCast != null) member.character ?: member.name else member.name
+                                            onNavigateToCastDetail(id, actorName, animeCast == null && isLeadCreditRole(member.character))
                                         }
                                     }
                                 )

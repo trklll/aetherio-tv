@@ -601,6 +601,7 @@ class TmdbMetadataService(
                     status = status,
                     countries = countries,
                     language = language,
+                    isAnime = language == "ja" && details?.genres.orEmpty().any { it.id == 16 },
                     collectionId = collectionId,
                     collectionName = collectionName,
                     originalTitle = originalTitle,
@@ -1890,7 +1891,8 @@ data class TmdbEnrichment(
     val seasonEpisodeCounts: Map<Int, Int> = emptyMap(),
     val detailBackdrop: String? = backdrop,
     val releaseDate: String? = null,
-    val pickerBackdrops: List<String> = emptyList()
+    val pickerBackdrops: List<String> = emptyList(),
+    val isAnime: Boolean = false
 )
 
 data class TmdbEpisodeEnrichment(

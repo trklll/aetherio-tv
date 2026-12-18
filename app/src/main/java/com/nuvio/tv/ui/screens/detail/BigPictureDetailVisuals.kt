@@ -344,11 +344,16 @@ private fun DetailCreditText(label: String, value: String) {
 }
 
 @Composable
-internal fun DetailRowTitle(title: String, modifier: Modifier = Modifier, focused: Boolean = false) {
+internal fun DetailRowTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    focused: Boolean = false,
+    style: TextStyle = detailTextStyle(20, 22, FontWeight.Bold)
+) {
     val layout = currentBigPictureDetailLayout()
     Text(
         title, modifier = modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter),
-        style = detailTextStyle(20, 22, FontWeight.Bold),
+        style = style,
         color = contentRowTitleColor(focused)
     )
 }
