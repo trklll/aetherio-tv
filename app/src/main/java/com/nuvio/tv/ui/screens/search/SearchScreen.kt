@@ -441,6 +441,7 @@ private fun SearchLayout(
                         Suggestions(
                             suggestions, query, scale, suggestionFocus,
                             onReturn = { showKeyboard() },
+                            onFocus = { keyboardVisible = false },
                             onDown = { tabFocus.getValue(tab).requestFocusSafely() }
                         ) {
                             tabFocus.getValue(tab).requestFocusSafely()
@@ -667,6 +668,7 @@ private fun Suggestions(
     scale: Float,
     first: FocusRequester,
     onReturn: () -> Unit,
+    onFocus: () -> Unit,
     onDown: () -> Boolean,
     onSelect: (String) -> Unit
 ) {
@@ -682,7 +684,7 @@ private fun Suggestions(
                     .onPreviewKeyEvent {
                         it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && onDown()
                     },
-                scale, 999, 0.10f, 1f, onClick = { onSelect(suggestion) }
+                scale, 999, 0.10f, 1f, onFocus = onFocus, onClick = { onSelect(suggestion) }
             ) { focused ->
                 val foreground = if (focused) Color(0xFF1A1A1A) else Color.White
                 val match = suggestion.indexOf(query, ignoreCase = true)

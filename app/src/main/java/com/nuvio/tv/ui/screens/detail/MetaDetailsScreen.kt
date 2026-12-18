@@ -160,11 +160,11 @@ private enum class RestoreTarget {
 }
 
 
-// Apple TV detail-page entrance: the artwork fades in first, then the overlay
-// (hero copy, actions, gradient and rows) waits 300 ms and fades in softly over 300 ms.
+// Start the artwork fade before revealing the hero copy, actions and rows.
 private const val DETAIL_ENTRY_BACKDROP_FADE_MS = 300
-private const val DETAIL_ENTRY_CONTENT_DELAY_MS = 300
+private const val DETAIL_ENTRY_CONTENT_DELAY_MS = 100L
 private const val DETAIL_ENTRY_CONTENT_FADE_MS = 300
+private const val DETAIL_ENTRY_ARTWORK_TIMEOUT_MS = 1500L
 
 private enum class DetailShelf(val key: String) {
     TRAILERS("trailers"),
@@ -486,20 +486,20 @@ fun MetaDetailsScreen(
         ),
         label = "detailEntryBackdropAlpha"
     )
-    LaunchedEffect(Unit) {
-        detailEntryBackdropStarted = true
-    }
     val detailEntryContentAlpha = animateFloatAsState(
         targetValue = if (playOnLoad || detailEntryRevealStarted) 1f else 0f,
         animationSpec = tween(
             durationMillis = DETAIL_ENTRY_CONTENT_FADE_MS,
-            delayMillis = DETAIL_ENTRY_CONTENT_DELAY_MS,
             easing = FastOutSlowInEasing
         ),
         label = "detailEntryContentAlpha"
     )
-    LaunchedEffect(playOnLoad, uiState.isLoading, uiState.meta != null) {
+    LaunchedEffect(playOnLoad, uiState.isLoading, uiState.meta != null, detailEntryBackdropStarted) {
         if (!playOnLoad && !detailEntryRevealStarted && !uiState.isLoading && uiState.meta != null) {
+            if (!detailEntryBackdropStarted &&
+                (!heroBackdropUrl.isNullOrBlank() || uiState.meta?.backdropUrl != null || customization.backdrop != null)
+            ) delay(DETAIL_ENTRY_ARTWORK_TIMEOUT_MS)
+            delay(DETAIL_ENTRY_CONTENT_DELAY_MS)
             detailEntryRevealStarted = true
         }
     }
@@ -689,6 +689,7 @@ fun MetaDetailsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer { alpha = detailEntryBackdropAlpha.value },
+                            onSuccess = { detailEntryBackdropStarted = true },
                             contentScale = ContentScale.Crop,
                             alignment = Alignment.Center
                         )
@@ -883,6 +884,7 @@ fun MetaDetailsScreen(
                     },
                     contentRevealAlpha = detailEntryContentAlpha,
                     backdropRevealAlpha = detailEntryBackdropAlpha,
+                    onBackdropReady = { detailEntryBackdropStarted = true },
                     heroBackdropUrl = heroBackdropUrl,
                     meta = meta,
                     animeCast = uiState.animeCast,
@@ -1237,6 +1239,7 @@ private fun MetaDetailsContent(
     modifier: Modifier = Modifier,
     contentRevealAlpha: State<Float>? = null,
     backdropRevealAlpha: State<Float>? = null,
+    onBackdropReady: () -> Unit,
     heroBackdropUrl: String? = null,
     meta: Meta,
     animeCast: List<MetaCastMember>?,
@@ -2366,6 +2369,7 @@ private fun MetaDetailsContent(
             scrollCssPx = scrollCssPx,
             contentRevealAlpha = contentRevealAlpha,
             backdropRevealAlpha = backdropRevealAlpha,
+            onBackdropReady = onBackdropReady,
             modifier = if (detailHeroHaze != null) Modifier.hazeSource(detailHeroHaze) else Modifier,
         )
 
@@ -3340,6 +3344,7 @@ private fun BackdropLayer(
     scrollCssPx: () -> Float,
     contentRevealAlpha: State<Float>? = null,
     backdropRevealAlpha: State<Float>? = null,
+    onBackdropReady: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isBackgroundTrailerPaused =
@@ -3380,6 +3385,7 @@ private fun BackdropLayer(
                 backdropRequest = backdropRequest,
                 softenedBackdropRequest = softenedBackdropRequest,
                 heroBackdropRequest = heroBackdropRequest,
+                onBackdropReady = onBackdropReady,
                 opacity = backdropAlphaState,
                 scrollCssPx = scrollCssPx
             )
@@ -3427,6 +3433,7 @@ private fun DetailBackdropArtwork(
     backdropRequest: ImageRequest,
     softenedBackdropRequest: ImageRequest?,
     heroBackdropRequest: ImageRequest?,
+    onBackdropReady: () -> Unit,
     opacity: State<Float>,
     scrollCssPx: () -> Float
 ) {
@@ -3442,6 +3449,7 @@ private fun DetailBackdropArtwork(
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             alpha = opacity.value,
+            onSuccess = { onBackdropReady() },
             contentScale = ContentScale.Crop
         )
     }
@@ -3450,7 +3458,10 @@ private fun DetailBackdropArtwork(
         contentDescription = null,
         modifier = Modifier.fillMaxSize(),
         alpha = if (softenedReady && reveal >= 1f) 0f else opacity.value,
-        onSuccess = { backdropReady = true },
+        onSuccess = {
+            backdropReady = true
+            onBackdropReady()
+        },
         contentScale = ContentScale.Crop
     )
     if (backdropReady && softenedBackdropRequest != null) {

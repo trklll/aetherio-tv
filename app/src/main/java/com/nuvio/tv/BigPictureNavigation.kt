@@ -404,11 +404,11 @@ private fun BigPictureRail(
 
     val transition = updateTransition(expanded, label = "Big Picture rail")
     val reveal by transition.animateFloat(
-        transitionSpec = { tween(260, delayMillis = if (targetState) 160 else 0, easing = RailEase) },
+        transitionSpec = { tween(if (targetState) 240 else 180, easing = RailEase) },
         label = "Menu reveal"
     ) { if (it) 1f else 0f }
     val shade by transition.animateFloat(
-        transitionSpec = { tween(360) },
+        transitionSpec = { tween(if (targetState) 240 else 180, easing = RailEase) },
         label = "Backdrop shade"
     ) { if (it) 0.38f else 0f }
 

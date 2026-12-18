@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.screens.detail
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -28,6 +32,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -72,15 +77,23 @@ internal fun TrackDetailGlassOverlay() {
 
 @Composable
 internal fun Modifier.contextMenuScrim(anchor: Rect?): Modifier {
-    if (anchor == null) return this
+    var previousAnchor by remember { mutableStateOf<Rect?>(null) }
+    SideEffect { if (anchor != null) previousAnchor = anchor }
+    val shade = animateFloatAsState(
+        targetValue = if (anchor != null) 0.34f else 0f,
+        animationSpec = tween(if (anchor != null) 200 else 160, easing = FastOutSlowInEasing),
+        label = "Context menu shade"
+    )
+    val cutoutBounds = anchor ?: previousAnchor ?: return this
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInWindow() }.drawWithContent {
         drawContent()
+        if (shade.value <= 0f) return@drawWithContent
         val cutout = Path().apply {
-            addRoundRect(RoundRect(anchor.translate(-origin), CornerRadius(14.dp.toPx())))
+            addRoundRect(RoundRect(cutoutBounds.translate(-origin), CornerRadius(14.dp.toPx())))
         }
         clipPath(cutout, ClipOp.Difference) {
-            drawRect(Color.Black.copy(alpha = 0.34f))
+            drawRect(Color.Black.copy(alpha = shade.value))
         }
     }
 }
@@ -109,9 +122,23 @@ internal fun DetailContextMenu(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
-        LaunchedEffect(firstItem) { firstItem.requestFocusAfterFrames() }
+        var visible by remember { mutableStateOf(false) }
+        val appearance = animateFloatAsState(
+            if (visible) 1f else 0f,
+            tween(200, easing = FastOutSlowInEasing),
+            label = "Context menu entrance"
+        )
+        LaunchedEffect(firstItem) {
+            visible = true
+            firstItem.requestFocusAfterFrames()
+        }
         Column(
             Modifier.width(layout.dp(454)).heightIn(max = layout.dp(700))
+                .graphicsLayer {
+                    alpha = appearance.value
+                    scaleX = 0.96f + 0.04f * appearance.value
+                    scaleY = scaleX
+                }
                 .playerGlassSurface(
                     hazeState = hazeState,
                     shape = shape,
