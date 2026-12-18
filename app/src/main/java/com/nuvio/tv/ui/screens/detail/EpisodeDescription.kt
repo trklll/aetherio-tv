@@ -90,6 +90,7 @@ internal fun EpisodeDescriptionCard(
         label = "episodeDescriptionTint"
     )
     val shape = RoundedCornerShape(layout.dp(16))
+    val thumbnailFocusOverhang = layout.episodeCardHeight * ((layout.episodeCardFocusScale - 1f) / 2f)
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(episode.released, episode.tmdbAirDate, locale) {
         formatEpisodeCardDate(episode, locale)
@@ -99,7 +100,7 @@ internal fun EpisodeDescriptionCard(
         onClick = onClick,
         shape = shape,
         containerColor = Color.Transparent,
-        modifier = Modifier.padding(top = layout.dp(6))
+        modifier = Modifier.padding(top = thumbnailFocusOverhang + layout.dp(6))
             .width(layout.episodeCardWidth)
             .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {

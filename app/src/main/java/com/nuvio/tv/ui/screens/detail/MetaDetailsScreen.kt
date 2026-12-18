@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.detail
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.animateContentRowTo
+import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
 import com.nuvio.tv.ui.navigation.LocalDetailChildOverlayVisible
 import android.widget.Toast
@@ -142,6 +143,8 @@ import com.nuvio.tv.ui.components.TrailerPlayer
 import com.nuvio.tv.ui.components.posteroptions.TrackingRemovalConfirmationDialog
 import com.nuvio.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
 import com.nuvio.tv.core.tracking.supportsMembershipFor
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -156,11 +159,6 @@ private enum class RestoreTarget {
     COMPANY_OR_NETWORK
 }
 
-private class DetailTapScroll {
-    var lastDownAt: Long = 0L
-}
-
-private const val RAPID_DOWN_TAP_MS = 280L
 
 // Apple TV detail-page entrance: the artwork fades in first, then the overlay
 // (hero copy, actions, gradient and rows) waits 300 ms and fades in softly over 300 ms.
@@ -179,7 +177,6 @@ private enum class DetailShelf(val key: String) {
 }
 
 private const val DETAIL_CONTENT_HEADER_INDEX = 1
-private const val DETAIL_SHELF_SCROLL_MS = 240
 
 private data class DetailReturnEpisodeFocusRequest(val season: Int?, val episode: Int?)
 
@@ -1413,6 +1410,8 @@ private fun MetaDetailsContent(
     var focusedDetailRowKey by remember(meta.id) { mutableStateOf<String?>(null) }
     var suppressMovieEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
     var suppressSeriesEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
+    var detailRowMoveJob by remember(meta.id) { mutableStateOf<Job?>(null) }
+    var detailRowTargetIndex by remember(meta.id) { mutableIntStateOf(-1) }
     var movieDetailScrollZone by remember(meta.id) { mutableStateOf(DetailScrollZone.HERO) }
     fun updateFocusedDetailRow(key: String, hasFocus: Boolean) {
         if (hasFocus) {
@@ -1502,23 +1501,24 @@ private fun MetaDetailsContent(
             ): Float = 0f
         }
     }
-    val detailPageBringIntoViewSpec = remember {
+    val detailPageBringIntoViewSpec = remember(meta.id) {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
-            override val scrollAnimationSpec = tween<Float>(DETAIL_SHELF_SCROLL_MS)
+            override val scrollAnimationSpec = verticalFocusScrollAnimation
 
             override fun calculateScrollDistance(
                 offset: Float,
                 size: Float,
                 containerSize: Float
             ): Float {
-                if (detailFastScrollingState.value || suppressSeriesEntryBringIntoView) return 0f
+                if (detailFastScrollingState.value || suppressSeriesEntryBringIntoView ||
+                    detailRowMoveJob?.isActive == true
+                ) return 0f
                 return detailScrollDistanceToFit(offset, size, containerSize)
             }
         }
     }
     var lastDetailDpadKey by rememberSaveable(meta.id) { mutableIntStateOf(0) }
-    val tapScroll = remember { DetailTapScroll() }
     val detailRowStayVerticalResponder = remember(lastDetailDpadKey, pendingRestoreType) {
         object : BringIntoViewResponder {
             override fun calculateRectForParent(localRect: Rect): Rect {
@@ -1553,13 +1553,6 @@ private fun MetaDetailsContent(
             return
         }
         listState.animateScrollToItem(index, offset)
-    }
-
-    fun remainingDetailScrollPx(): Int {
-        val info = listState.layoutInfo
-        val lastVisible = info.visibleItemsInfo.lastOrNull() ?: return 0
-        val tail = (lastVisible.offset + lastVisible.size - info.viewportEndOffset).coerceAtLeast(0)
-        return if (lastVisible.index < info.totalItemsCount - 1) Int.MAX_VALUE else tail
     }
 
     fun clearPendingRestore() {
@@ -1951,7 +1944,7 @@ private fun MetaDetailsContent(
     val episodesDownFocusRequester = shelves.firstOrNull()?.let(::shelfFocus)
     val lastEpisodeRowRequester = visibleEpisodeSeasons.lastOrNull()?.let(::descriptionRowEntry)
     val firstShelfIndex = if (showEpisodesRow) episodesItemIndex + visibleEpisodeSeasons.size else 2
-    val rowHeights = remember(meta.id, mainSeason, shelves) { mutableMapOf<Int, Int>() }
+    val rowHeights = remember(meta.id, mainSeason, visibleEpisodeSeasons, firstShelfIndex, shelves) { mutableMapOf<Int, Int>() }
 
     fun upwardRowOffset(index: Int): Int? {
         val first = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return null
@@ -1963,43 +1956,47 @@ private fun MetaDetailsContent(
         return offset
     }
 
+    suspend fun frameDetailRow(index: Int) {
+        val layoutInfo = listState.layoutInfo
+        val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+        val distance = detailScrollDistanceToFit(
+            (row.offset - layoutInfo.viewportStartOffset).toFloat(),
+            row.size.toFloat(),
+            (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
+        )
+        if (distance != 0f) listState.animateScrollBy(distance, verticalFocusScrollAnimation)
+    }
+
     fun focusDetailRow(index: Int, requester: FocusRequester) {
         if (suppressSeriesEntryBringIntoView) return
-        suppressSeriesEntryBringIntoView = true
-        coroutineScope.launch {
-            try {
-                if (index >= firstShelfIndex) {
-                    val layoutInfo = listState.layoutInfo
-                    val shelf = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                    // An attached shelf can take focus while the page frames the full row.
-                    if (shelf != null && runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) {
-                        val distance = detailScrollDistanceToFit(
-                            (shelf.offset - layoutInfo.viewportStartOffset).toFloat(),
-                            shelf.size.toFloat(),
-                            (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
-                        )
-                        if (distance != 0f) listState.animateScrollBy(distance, tween(DETAIL_SHELF_SCROLL_MS))
-                        return@launch
+        if (detailRowMoveJob?.isActive == true && detailRowTargetIndex == index) return
+        detailRowMoveJob?.cancel()
+        val move = coroutineScope.launch(start = CoroutineStart.LAZY) {
+            var focused = false
+            val focusJob = launch(start = CoroutineStart.UNDISPATCHED) {
+                // Lazy rows can receive focus as soon as they are placed, during the scroll.
+                while (!focused) {
+                    if (listState.layoutInfo.visibleItemsInfo.any { it.index == index }) {
+                        focused = runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)
                     }
-                    val previous = layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == index - 1 }
-                    val shelfOffset = shelf?.offset ?: previous?.let { it.offset + it.size } ?: upwardRowOffset(index)
-                    if (shelfOffset != null) {
-                        listState.animateScrollBy(shelfOffset.toFloat(), tween(DETAIL_SHELF_SCROLL_MS))
-                    } else {
-                        listState.animateScrollToItem(index)
-                    }
-                } else {
-                    listState.animateContentRowTo(index, offscreenOffsetPx = upwardRowOffset(index))
+                    if (!focused) withFrameNanos { }
                 }
-                withFrameNanos { }
-                if (!runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) {
-                    requester.requestFocusAfterFrames()
-                }
-                withFrameNanos { }
-            } finally {
-                suppressSeriesEntryBringIntoView = false
             }
+            try {
+                if (index == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                    val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == index - 1 }
+                    val estimate = previous?.let { it.offset + it.size } ?: upwardRowOffset(index)
+                    listState.animateContentRowTo(index, offscreenOffsetPx = estimate)
+                }
+                if (index != 0) frameDetailRow(index)
+            } finally {
+                focusJob.cancel()
+            }
+            if (!focused) requester.requestFocusAfterFrames(frames = 0)
         }
+        detailRowTargetIndex = index
+        detailRowMoveJob = move
+        move.start()
     }
 
     fun focusDetailHero() = focusDetailRow(0, heroPlayButtonFocusRequester)
@@ -2025,6 +2022,7 @@ private fun MetaDetailsContent(
         val requester = seasonDownFocusRequester ?: episodesDownFocusRequester
         if (requester == null) return false
         if (isSeries && suppressSeriesEntryBringIntoView) return true
+        detailRowMoveJob?.cancel()
         if (isSeries) suppressSeriesEntryBringIntoView = true
         coroutineScope.launch {
             if (!isSeries) {
@@ -2134,6 +2132,7 @@ private fun MetaDetailsContent(
         )
         if (action != DetailZoneAction.EXIT_TO_HERO_ZONE) return action == DetailZoneAction.CONSUME_DPAD
 
+        detailRowMoveJob?.cancel()
         movieDetailScrollZone = DetailScrollZone.EXITING_TO_HERO
         suppressMovieEntryBringIntoView = true
         coroutineScope.launch {
@@ -2449,11 +2448,7 @@ private fun MetaDetailsContent(
                             val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
                             val targetIndex = shelfIndex + if (up) -1 else 1
                             val target = shelves.getOrNull(targetIndex)
-                            val frameTarget = when (target) {
-                                DetailShelf.RELATED, DetailShelf.CAST, DetailShelf.COMPANIES -> true
-                                else -> false
-                            }
-                            if (singleRow && target != null && (up || frameTarget)) {
+                            if (singleRow && target != null) {
                                 focusDetailRow(firstShelfIndex + targetIndex, shelfFocus(target))
                                 return@onPreviewKeyEvent true
                             }
@@ -2462,8 +2457,8 @@ private fun MetaDetailsContent(
                             val row = focusedDetailRowKey
                             val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
                             if (up && row != null && row == firstShelfKey && lastEpisodeRowRequester != null) {
-                                val anchor = if (hasSeparateSpecials) episodesItemIndex + 1 else DETAIL_CONTENT_HEADER_INDEX
-                                focusDetailRow(anchor, lastEpisodeRowRequester)
+                                val lastEpisodeIndex = episodesItemIndex + visibleEpisodeSeasons.lastIndex
+                                focusDetailRow(lastEpisodeIndex, lastEpisodeRowRequester)
                                 return@onPreviewKeyEvent true
                             }
                             if (isInSeriesEpisodeBlock(row)) {
@@ -2480,38 +2475,12 @@ private fun MetaDetailsContent(
                                         return@onPreviewKeyEvent true
                                     }
                                     if (up && row == "episodes_0") {
-                                        descriptionRowEntry(mainSeason)?.let { focusDetailRow(DETAIL_CONTENT_HEADER_INDEX, it) }
+                                        descriptionRowEntry(mainSeason)?.let { focusDetailRow(episodesItemIndex, it) }
                                         return@onPreviewKeyEvent true
                                     }
                                 }
                                 // Child focus moves within the block without scrolling the page.
                                 return@onPreviewKeyEvent false
-                            }
-                        }
-                        if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && native.repeatCount == 0) {
-                            val now = SystemClock.uptimeMillis()
-                            val rapidDown = now - tapScroll.lastDownAt <= RAPID_DOWN_TAP_MS
-                            tapScroll.lastDownAt = now
-                            if (rapidDown) {
-                                coroutineScope.launch {
-                                    val beforeIndex = listState.firstVisibleItemIndex
-                                    val beforeOffset = listState.firstVisibleItemScrollOffset
-                                    val beforeRow = focusedDetailRowKey
-                                    repeat(2) { withFrameNanos { } }
-                                    val moved = listState.firstVisibleItemIndex != beforeIndex ||
-                                        kotlin.math.abs(listState.firstVisibleItemScrollOffset - beforeOffset) > 2 ||
-                                        focusedDetailRowKey != beforeRow
-                                    if (moved || listState.isScrollInProgress || !listState.canScrollForward) {
-                                        return@launch
-                                    }
-                                    val remaining = remainingDetailScrollPx()
-                                    val step = when {
-                                        remaining <= 0 -> return@launch
-                                        remaining == Int.MAX_VALUE -> with(localDensity) { 240.dp.toPx() }
-                                        else -> remaining.toFloat()
-                                    }
-                                    listState.scroll { scrollBy(step) }
-                                }
                             }
                         }
                     }
@@ -2522,6 +2491,7 @@ private fun MetaDetailsContent(
                     throttleHorizontalRepeats = false,
                     onFastScrollingChanged = { active ->
                         if (active) {
+                            detailRowMoveJob?.cancel()
                             detailFastScrollToken += 1
                             detailFastScrolling = true
                         }
@@ -2564,7 +2534,11 @@ private fun MetaDetailsContent(
                                 else -> shelves.firstOrNull { it.key == name }?.let(::shelfFocus)
                             }
                         }
-                        val primary = requesterForKey(target?.key)
+                        val primary = if (lastItemAtBottom) {
+                            visibleItems.asReversed().firstNotNullOfOrNull { requesterForKey(it.key) }
+                        } else {
+                            requesterForKey(target?.key)
+                        }
                         val fallback = visibleItems.firstNotNullOfOrNull { item ->
                             requesterForKey(item.key)?.takeIf { it != primary }
                         }
@@ -2653,6 +2627,7 @@ private fun MetaDetailsContent(
                                 movieDetailScrollZone = DetailScrollZone.HERO
                             }
                             if (!suppressSeriesEntryBringIntoView && !suppressMovieEntryBringIntoView &&
+                                detailRowMoveJob?.isActive != true &&
                                 (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
                             ) {
                                 coroutineScope.launch { listState.animateContentRowTo(0) }
@@ -2921,11 +2896,10 @@ private fun MetaDetailsContent(
                             }
                             DetailShelf.CAST -> {
                                 DetailRowTitle(
-                                    stringResource(R.string.big_picture_detail_cast_and_crew),
+                                    stringResource(R.string.big_picture_detail_cast),
                                     modifier = Modifier.padding(bottom = layout.dp(12))
                                         .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key,
-                                    style = detailTextStyle(26, 32, androidx.compose.ui.text.font.FontWeight.Bold)
+                                    focused = focusedDetailRowKey == shelf.key
                                 )
                                 CastSection(
                                     cast = castMembersToShow,

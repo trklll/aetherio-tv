@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -22,10 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -115,9 +112,6 @@ internal fun DetailChildHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .drawWithContent {
-                        if (!overlayVisible) drawContent()
-                    }
                     .focusRestorer()
                     .focusGroup()
                     .focusProperties {
@@ -129,22 +123,15 @@ internal fun DetailChildHost(
                 content(childNav)
             }
         }
-        if (overlayVisible) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(NuvioTheme.colors.Background)
-            )
-        }
         CompositionLocalProvider(LocalDetailChildOverlayVisible provides false) {
             NavHost(
                 navController = childNav,
                 startDestination = DETAIL_CHILD_IDLE,
-                modifier = if (overlayVisible) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                enterTransition = { EnterTransition.None },
-                exitTransition = { ExitTransition.None },
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { navigationPageFadeIn() },
+                exitTransition = { ExitTransition.KeepUntilTransitionsFinished },
                 popEnterTransition = { EnterTransition.None },
-                popExitTransition = { ExitTransition.None }
+                popExitTransition = { navigationPageFadeOut() }
             ) {
                 composable(DETAIL_CHILD_IDLE) {}
                 composable(

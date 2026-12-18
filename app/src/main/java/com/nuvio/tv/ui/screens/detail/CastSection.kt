@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.detail
 
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.components.NuvioLazyRow
+import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.util.contentTextDirection
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -169,7 +170,7 @@ fun CastSection(
     }
 
     val layout = currentBigPictureDetailLayout()
-    val cardSize = layout.mediaDp(260f)
+    val cardSize = layout.mediaDp(192f)
     val currentUpFocusRequester by rememberUpdatedState(upFocusRequester)
     val currentDownFocusRequester by rememberUpdatedState(downFocusRequester)
 
@@ -252,8 +253,8 @@ private fun CastMemberItem(
         with(density) { (cardSize * CAST_FOCUS_SCALE).roundToPx() }.coerceAtLeast(1)
     }
     val layout = currentBigPictureDetailLayout()
-    val nameStyle = detailTextStyle(25, 30, androidx.compose.ui.text.font.FontWeight.Medium)
-    val characterStyle = detailTextStyle(20, 25, androidx.compose.ui.text.font.FontWeight.Medium)
+    val nameStyle = detailTextStyle(19, 24, androidx.compose.ui.text.font.FontWeight.Medium)
+    val characterStyle = detailTextStyle(16, 20, androidx.compose.ui.text.font.FontWeight.Medium)
     val initialsStyle = detailTextStyle(42, 44, androidx.compose.ui.text.font.FontWeight.Black)
     val photo = member.photo
     val photoModel = remember(context, photo, cardSizePx) {
@@ -268,7 +269,7 @@ private fun CastMemberItem(
 
     var isFocused by remember { mutableStateOf(false) }
     var photoFailed by remember(photo) { mutableStateOf(false) }
-    val labelDrop = layout.mediaDp(20f)
+    val labelDrop = cardSize * ((CAST_FOCUS_SCALE - 1f) / 2f)
     val labelOffset by animateDpAsState(
         if (isFocused) labelDrop else 0.dp,
         label = "Cast label focus position"
@@ -355,7 +356,7 @@ private fun CastMemberItem(
             Text(
                 text = member.name,
                 style = nameStyle,
-                color = Color.White,
+                color = contentRowTitleColor(isFocused),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
                 maxLines = 1,

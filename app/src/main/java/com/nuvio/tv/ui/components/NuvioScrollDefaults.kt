@@ -9,7 +9,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import com.nuvio.tv.ui.theme.NuvioFocus
 
-private val verticalFocusScrollAnimation = spring<Float>(
+internal val verticalFocusScrollAnimation = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = 20f
 )

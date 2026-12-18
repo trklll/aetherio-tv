@@ -142,7 +142,10 @@ fun MoreLikeThisSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.dp(4)),
+            contentPadding = PaddingValues(
+                horizontal = layout.shelfGutter,
+                vertical = cardStyle.height * ((cardStyle.focusedScale - 1f) / 2f) + layout.dp(4)
+            ),
             horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
         ) {
             itemsIndexed(

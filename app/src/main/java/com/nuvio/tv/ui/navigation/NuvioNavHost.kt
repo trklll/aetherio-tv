@@ -54,6 +54,14 @@ import com.nuvio.tv.ui.screens.profile.ProfileSelectionScreen
 import com.nuvio.tv.ui.screens.tmdb.TmdbEntityBrowseScreen
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 
+private const val NAVIGATION_FADE_MS = 300
+
+internal fun navigationPageFadeIn(): EnterTransition =
+    fadeIn(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = LinearEasing))
+
+internal fun navigationPageFadeOut(): ExitTransition =
+    fadeOut(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = LinearEasing))
+
 @Composable
 fun NuvioNavHost(
     navController: NavHostController,
@@ -106,7 +114,7 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(durationMillis = 300, easing = LinearEasing))
+                navigationPageFadeIn()
             }
         },
         exitTransition = {
@@ -133,7 +141,7 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(durationMillis = 300, easing = LinearEasing))
+                navigationPageFadeOut()
             }
         }
     ) {
