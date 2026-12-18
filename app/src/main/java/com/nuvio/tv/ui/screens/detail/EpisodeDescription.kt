@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +66,7 @@ import com.nuvio.tv.ui.util.localizedGenreLabel
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.ceil
 
 private val episodeSecondary = Color.White.copy(alpha = 0.62f)
 
@@ -102,6 +104,14 @@ internal fun EpisodeDescriptionCard(
         containerColor = Color.Transparent,
         modifier = Modifier.padding(top = thumbnailFocusOverhang + layout.dp(6))
             .width(layout.episodeCardWidth)
+            .layout { measurable, constraints ->
+                val card = measurable.measure(constraints)
+                // The focus scale grows from the top edge; reserve its full height in the row.
+                val focusedHeight = ceil(card.height * layout.episodeCardFocusScale).toInt()
+                layout(card.width, focusedHeight.coerceAtMost(constraints.maxHeight)) {
+                    card.placeRelative(0, 0)
+                }
+            }
             .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 0f)

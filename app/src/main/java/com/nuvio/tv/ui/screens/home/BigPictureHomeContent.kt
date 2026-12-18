@@ -96,6 +96,7 @@ import kotlinx.coroutines.delay
 
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
+private const val HOME_TITLE_PREVIEW_ENABLED = false
 
 private data class RemovedWatchingCard(val rowKey: String, val cardKey: String, val index: Int)
 
@@ -201,7 +202,7 @@ internal fun BigPictureHomeContent(
         }
     }
     val previewIndex = previewItems.indexOfFirst { it.key == previewCardKey }
-    val showPreview = previewIndex >= 0 && !openingDetails
+    val showPreview = HOME_TITLE_PREVIEW_ENABLED && previewIndex >= 0 && !openingDetails
     var restoreKey by remember {
         mutableStateOf<String?>(
             focusedKey ?: if (hero != null) HERO_KEY else
@@ -457,7 +458,7 @@ internal fun BigPictureHomeContent(
                                         onClick = {
                                             when (payload) {
                                                 is ModernPayload.Catalog -> if (!loading) {
-                                                    if (card.imageUrl.isPlaceholder()) {
+                                                    if (card.imageUrl.isPlaceholder() || !HOME_TITLE_PREVIEW_ENABLED) {
                                                         HeroBackdropState.update(card.heroPreview.backdrop)
                                                         onNavigateToDetail(payload.itemId, payload.itemType, payload.addonBaseUrl)
                                                     } else {

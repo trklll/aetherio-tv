@@ -1414,7 +1414,7 @@ private fun MetaDetailsContent(
     var suppressMovieEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
     var suppressSeriesEntryBringIntoView by remember(meta.id) { mutableStateOf(false) }
     var detailRowMoveJob by remember(meta.id) { mutableStateOf<Job?>(null) }
-    var detailRowTargetIndex by remember(meta.id) { mutableIntStateOf(-1) }
+    var detailRowTarget by remember(meta.id) { mutableStateOf<FocusRequester?>(null) }
     var movieDetailScrollZone by remember(meta.id) { mutableStateOf(DetailScrollZone.HERO) }
     fun updateFocusedDetailRow(key: String, hasFocus: Boolean) {
         if (hasFocus) {
@@ -1959,20 +1959,27 @@ private fun MetaDetailsContent(
         return offset
     }
 
-    suspend fun frameDetailRow(index: Int) {
+    suspend fun frameDetailRow(index: Int, alignTop: Boolean = false, preferBottom: Boolean = false) {
         val layoutInfo = listState.layoutInfo
         val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-        val distance = detailScrollDistanceToFit(
-            (row.offset - layoutInfo.viewportStartOffset).toFloat(),
-            row.size.toFloat(),
-            (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
-        )
+        val offset = row.offset - layoutInfo.viewportStartOffset
+        val viewportSize = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+        val distance = when {
+            alignTop -> offset.toFloat()
+            preferBottom && row.size > viewportSize -> (offset + row.size - viewportSize).toFloat()
+            else -> detailScrollDistanceToFit(offset.toFloat(), row.size.toFloat(), viewportSize.toFloat())
+        }
         if (distance != 0f) listState.animateScrollBy(distance, verticalFocusScrollAnimation)
     }
 
-    fun focusDetailRow(index: Int, requester: FocusRequester) {
+    fun focusDetailRow(
+        index: Int,
+        requester: FocusRequester,
+        showSeriesHeader: Boolean = false,
+        preferBottom: Boolean = false
+    ) {
         if (suppressSeriesEntryBringIntoView) return
-        if (detailRowMoveJob?.isActive == true && detailRowTargetIndex == index) return
+        if (detailRowMoveJob?.isActive == true && detailRowTarget == requester) return
         detailRowMoveJob?.cancel()
         val move = coroutineScope.launch(start = CoroutineStart.LAZY) {
             var focused = false
@@ -1986,18 +1993,19 @@ private fun MetaDetailsContent(
                 }
             }
             try {
-                if (index == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-                    val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == index - 1 }
-                    val estimate = previous?.let { it.offset + it.size } ?: upwardRowOffset(index)
-                    listState.animateContentRowTo(index, offscreenOffsetPx = estimate)
+                val anchor = if (showSeriesHeader) DETAIL_CONTENT_HEADER_INDEX else index
+                if (anchor == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == anchor }) {
+                    val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == anchor - 1 }
+                    val estimate = previous?.let { it.offset + it.size } ?: upwardRowOffset(anchor)
+                    listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
                 }
-                if (index != 0) frameDetailRow(index)
+                if (anchor != 0) frameDetailRow(anchor, alignTop = showSeriesHeader, preferBottom = preferBottom)
             } finally {
                 focusJob.cancel()
             }
             if (!focused) requester.requestFocusAfterFrames(frames = 0)
         }
-        detailRowTargetIndex = index
+        detailRowTarget = requester
         detailRowMoveJob = move
         move.start()
     }
@@ -2462,7 +2470,12 @@ private fun MetaDetailsContent(
                             val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
                             if (up && row != null && row == firstShelfKey && lastEpisodeRowRequester != null) {
                                 val lastEpisodeIndex = episodesItemIndex + visibleEpisodeSeasons.lastIndex
-                                focusDetailRow(lastEpisodeIndex, lastEpisodeRowRequester)
+                                focusDetailRow(
+                                    lastEpisodeIndex,
+                                    lastEpisodeRowRequester,
+                                    showSeriesHeader = !hasSeparateSpecials,
+                                    preferBottom = hasSeparateSpecials
+                                )
                                 return@onPreviewKeyEvent true
                             }
                             if (isInSeriesEpisodeBlock(row)) {
@@ -2479,11 +2492,28 @@ private fun MetaDetailsContent(
                                         return@onPreviewKeyEvent true
                                     }
                                     if (up && row == "episodes_0") {
-                                        descriptionRowEntry(mainSeason)?.let { focusDetailRow(episodesItemIndex, it) }
+                                        descriptionRowEntry(mainSeason)?.let {
+                                            focusDetailRow(episodesItemIndex, it, showSeriesHeader = true)
+                                        }
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    if (!up && row == "episodes_0") {
+                                        descriptionRowEntry(0)?.let {
+                                            focusDetailRow(episodesItemIndex + 1, it, preferBottom = true)
+                                        }
                                         return@onPreviewKeyEvent true
                                     }
                                 }
-                                // Child focus moves within the block without scrolling the page.
+                                if (up && row == "episodes_$mainSeason" && showSeasonTabs) {
+                                    focusDetailRow(episodesItemIndex - 1, selectedSeasonFocusRequester, showSeriesHeader = true)
+                                    return@onPreviewKeyEvent true
+                                }
+                                if (up && row == "descriptions_$mainSeason") {
+                                    episodeRowEntry(mainSeason)?.let {
+                                        focusDetailRow(episodesItemIndex, it, showSeriesHeader = true)
+                                    }
+                                    return@onPreviewKeyEvent true
+                                }
                                 return@onPreviewKeyEvent false
                             }
                         }

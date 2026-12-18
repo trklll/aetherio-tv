@@ -5,18 +5,19 @@ package com.nuvio.tv.ui.screens.home
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -64,6 +70,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.core.tmdb.TmdbEnrichment
@@ -77,6 +84,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
 import com.nuvio.tv.ui.screens.detail.DetailHeroCopy
 import com.nuvio.tv.ui.screens.detail.DetailHeroCredits
@@ -117,15 +125,8 @@ internal fun BigPictureTitlePreview(
     var moving by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    var artworkReadyKey by remember { mutableStateOf<String?>(null) }
+    var revealed by remember(selectedIndex, closing) { mutableStateOf(returning || source == null) }
     val titleCard = items[selectedIndex]
-    val revealed = returning || artworkReadyKey == titleCard.key
-    LaunchedEffect(titleCard.key, revealed) {
-        if (!revealed) {
-            delay(1500)
-            artworkReadyKey = titleCard.key
-        }
-    }
     val catalogItem = titleCard.payload as? ModernPayload.Catalog
     val customizationStore = viewModel.detailCustomizationStore
     val customizationFlow = remember(catalogItem) {
@@ -159,7 +160,7 @@ internal fun BigPictureTitlePreview(
         moving = true
         scope.launch {
             val destination = settledPosition + step
-            trackPosition.animateTo(destination.toFloat(), tween(420, easing = CarouselEase))
+            trackPosition.animateTo(destination.toFloat(), tween(720, easing = CarouselEase))
             settledPosition = destination
             onMove(destination.mod(items.size))
             moving = false
@@ -172,6 +173,12 @@ internal fun BigPictureTitlePreview(
             onDismiss()
         } else {
             motion.animateTo(1f, tween(450, easing = PreviewEase))
+        }
+    }
+    LaunchedEffect(selectedIndex, closing) {
+        if (!closing) {
+            delay(if (source == null) 450 else 1350)
+            revealed = true
         }
     }
 
@@ -280,19 +287,13 @@ internal fun BigPictureTitlePreview(
                             )
                     ) {
                         val metadata = compactDetail?.metadata.takeIf { active && card.key == titleCard.key }
-                        PreviewArtwork(
-                            card = card,
-                            active = active,
-                            dimmed = active && revealed && !moving && !closing,
-                            resolvedBackdrop = if (active) customization.backdrop ?: metadata?.detailBackdrop else null,
-                            onArtworkReady = { artworkReadyKey = card.key }
-                        )
+                        PreviewArtwork(card, dimmed = active && revealed && !moving, resolvedBackdrop = if (active) customization.backdrop ?: metadata?.detailBackdrop else null)
                         if (!active) return@Box
                         val item = card.metaPreview
                         AnimatedVisibility(
-                            visible = revealed && motion.value >= 0.98f && !moving && !closing,
-                            enter = fadeIn(tween(220, easing = PreviewEase)),
-                            exit = fadeOut(tween(120)),
+                            visible = revealed && !moving && !closing,
+                            enter = EnterTransition.None,
+                            exit = ExitTransition.None,
                             modifier = Modifier.fillMaxSize()
                         ) {
                             CompositionLocalProvider(LocalBigPictureDetailLayout provides layout) {
@@ -321,7 +322,7 @@ internal fun BigPictureTitlePreview(
                                             },
                                             reveal = { delay -> previewReveal(delay, returning) }
                                         ) {
-                                            PreviewDetailsAction()
+                                            PreviewHeroActions(customization.rating != null)
                                         }
                                         DetailHeroCredits(
                                             cast = (metadata?.director.orEmpty() +
@@ -357,56 +358,56 @@ private fun previewReveal(delayMillis: Int, returning: Boolean): Modifier {
 }
 
 @Composable
-private fun PreviewArtwork(
-    card: ModernCarouselItem,
-    active: Boolean,
-    dimmed: Boolean,
-    resolvedBackdrop: String?,
-    onArtworkReady: () -> Unit
-) {
+private fun PreviewArtwork(card: ModernCarouselItem, dimmed: Boolean, resolvedBackdrop: String?) {
     val backdrop = (resolvedBackdrop ?: card.heroPreview.backdrop)?.takeUnless { it == card.imageUrl }
     var backdropReady by remember(backdrop) { mutableStateOf(false) }
-    var posterFinished by remember(card.imageUrl) { mutableStateOf(card.imageUrl.isNullOrBlank()) }
-    var backdropFinished by remember(backdrop) { mutableStateOf(backdrop == null) }
-    val notifyArtworkReady by rememberUpdatedState(onArtworkReady)
-    LaunchedEffect(active, posterFinished, backdropFinished) {
-        if (active && (posterFinished || backdropFinished && backdrop != null)) notifyArtworkReady()
-    }
     if (!backdropReady) {
-        AsyncImage(
-            card.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onSuccess = { posterFinished = true },
-            onError = { posterFinished = true }
-        )
+        AsyncImage(card.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
     if (backdrop != null) {
         AsyncImage(
             backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onSuccess = {
-                backdropReady = true
-                backdropFinished = true
-            },
-            onError = { backdropFinished = true }
+            onSuccess = { backdropReady = true }
         )
     }
-    val shade = animateFloatAsState(
-        if (dimmed) 1f else 0f, tween(220, easing = PreviewEase), label = "Preview vignette"
-    )
-    Box(Modifier.fillMaxSize().drawBehind { drawDetailVignette(shade.value) })
+    if (dimmed) {
+        Box(Modifier.fillMaxSize().drawBehind { drawDetailVignette() })
+    }
 }
 
 @Composable
-private fun PreviewDetailsAction() {
+private fun PreviewHeroActions(rated: Boolean) {
+    val layout = currentBigPictureDetailLayout()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(layout.dp(12)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.height(layout.dp(42)).clip(RoundedCornerShape(50))
+                .background(Color.White).padding(horizontal = layout.dp(30)),
+            horizontalArrangement = Arrangement.spacedBy(layout.dp(8)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(layout.dp(16)), tint = Color.Black)
+            Text(
+                stringResource(R.string.hero_play), color = Color.Black,
+                style = detailTextStyle(15, 20, FontWeight.Bold).copy(shadow = null)
+            )
+        }
+        PreviewHeroIcon(Icons.Rounded.MoreHoriz)
+        PreviewHeroIcon(if (rated) Icons.Rounded.Star else Icons.Rounded.StarBorder)
+    }
+}
+
+@Composable
+private fun PreviewHeroIcon(icon: ImageVector) {
     val layout = currentBigPictureDetailLayout()
     Box(
-        Modifier.height(layout.dp(42)).background(Color.White, CircleShape)
-            .padding(horizontal = layout.dp(30)),
+        Modifier.size(layout.dp(42)).background(Color.White.copy(alpha = 0.08f), CircleShape)
+            .border(layout.dp(1), Color.White.copy(alpha = 0.12f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            stringResource(R.string.cw_action_go_to_details), color = Color.Black,
-            style = detailTextStyle(15, 20, FontWeight.Bold).copy(shadow = null)
-        )
+        Icon(icon, null, Modifier.size(layout.dp(20)), tint = Color.White)
     }
 }
 
