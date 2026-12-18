@@ -424,6 +424,7 @@ private fun SearchLayout(
                             restoreId = resultAnchor,
                             restoreFocus = restoreFocus,
                             onReturn = { showKeyboard() },
+                            onFocus = { keyboardVisible = false },
                             onOpen = { card ->
                                 if (card.title != null) {
                                     openedResult = card.id
@@ -628,6 +629,7 @@ private fun RecentSearches(
     restoreId: String?,
     restoreFocus: FocusRequester,
     onReturn: () -> Unit,
+    onFocus: () -> Unit,
     onOpen: (ResultCard) -> Unit
 ) {
     val list = rememberLazyListState()
@@ -651,7 +653,7 @@ private fun RecentSearches(
             SearchWideCard(
                 card, scale,
                 modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
-                onFocus = {},
+                onFocus = onFocus,
                 onOpen = { onOpen(card) }
             )
         }
