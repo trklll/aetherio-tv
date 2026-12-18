@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -164,8 +165,9 @@ private class DetailTapScroll {
 
 private const val RAPID_DOWN_TAP_MS = 280L
 
-// Apple TV detail-page entrance: the artwork appears as soon as it is ready, then the
-// overlay (hero copy, actions, gradient and rows) waits 300 ms and fades in linearly over 300 ms.
+// Apple TV detail-page entrance: the artwork fades in first, then the overlay
+// (hero copy, actions, gradient and rows) waits 300 ms and fades in softly over 300 ms.
+private const val DETAIL_ENTRY_BACKDROP_FADE_MS = 300
 private const val DETAIL_ENTRY_CONTENT_DELAY_MS = 300
 private const val DETAIL_ENTRY_CONTENT_FADE_MS = 300
 
@@ -465,6 +467,7 @@ fun MetaDetailsScreen(
     var playOnLoadReturnRevealRequested by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
     var playOnLoadReturnContentRevealed by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
     var detailEntryRevealStarted by rememberSaveable { mutableStateOf(false) }
+    var detailEntryBackdropStarted by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(playOnLoad, playOnLoadReturnObserved.value, playOnLoadReturnContentReady) {
         if (!playOnLoad || (playOnLoadReturnObserved.value && playOnLoadReturnContentReady)) {
@@ -480,12 +483,23 @@ fun MetaDetailsScreen(
         label = "playOnLoadReturnContentAlpha",
         finishedListener = { playOnLoadReturnContentRevealed = it == 1f }
     )
+    val detailEntryBackdropAlpha = animateFloatAsState(
+        targetValue = if (playOnLoad || detailEntryBackdropStarted) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = DETAIL_ENTRY_BACKDROP_FADE_MS,
+            easing = FastOutSlowInEasing
+        ),
+        label = "detailEntryBackdropAlpha"
+    )
+    LaunchedEffect(Unit) {
+        detailEntryBackdropStarted = true
+    }
     val detailEntryContentAlpha = animateFloatAsState(
         targetValue = if (playOnLoad || detailEntryRevealStarted) 1f else 0f,
         animationSpec = tween(
             durationMillis = DETAIL_ENTRY_CONTENT_FADE_MS,
             delayMillis = DETAIL_ENTRY_CONTENT_DELAY_MS,
-            easing = LinearEasing
+            easing = FastOutSlowInEasing
         ),
         label = "detailEntryContentAlpha"
     )
@@ -677,7 +691,9 @@ fun MetaDetailsScreen(
                         AsyncImage(
                             model = loadingBackdropRequest,
                             contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = detailEntryBackdropAlpha.value },
                             contentScale = ContentScale.Crop,
                             alignment = Alignment.Center
                         )
@@ -871,6 +887,7 @@ fun MetaDetailsScreen(
                         alpha = playOnLoadReturnContentAlpha
                     },
                     contentRevealAlpha = detailEntryContentAlpha,
+                    backdropRevealAlpha = detailEntryBackdropAlpha,
                     heroBackdropUrl = heroBackdropUrl,
                     meta = meta,
                     personalRating = customization.rating,
@@ -1223,6 +1240,7 @@ fun MetaDetailsScreen(
 private fun MetaDetailsContent(
     modifier: Modifier = Modifier,
     contentRevealAlpha: State<Float>? = null,
+    backdropRevealAlpha: State<Float>? = null,
     heroBackdropUrl: String? = null,
     meta: Meta,
     personalRating: Int?,
@@ -2389,6 +2407,7 @@ private fun MetaDetailsContent(
             isScrolledPastHero = isScrolledPastHero,
             scrollCssPx = scrollCssPx,
             contentRevealAlpha = contentRevealAlpha,
+            backdropRevealAlpha = backdropRevealAlpha,
             modifier = if (detailHeroHaze != null) Modifier.hazeSource(detailHeroHaze) else Modifier,
         )
 
@@ -3372,6 +3391,7 @@ private fun BackdropLayer(
     isScrolledPastHero: Boolean,
     scrollCssPx: () -> Float,
     contentRevealAlpha: State<Float>? = null,
+    backdropRevealAlpha: State<Float>? = null,
     modifier: Modifier = Modifier,
 ) {
     val isBackgroundTrailerPaused =
@@ -3403,13 +3423,19 @@ private fun BackdropLayer(
         label = "trailerFade"
     )
     Box(modifier = modifier.fillMaxSize()) {
-        DetailBackdropArtwork(
-            backdropRequest = backdropRequest,
-            softenedBackdropRequest = softenedBackdropRequest,
-            heroBackdropRequest = heroBackdropRequest,
-            opacity = backdropAlphaState,
-            scrollCssPx = scrollCssPx
-        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = backdropRevealAlpha?.value ?: 1f }
+        ) {
+            DetailBackdropArtwork(
+                backdropRequest = backdropRequest,
+                softenedBackdropRequest = softenedBackdropRequest,
+                heroBackdropRequest = heroBackdropRequest,
+                opacity = backdropAlphaState,
+                scrollCssPx = scrollCssPx
+            )
+        }
         TrailerPlayer(
             trailerUrl = trailerUrl,
             trailerAudioUrl = trailerAudioUrl,
