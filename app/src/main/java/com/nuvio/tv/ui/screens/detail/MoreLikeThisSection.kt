@@ -31,6 +31,8 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,7 +62,7 @@ fun MoreLikeThisSection(
     onRestoreFocusHandled: () -> Unit = {},
     onItemFocused: (MetaPreview) -> Unit = {},
     onItemClick: (MetaPreview) -> Unit,
-    onItemLongPress: (MetaPreview) -> Unit = {},
+    onItemLongPress: (MetaPreview, Rect?) -> Unit = { _, _ -> },
     isItemWatched: (MetaPreview) -> Boolean = { false },
     windowResetKey: String? = null,
     onRowFocusChanged: (Boolean) -> Unit = {}
@@ -174,11 +176,13 @@ fun MoreLikeThisSection(
                     )
                 ) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalLandscapePosterMode provides false) {
+                        var cardBounds by remember(item.id) { mutableStateOf<Rect?>(null) }
                         GridContentCard(
                             item = item.copy(posterShape = PosterShape.POSTER),
                             onClick = { onItemClick(item) },
-                            onLongPress = { onItemLongPress(item) },
-                            modifier = Modifier.bigPictureRailFocusTarget(focusRequester),
+                            onLongPress = { onItemLongPress(item, cardBounds) },
+                            modifier = Modifier.bigPictureRailFocusTarget(focusRequester)
+                                .onGloballyPositioned { cardBounds = it.boundsInWindow() },
                             posterCardStyle = cardStyle,
                             showLabel = false,
                             imageCrossfade = true,

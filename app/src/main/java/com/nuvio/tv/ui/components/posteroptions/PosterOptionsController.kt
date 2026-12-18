@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.components.posteroptions
 
 import android.util.Log
+import androidx.compose.ui.geometry.Rect
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
@@ -133,7 +134,7 @@ class PosterOptionsController @Inject constructor(
             .launchIn(scope)
     }
 
-    fun show(item: MetaPreview, addonBaseUrl: String?) {
+    fun show(item: MetaPreview, addonBaseUrl: String?, anchor: Rect? = null) {
         val launchScope = this.scope ?: return
         showJob?.cancel()
         showJob = launchScope.launch {
@@ -155,6 +156,7 @@ class PosterOptionsController @Inject constructor(
             _state.update { current ->
                 current.copy(
                     target = canonical,
+                    anchor = anchor,
                     originalItemId = item.id,
                     addonBaseUrl = addonBaseUrl.orEmpty(),
                     isInLibrary = initialIsInLibrary,

@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +40,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -68,6 +72,9 @@ import com.nuvio.tv.domain.model.PersonDetail
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
 import com.nuvio.tv.ui.screens.detail.DetailSynopsisDialog
+import com.nuvio.tv.ui.screens.detail.detailScrollDistanceToFit
+import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
+import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.components.TvMediaRows
@@ -102,7 +109,7 @@ fun CastDetailScreen(
                     CastDetailContent(
                         person = state.personDetail,
                         onItemClick = { onNavigateToDetail(it.id, it.apiType, null) },
-                        onItemLongPress = { viewModel.posterOptions.show(it, null) },
+                        onItemLongPress = { item, anchor -> viewModel.posterOptions.show(item, null, anchor) },
                         isItemWatched = {
                             if (it.apiType == "movie") it.id in watchedMovieIds else it.id in watchedSeriesIds
                         }
@@ -113,6 +120,7 @@ fun CastDetailScreen(
         PosterOptionsHost(
             state = posterOptionsState,
             controller = viewModel.posterOptions,
+            contextual = true,
             onNavigateToDetail = { id, type, addonBaseUrl ->
                 onNavigateToDetail(id, type, addonBaseUrl.takeIf { it.isNotBlank() })
             }
@@ -127,7 +135,7 @@ private data class CastCreditShelf(val key: String, val title: Int, val credits:
 private fun CastDetailContent(
     person: PersonDetail,
     onItemClick: (MetaPreview) -> Unit,
-    onItemLongPress: (MetaPreview) -> Unit,
+    onItemLongPress: (MetaPreview, Rect?) -> Unit,
     isItemWatched: (MetaPreview) -> Boolean
 ) {
     val shelves = remember(person.tvCredits, person.movieCredits) {
@@ -186,27 +194,32 @@ private fun CastDetailContent(
     }
 
     val horizontalSpec = LocalBringIntoViewSpec.current
-    val pageSpec = remember(horizontalSpec) {
-        object : BringIntoViewSpec by horizontalSpec {
-            // Keep the actor header visible when focus enters the first shelf.
+    val pageSpec = remember {
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+        object : BringIntoViewSpec {
+            override val scrollAnimationSpec = verticalFocusScrollAnimation
+
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                when {
-                    offset < 0f -> offset
-                    offset + size > containerSize -> offset + size - containerSize
-                    else -> 0f
-                }
+                detailScrollDistanceToFit(offset, size, containerSize)
         }
     }
+    var headerHeight by remember { mutableIntStateOf(0) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
-        CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides pageSpec,
+            LocalKeepShelfFocusInsidePadding provides true
+        ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = pageState,
                 contentPadding = PaddingValues(bottom = (40 * scale).dp)
             ) {
                 item("person") {
-                    CastPersonHeader(person, scale, onShowBiography = { showBiography = true })
+                    CastPersonHeader(
+                        person, scale, onShowBiography = { showBiography = true },
+                        modifier = Modifier.frameActorSection(onHeight = { headerHeight = it })
+                    )
                 }
                 shelves.forEach { shelf ->
                     item(shelf.key) {
@@ -214,7 +227,11 @@ private fun CastDetailContent(
                             title = stringResource(shelf.title),
                             scale = scale,
                             state = rowState(shelf),
-                            horizontalBringIntoViewSpec = horizontalSpec
+                            horizontalBringIntoViewSpec = horizontalSpec,
+                            modifier = Modifier.frameActorSection { shelfHeight ->
+                                val viewport = pageState.layoutInfo.run { viewportEndOffset - viewportStartOffset }
+                                if (shelf == shelves.first() && headerHeight + shelfHeight <= viewport) headerHeight else 0
+                            }
                         ) {
                             items(shelf.credits, key = { it.castCreditKey }) { credit ->
                                 BigPictureCard(
@@ -230,7 +247,7 @@ private fun CastDetailContent(
                                         openedCredit = true
                                         onItemClick(credit)
                                     },
-                                    onLongClick = { onItemLongPress(credit) },
+                                    onContextMenu = { anchor -> onItemLongPress(credit, anchor) },
                                     onFocused = {
                                         selectedShelf = shelf.key
                                         selectedCredit = credit.castCreditKey
@@ -262,6 +279,31 @@ private fun CastDetailContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.frameActorSection(
+    onHeight: (Int) -> Unit = {},
+    leadingSpace: (Int) -> Int = { 0 }
+): Modifier {
+    val height = remember { mutableIntStateOf(0) }
+    val currentLeadingSpace = androidx.compose.runtime.rememberUpdatedState(leadingSpace)
+    val responder = remember {
+        object : BringIntoViewResponder {
+            override fun calculateRectForParent(localRect: Rect): Rect {
+                if (height.intValue == 0) return localRect
+                return Rect(localRect.left, -currentLeadingSpace.value(height.intValue).toFloat(),
+                    localRect.right, height.intValue.toFloat())
+            }
+
+            override suspend fun bringChildIntoView(localRect: () -> Rect?) = Unit
+        }
+    }
+    return onSizeChanged {
+        height.intValue = it.height
+        onHeight(it.height)
+    }.bringIntoViewResponder(responder)
+}
+
 private fun List<MetaPreview>.forCastShelf(): List<MetaPreview> =
     distinctBy { it.castCreditKey }.sortedByDescending { it.releaseInfo?.trim()?.take(4)?.toIntOrNull() ?: 0 }
 
@@ -270,11 +312,11 @@ private val MetaPreview.castCreditKey: String
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CastPersonHeader(person: PersonDetail, scale: Float, onShowBiography: () -> Unit) {
+private fun CastPersonHeader(person: PersonDetail, scale: Float, onShowBiography: () -> Unit, modifier: Modifier = Modifier) {
     val biography = person.biography?.takeIf { it.isNotBlank() }
     var portraitFocused by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
             .padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)
             .padding(top = (120 * scale).dp),
         contentAlignment = Alignment.Center

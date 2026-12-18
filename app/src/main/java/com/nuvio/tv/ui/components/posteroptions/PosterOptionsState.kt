@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.components.posteroptions
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Rect
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.MetaPreview
@@ -9,6 +10,7 @@ import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
 @Immutable
 data class PosterOptionsState(
     val target: MetaPreview? = null,
+    val anchor: Rect? = null,
     /** The original item ID before canonicalization (e.g. "tmdb:123"). Used for optimistic badge updates. */
     val originalItemId: String? = null,
     val addonBaseUrl: String = "",

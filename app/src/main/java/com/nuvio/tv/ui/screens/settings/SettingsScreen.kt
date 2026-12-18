@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import com.nuvio.tv.domain.model.UserProfile
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -92,17 +93,15 @@ fun SettingsScreen(
         val width = maxWidth
         val height = maxHeight
         val style = remember(width, page) { PcSettingsStyle(width) { help = it } }
-        val identity = page.identity ?: rootCategory
         PcSettingsBackdrop(activeAvatarUrl ?: profile?.avatarUrl)
 
         CompositionLocalProvider(LocalPcSettingsStyle provides style) {
-            PcSettingsIdentity(
-                icon = identity.icon,
-                description = help ?: stringResource(identity.description),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = width * 0.04f, top = height * 0.122f)
-                    .fillMaxWidth(0.488f),
+            val identityModifier = Modifier.align(Alignment.TopStart)
+                .padding(start = width * 0.04f, top = height * 0.122f).fillMaxWidth(0.488f)
+            SettingsIdentityPanel(
+                identity = { page.identity ?: rootCategory },
+                help = { help },
+                modifier = identityModifier,
                 profile = profile.takeIf { page == PcSettingsPage.MANAGE_PROFILES },
                 avatarUrl = activeAvatarUrl ?: profile?.avatarUrl
             )
@@ -170,6 +169,18 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SettingsIdentityPanel(
+    identity: () -> PcSettingsCategory,
+    help: () -> String?,
+    modifier: Modifier,
+    profile: UserProfile?,
+    avatarUrl: String?
+) {
+    val category = identity()
+    PcSettingsIdentity(category.icon, help() ?: stringResource(category.description), modifier, profile, avatarUrl)
 }
 
 private fun Modifier.centerSettingsPanel(center: Dp): Modifier = layout { measurable, constraints ->

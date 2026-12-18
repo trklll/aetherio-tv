@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Stop
@@ -104,7 +103,6 @@ internal fun HeroContentSection(
     onPlayLongPress: (() -> Unit)?,
     isInLibrary: Boolean,
     onToggleLibrary: () -> Unit,
-    onLibraryLongPress: () -> Unit,
     isMovieWatched: Boolean,
     isMovieWatchedPending: Boolean,
     onToggleMovieWatched: () -> Unit,
@@ -333,10 +331,6 @@ internal fun HeroContentSection(
                                         closeMenu()
                                         toggle(!seriesMarkedWatched)
                                     }
-                                }
-                                DetailMenuItem(Icons.Default.List, stringResource(R.string.library_manage_lists)) {
-                                    closeMenu()
-                                    onLibraryLongPress()
                                 }
                                 if (trailerAvailable) {
                                     DetailMenuItem(Icons.Rounded.PlayArrow, stringResource(R.string.hero_play_trailer)) {

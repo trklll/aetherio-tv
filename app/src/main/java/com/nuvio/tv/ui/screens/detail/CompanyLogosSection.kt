@@ -81,6 +81,7 @@ fun CompanyLogosSection(
     windowResetKey: String? = null,
     modifier: Modifier = Modifier,
     downFocusRequester: FocusRequester? = null,
+    allowHorizontalExit: Boolean = false,
     headerAlpha: () -> Float = { 1f },
     onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
@@ -147,7 +148,7 @@ fun CompanyLogosSection(
         NuvioLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .detailRowNavigation()
+                .then(if (allowHorizontalExit) Modifier else Modifier.detailRowNavigation())
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .onFocusChanged { state ->
                     rowHasFocus = state.hasFocus

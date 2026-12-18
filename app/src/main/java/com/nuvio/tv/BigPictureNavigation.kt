@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
@@ -189,9 +191,8 @@ internal fun BigPictureNavigation(
         { past -> if (isDetail) detailPastHero = past else pastHero = past }
     }
     val railPastHero = if (isDetail) detailPastHero else currentRoute == Screen.Home.route && pastHero
-    // The compact pill does not need a live copy of the whole platform/detail screen.
-    val useRailBlur = showRail && supportsBlur &&
-        (expanded || (!isDetail && currentRoute != Screen.Platform.route))
+    // Only the expanded menu samples the page; rail focus and scrolling don't need a live copy.
+    val useRailBlur = showRail && supportsBlur && expanded
     val needsPillFocus = showRail && !isDetail && !expanded && !contentHasFocus && !railPastHero
 
     fun open() {
@@ -412,10 +413,10 @@ private fun BigPictureRail(
         label = "Backdrop shade"
     ) { if (it) 0.38f else 0f }
 
-    if (expanded || shade > 0f) {
+    if (expanded || transition.currentState) {
         Box(
             Modifier.fillMaxSize()
-                .background(Color(0xFF080A0E).copy(alpha = shade))
+                .drawBehind { drawRect(Color(0xFF080A0E).copy(alpha = shade)) }
                 .then(if (expanded) Modifier.focusProperties { canFocus = false }.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -475,7 +476,7 @@ private fun BigPictureRail(
                 .then(if (hazeState != null) Modifier.hazeEffect(hazeState) {
                     blurRadius = 60.dp * scale
                     noiseFactor = 0f
-                    inputScale = HazeInputScale.Fixed(0.5f)
+                    inputScale = HazeInputScale.Fixed(0.25f)
                 } else Modifier.background(Color(0xE6232325)))
                 .background(Color.White.copy(alpha = 0.12f))
                 .border(1.dp * scale, Color(0xFFE1E6EE).copy(alpha = 0.09f), shape)
@@ -550,7 +551,7 @@ private fun BigPictureRail(
                     Box(Modifier.fillMaxWidth().verticalScroll(scroll)) {
                         if (indicatorIndex >= 0) {
                             Box(
-                                Modifier.offset(y = focusTop).fillMaxWidth()
+                                Modifier.offset { IntOffset(0, focusTop.roundToPx()) }.fillMaxWidth()
                                     .height(if (platformFocused) platformItemHeight else itemHeight)
                                     .background(RailWhite, CircleShape)
                             )

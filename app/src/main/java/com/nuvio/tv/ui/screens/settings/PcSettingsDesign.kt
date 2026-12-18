@@ -27,6 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -99,25 +100,31 @@ internal fun PcSettingsBackdrop(avatarUrl: String?) {
                 model = request,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                    alpha = 0.85f
                     scaleX = 1.6f
                     scaleY = 1.6f
                 },
                 colorFilter = saturation,
+                alpha = 0.85f,
                 contentScale = ContentScale.Crop
             )
         }
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(base.copy(alpha = 0.25f))
-            drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent), radius = size.maxDimension * 0.6f))
-            drawRect(Brush.verticalGradient(
+        Box(Modifier.fillMaxSize().drawWithCache {
+            val glow = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                radius = size.maxDimension.coerceAtLeast(1f) * 0.6f)
+            val edges = Brush.verticalGradient(
                 0f to base.copy(alpha = 0.3f),
                 0.4f to Color.Transparent,
                 0.6f to Color.Transparent,
                 1f to base.copy(alpha = 0.4f)
-            ))
-            drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to base.copy(alpha = 0.65f)))
-        }
+            )
+            val bottomShade = Brush.verticalGradient(0.55f to Color.Transparent, 1f to base.copy(alpha = 0.65f))
+            onDrawBehind {
+                drawRect(base.copy(alpha = 0.25f))
+                drawRect(glow)
+                drawRect(edges)
+                drawRect(bottomShade)
+            }
+        })
     }
 }
 

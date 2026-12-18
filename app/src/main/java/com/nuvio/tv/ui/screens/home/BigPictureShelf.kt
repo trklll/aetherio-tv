@@ -32,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -130,6 +133,7 @@ internal fun BigPictureCard(
     focusedScale: Float = if (width > height) TvMediaRows.LANDSCAPE_FOCUS_SCALE else TvMediaRows.POSTER_FOCUS_SCALE,
     keepFocusAppearance: Boolean = false,
     showBorder: Boolean = true,
+    onContextMenu: ((Rect?) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -140,6 +144,7 @@ internal fun BigPictureCard(
         label = "Big Picture card focus"
     )
     val shape = RoundedCornerShape(cornerRadius)
+    var cardBounds by remember { mutableStateOf<Rect?>(null) }
     Column(Modifier.width(width).zIndex(if (highlighted) 1f else 0f)) {
         Box(
             modifier
@@ -149,6 +154,10 @@ internal fun BigPictureCard(
                     scaleY = focusScale
                     translationY = if (focused && accent != null) -(3 * scale).dp.toPx() else 0f
                 }
+                .then(
+                    if (onContextMenu == null) Modifier
+                    else Modifier.onGloballyPositioned { cardBounds = it.boundsInWindow() }
+                )
                 .clip(shape)
                 .background(Color(0xFF15171D))
                 .onFocusChanged {
@@ -160,7 +169,7 @@ internal fun BigPictureCard(
                     indication = null,
                     role = Role.Button,
                     onClick = onClick,
-                    onLongClick = onLongClick
+                    onLongClick = onContextMenu?.let { open -> { open(cardBounds) } } ?: onLongClick
                 ),
             contentAlignment = Alignment.Center
         ) {

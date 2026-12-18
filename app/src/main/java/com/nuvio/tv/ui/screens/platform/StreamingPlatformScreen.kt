@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -71,6 +72,8 @@ import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
+import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 import com.nuvio.tv.ui.screens.home.BigPictureShelf
 
@@ -92,6 +95,10 @@ internal fun StreamingPlatformScreen(
     val genre by viewModel.genre.collectAsStateWithLifecycle()
     val sagas by viewModel.sagas.collectAsStateWithLifecycle()
     val saga by viewModel.saga.collectAsStateWithLifecycle()
+    val posterOptionsState by viewModel.posterOptions.state.collectAsStateWithLifecycle()
+    val onTitleOptions: (MetaPreview, Rect?) -> Unit = { title, anchor ->
+        viewModel.posterOptions.show(title, null, anchor)
+    }
     val sagaId = viewModel.sagaId
     // A fresh navigation entry plays the intro; returning from a title restores this entry.
     var intro by rememberSaveable(platform.id) { mutableStateOf(sagaId == null) }
@@ -140,7 +147,8 @@ internal fun StreamingPlatformScreen(
                                     BigPictureCard(
                                         TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale), TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale), scale,
                                         modifier = focusModifier(if (index == 0) "genres" else movie.id),
-                                        onClick = { onOpenTitle(movie) }
+                                        onClick = { onOpenTitle(movie) },
+                                        onContextMenu = { anchor -> onTitleOptions(movie, anchor) }
                                     ) { BigPictureMediaArtwork(movie.poster, movie.name, scale) }
                                 }
                             }
@@ -213,7 +221,7 @@ internal fun StreamingPlatformScreen(
                         PlatformCatalogState(trending, scale, { viewModel.selectGenre(genre) })
                     }
                 } else {
-                    platformShelves(trending, scale, { viewModel.loadMore(it, trending = true) }, onOpenTitle, ::focusModifier)
+                    platformShelves(trending, scale, { viewModel.loadMore(it, trending = true) }, onOpenTitle, onTitleOptions, ::focusModifier)
                 }
                 if (editorial.loading || editorial.failed || editorial.pages.values.none { it.items.isNotEmpty() }) {
                     item("editorial_state") {
@@ -224,18 +232,21 @@ internal fun StreamingPlatformScreen(
                     val editorialItems = firstRows.take(2).associate { it.key to it.value }
                     val laterItems = firstRows.drop(2).associate { it.key to it.value }
                     val more: (PlatformShelf) -> Unit = { viewModel.loadMore(it, trending = false) }
-                    platformShelves(editorial.copy(pages = editorialItems), scale, more, onOpenTitle, ::focusModifier)
+                    platformShelves(editorial.copy(pages = editorialItems), scale, more, onOpenTitle, onTitleOptions, ::focusModifier)
                     if (sagas.isNotEmpty()) {
                         item("platform_sagas") {
                             BigPictureSagaShelf(sagas, scale, ::focusModifier) { onOpenSaga(platform, it) }
                         }
                     }
-                    platformShelves(editorial.copy(pages = laterItems), scale, more, onOpenTitle, ::focusModifier)
+                    platformShelves(editorial.copy(pages = laterItems), scale, more, onOpenTitle, onTitleOptions, ::focusModifier)
                 }
             }
         }
         if (intro) {
             StreamingPlatformIntro(platform, scale, onFinish = { intro = false })
+        }
+        PosterOptionsHost(posterOptionsState, viewModel.posterOptions, contextual = true) { _, _, _ ->
+            posterOptionsState.target?.let(onOpenTitle)
         }
         LaunchedEffect(intro, saga?.id, pendingFocus) {
             if (!intro && pendingFocus != null && (sagaId == null || saga != null)) {
@@ -275,6 +286,7 @@ private fun LazyListScope.platformShelves(
     scale: Float,
     onMore: (PlatformShelf) -> Unit,
     onOpenTitle: (MetaPreview) -> Unit,
+    onTitleOptions: (MetaPreview, Rect?) -> Unit,
     focusModifier: (String) -> Modifier
 ) {
     rows.pages.forEach { (shelf, page) ->
@@ -299,6 +311,7 @@ private fun LazyListScope.platformShelves(
                             scale = scale,
                             modifier = focusModifier("${shelf.name}:${item.id}"),
                             onClick = { onOpenTitle(item) },
+                            onContextMenu = { anchor -> onTitleOptions(item, anchor) },
                             onFocused = {
                                 if (page.hasMore && index >= page.items.lastIndex - 2) onMore(shelf)
                             }
@@ -322,6 +335,7 @@ private fun BigPictureSagaShelf(
     focusModifier: (String) -> Modifier,
     onOpen: (Int) -> Unit
 ) {
+    var sagaContext by remember { mutableStateOf<SagaContext?>(null) }
     BigPictureShelf(
         stringResource(R.string.platform_sagas),
         scale,
@@ -335,7 +349,8 @@ private fun BigPictureSagaShelf(
                 scale,
                 focusedScale = 1.045f,
                 modifier = focusModifier("saga:${saga.id}"),
-                onClick = { onOpen(saga.id) }
+                onClick = { onOpen(saga.id) },
+                onContextMenu = { anchor -> sagaContext = SagaContext(saga.id, anchor) }
             ) {
                 BigPictureMediaArtwork(
                     saga.backdrop, saga.name, scale,
@@ -346,7 +361,19 @@ private fun BigPictureSagaShelf(
             }
         }
     }
+    sagaContext?.let { menu ->
+        CatalogPosterContextMenu(
+            anchor = menu.anchor,
+            onDismiss = { sagaContext = null },
+            onDetails = {
+                sagaContext = null
+                onOpen(menu.id)
+            }
+        )
+    }
 }
+
+private data class SagaContext(val id: Int, val anchor: Rect?)
 
 @Composable
 private fun PlatformCatalogState(state: PlatformRows, scale: Float, retry: () -> Unit) {

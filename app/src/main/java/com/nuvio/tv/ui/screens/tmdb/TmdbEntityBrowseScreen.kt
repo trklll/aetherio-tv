@@ -43,9 +43,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -92,6 +91,9 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.screens.detail.drawDetailVignette
+import com.nuvio.tv.ui.screens.detail.detailVignetteBrush
+import com.nuvio.tv.ui.util.BlurTransformation
+import coil3.request.transformations
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BigPictureCard
@@ -147,8 +149,8 @@ fun TmdbEntityBrowseScreen(
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
                         onNavigateToDetail = onNavigateToDetail,
-                        onItemLongPress = { item ->
-                            viewModel.posterOptions.show(item, null)
+                        onItemLongPress = { item, anchor ->
+                            viewModel.posterOptions.show(item, null, anchor)
                         },
                         onLoadMoreRail = { mediaType, railType ->
                             viewModel.loadMoreRail(mediaType = mediaType, railType = railType)
@@ -162,6 +164,7 @@ fun TmdbEntityBrowseScreen(
         com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost(
             state = posterOptionsState,
             controller = viewModel.posterOptions,
+            contextual = true,
             onNavigateToDetail = { id, type, addonBaseUrl ->
                 onNavigateToDetail(id, type, addonBaseUrl.takeIf { it.isNotBlank() })
             }
@@ -177,7 +180,7 @@ private fun TmdbEntityBrowseContent(
     watchedMovieIds: Set<String>,
     watchedSeriesIds: Set<String>,
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
-    onItemLongPress: (MetaPreview) -> Unit = {},
+    onItemLongPress: (MetaPreview, Rect?) -> Unit = { _, _ -> },
     onLoadMoreRail: (TmdbEntityMediaType, TmdbEntityRailType) -> Unit
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -235,14 +238,15 @@ private fun TmdbEntityBrowseContent(
                     .graphicsLayer {
                         scaleX = 1.15f
                         scaleY = 1.15f
-                    }
-                    .blur((28f * scale).dp, BlurredEdgeTreatment.Unbounded),
+                    },
                 contentScale = ContentScale.Crop,
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
-            Box(Modifier.fillMaxSize().drawWithContent {
-                drawContent()
-                drawDetailVignette()
+            Box(Modifier.fillMaxSize().drawWithCache {
+                val vignette = detailVignetteBrush(size)
+                onDrawBehind {
+                    drawRect(Color.Black.copy(alpha = 0.6f))
+                    drawDetailVignette(brush = vignette)
+                }
             })
         }
 
@@ -346,17 +350,19 @@ private fun rememberBackgroundRequest(
     sourceType: String
 ) : ImageRequest? {
     val context = LocalContext.current
-    return remember(context, data, sourceType) {
-        val backgroundItem = data.rails.firstOrNull {
-            it.mediaType == if (sourceType.trim().equals("movie", ignoreCase = true)) {
-                TmdbEntityMediaType.MOVIE
-            } else {
-                TmdbEntityMediaType.TV
-            }
-        }?.items?.firstOrNull()?.background ?: data.rails.firstOrNull()?.items?.firstOrNull()?.background
+    val mediaType = if (sourceType.trim().equals("movie", ignoreCase = true)) {
+        TmdbEntityMediaType.MOVIE
+    } else {
+        TmdbEntityMediaType.TV
+    }
+    val backgroundItem = data.rails.firstOrNull { it.mediaType == mediaType }
+        ?.items?.firstOrNull()?.background ?: data.rails.firstOrNull()?.items?.firstOrNull()?.background
+    return remember(context, backgroundItem) {
         backgroundItem?.let {
             ImageRequest.Builder(context)
                 .data(it)
+                .size(480, 270)
+                .transformations(BlurTransformation(radius = 10))
                 .crossfade(true)
                 .build()
         }
@@ -515,7 +521,7 @@ private fun EntityRailRow(
     onRestoreFocusHandled: () -> Unit,
     onFocusedItemIndexChanged: (Int) -> Unit,
     onItemClick: (MetaPreview) -> Unit,
-    onItemLongPress: (MetaPreview) -> Unit = {},
+    onItemLongPress: (MetaPreview, Rect?) -> Unit = { _, _ -> },
     onLoadMore: (TmdbEntityMediaType, TmdbEntityRailType) -> Unit
 ) {
     val restoreFocusRequester = remember(rail.mediaType, rail.railType) { FocusRequester() }
@@ -656,7 +662,7 @@ private fun EntityRailRow(
                         scale = scale,
                         modifier = Modifier.focusRequester(requester),
                         onClick = { onItemClick(item) },
-                        onLongClick = { onItemLongPress(item) },
+                        onContextMenu = { anchor -> onItemLongPress(item, anchor) },
                         onFocused = {
                             onFocusedItemIndexChanged(itemIndex)
                             if (isRestoreTarget && restoreFocusToken > 0) {

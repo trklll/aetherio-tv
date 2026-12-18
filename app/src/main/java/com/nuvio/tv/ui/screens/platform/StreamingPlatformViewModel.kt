@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.platform
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.ui.components.posteroptions.PosterOptionsController
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tmdb.PlatformCatalogPage
 import com.nuvio.tv.core.tmdb.PlatformShelf
@@ -55,7 +56,8 @@ internal data class PlatformRows(
 @HiltViewModel
 internal class StreamingPlatformViewModel @Inject constructor(
     savedState: SavedStateHandle,
-    private val catalog: StreamingPlatformCatalog
+    private val catalog: StreamingPlatformCatalog,
+    val posterOptions: PosterOptionsController
 ) : ViewModel() {
     val platform = StreamingPlatform.entries.firstOrNull { it.id == savedState.get<String>("platformId") }
     val sagaId = savedState.get<Int>("sagaId")?.takeIf { it > 0 }
@@ -74,6 +76,7 @@ internal class StreamingPlatformViewModel @Inject constructor(
     private val pendingPages = mutableSetOf<PlatformShelf>()
 
     init {
+        posterOptions.bind(viewModelScope)
         reload()
         if (sagaId == null) selectGenre(PlatformGenre.ALL)
     }

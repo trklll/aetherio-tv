@@ -19,6 +19,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.focusGroup
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -992,7 +993,6 @@ fun MetaDetailsScreen(
                     showManualPlayOption = effectiveAutoplayEnabled,
                     onPlayButtonFocused = { viewModel.onEvent(MetaDetailsEvent.OnPlayButtonFocused) },
                     onToggleLibrary = { viewModel.onEvent(MetaDetailsEvent.OnToggleLibrary) },
-                    onLibraryLongPress = { viewModel.onEvent(MetaDetailsEvent.OnLibraryLongPress) },
                     onToggleMovieWatched = { viewModel.onEvent(MetaDetailsEvent.OnToggleMovieWatched) },
                     onToggleWholeSeries = viewModel::setWholeSeriesWatched,
                     onMarkPreviousEpisodesUnwatched = viewModel::markPreviousEpisodesUnwatched,
@@ -1125,7 +1125,7 @@ fun MetaDetailsScreen(
                     onNavigateToCastDetail = onNavigateToCastDetail,
                     onNavigateToTmdbEntityBrowse = onNavigateToTmdbEntityBrowse,
                     onNavigateToDetail = onNavigateToDetail,
-                    onPosterLongPress = { item -> viewModel.posterOptions.show(item, null) }
+                    onPosterLongPress = { item, anchor -> viewModel.posterOptions.show(item, null, anchor) }
                 )
             }
         }
@@ -1226,6 +1226,7 @@ fun MetaDetailsScreen(
     com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost(
         state = posterOptionsState,
         controller = viewModel.posterOptions,
+        contextual = true,
         onNavigateToDetail = { id, type, addonBaseUrl ->
             onNavigateToDetail(id, type, addonBaseUrl.takeIf { it.isNotBlank() })
         }
@@ -1300,7 +1301,6 @@ private fun MetaDetailsContent(
     showManualPlayOption: Boolean,
     onPlayButtonFocused: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onLibraryLongPress: () -> Unit,
     onToggleMovieWatched: () -> Unit,
     onToggleWholeSeries: (Boolean) -> Unit,
     onToggleEpisodeWatched: (Video) -> Unit,
@@ -1350,7 +1350,7 @@ private fun MetaDetailsContent(
     onNavigateToCastDetail: (personId: Int, personName: String, preferCrew: Boolean) -> Unit = { _, _, _ -> },
     onNavigateToTmdbEntityBrowse: (entityKind: String, entityId: Int, entityName: String, sourceType: String) -> Unit = { _, _, _, _ -> },
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit = { _, _, _ -> },
-    onPosterLongPress: (MetaPreview) -> Unit = {}
+    onPosterLongPress: (MetaPreview, Rect?) -> Unit = { _, _ -> }
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val canLoadMoreComments = commentsCurrentPage in 1 until commentsPageCount
@@ -1948,13 +1948,21 @@ private fun MetaDetailsContent(
     val lastEpisodeRowRequester = visibleEpisodeSeasons.lastOrNull()?.let(::descriptionRowEntry)
     val firstShelfIndex = if (showEpisodesRow) episodesItemIndex + visibleEpisodeSeasons.size else 2
     val rowHeights = remember(meta.id, mainSeason, visibleEpisodeSeasons, firstShelfIndex, shelves) { mutableMapOf<Int, Int>() }
+    val fullContentHeaderHeight = layout.dp(if (isSeries) 132 else 159)
+    var seasonRowHeight by remember(meta.id, showSeasonTabs, showSingleSeasonTitle) { mutableIntStateOf(0) }
 
     fun upwardRowOffset(index: Int): Int? {
         val first = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return null
         if (index >= first.index) return null
         var offset = first.offset
         for (previous in index until first.index) {
-            offset -= rowHeights[previous] ?: return null
+            val height = when {
+                previous == DETAIL_CONTENT_HEADER_INDEX -> with(localDensity) { fullContentHeaderHeight.roundToPx() }
+                previous < episodesItemIndex && (showSeasonTabs || showSingleSeasonTitle) ->
+                    seasonRowHeight.takeIf { it > 0 }
+                else -> rowHeights[previous]
+            } ?: return null
+            offset -= height
         }
         return offset
     }
@@ -1975,7 +1983,7 @@ private fun MetaDetailsContent(
     fun focusDetailRow(
         index: Int,
         requester: FocusRequester,
-        showSeriesHeader: Boolean = false,
+        showContentHeader: Boolean = false,
         preferBottom: Boolean = false
     ) {
         if (suppressSeriesEntryBringIntoView) return
@@ -1993,13 +2001,13 @@ private fun MetaDetailsContent(
                 }
             }
             try {
-                val anchor = if (showSeriesHeader) DETAIL_CONTENT_HEADER_INDEX else index
+                val anchor = if (showContentHeader) DETAIL_CONTENT_HEADER_INDEX else index
                 if (anchor == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == anchor }) {
                     val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == anchor - 1 }
                     val estimate = previous?.let { it.offset + it.size } ?: upwardRowOffset(anchor)
                     listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
                 }
-                if (anchor != 0) frameDetailRow(anchor, alignTop = showSeriesHeader, preferBottom = preferBottom)
+                if (anchor != 0) frameDetailRow(anchor, alignTop = showContentHeader, preferBottom = preferBottom)
             } finally {
                 focusJob.cancel()
             }
@@ -2117,7 +2125,6 @@ private fun MetaDetailsContent(
             else (1f - (heroHeightPx - listState.firstVisibleItemScrollOffset) / revealDistancePx).coerceIn(0f, 1f)
         }
     }
-    val fullContentHeaderHeight = layout.dp(if (!isSeries) 159 else 132)
     val contentHeaderHeight = fullContentHeaderHeight * contentRevealProgress
     val seriesLogoAlpha = ((contentRevealProgress - 0.18f) / 0.64f).coerceIn(0f, 1f)
     // Wait for the movie's scroll to settle before fading in its logo.
@@ -2460,6 +2467,10 @@ private fun MetaDetailsContent(
                             val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
                             val targetIndex = shelfIndex + if (up) -1 else 1
                             val target = shelves.getOrNull(targetIndex)
+                            if (!isSeries && up && shelfIndex == 1 && target != null) {
+                                focusDetailRow(firstShelfIndex, shelfFocus(target), showContentHeader = true)
+                                return@onPreviewKeyEvent true
+                            }
                             if (singleRow && target != null) {
                                 focusDetailRow(firstShelfIndex + targetIndex, shelfFocus(target))
                                 return@onPreviewKeyEvent true
@@ -2473,7 +2484,7 @@ private fun MetaDetailsContent(
                                 focusDetailRow(
                                     lastEpisodeIndex,
                                     lastEpisodeRowRequester,
-                                    showSeriesHeader = !hasSeparateSpecials,
+                                    showContentHeader = !hasSeparateSpecials,
                                     preferBottom = hasSeparateSpecials
                                 )
                                 return@onPreviewKeyEvent true
@@ -2493,7 +2504,7 @@ private fun MetaDetailsContent(
                                     }
                                     if (up && row == "episodes_0") {
                                         descriptionRowEntry(mainSeason)?.let {
-                                            focusDetailRow(episodesItemIndex, it, showSeriesHeader = true)
+                                            focusDetailRow(episodesItemIndex, it, showContentHeader = true)
                                         }
                                         return@onPreviewKeyEvent true
                                     }
@@ -2505,12 +2516,12 @@ private fun MetaDetailsContent(
                                     }
                                 }
                                 if (up && row == "episodes_$mainSeason" && showSeasonTabs) {
-                                    focusDetailRow(episodesItemIndex - 1, selectedSeasonFocusRequester, showSeriesHeader = true)
+                                    focusDetailRow(episodesItemIndex - 1, selectedSeasonFocusRequester, showContentHeader = true)
                                     return@onPreviewKeyEvent true
                                 }
                                 if (up && row == "descriptions_$mainSeason") {
                                     episodeRowEntry(mainSeason)?.let {
-                                        focusDetailRow(episodesItemIndex, it, showSeriesHeader = true)
+                                        focusDetailRow(episodesItemIndex, it, showContentHeader = true)
                                     }
                                     return@onPreviewKeyEvent true
                                 }
@@ -2617,7 +2628,6 @@ private fun MetaDetailsContent(
                         onPlayManually = if (!shufflePoolEmpty && isPlayEnabled) heroPlayManualClick else null,
                         isInLibrary = isInLibrary,
                         onToggleLibrary = onToggleLibrary,
-                        onLibraryLongPress = onLibraryLongPress,
                         isMovieWatched = isMovieWatched,
                         isMovieWatchedPending = isMovieWatchedPending,
                         onToggleMovieWatched = onToggleMovieWatched,
@@ -2714,7 +2724,8 @@ private fun MetaDetailsContent(
                         DetailRowTitle(
                             if (mainSeason == 0) stringResource(R.string.big_picture_detail_specials)
                             else stringResource(R.string.big_picture_detail_season, mainSeason),
-                            modifier = Modifier.padding(top = layout.dp(2), bottom = layout.dp(24))
+                            modifier = Modifier.onSizeChanged { seasonRowHeight = it.height }
+                                .padding(top = layout.dp(2), bottom = layout.dp(24))
                                 .graphicsLayer { alpha = contentHeaderAlpha },
                             focused = focusedDetailRowKey == "episodes_$mainSeason"
                         )
@@ -2727,6 +2738,7 @@ private fun MetaDetailsContent(
                         Spacer(Modifier.height(layout.dp(SERIES_HERO_COLLAPSED_SEASON_HEADER_HEIGHT_CSS_PX)))
                     } else {
                         Box(Modifier.bringIntoViewResponder(heroNoScrollResponder)
+                            .onSizeChanged { seasonRowHeight = it.height }
                             .graphicsLayer { alpha = contentHeaderAlpha }) {
                             SeasonTabs(
                                 seasons = mainSeasons,
@@ -2996,9 +3008,7 @@ private fun MetaDetailsContent(
                                         onNavigateToDetail(item.id, item.apiType, null)
                                     },
                                     windowResetKey = meta.id,
-                                    onItemLongPress = { item ->
-                                        onPosterLongPress(item)
-                                    }
+                                    onItemLongPress = onPosterLongPress
                                 )
                             }
                             DetailShelf.COLLECTION -> {
@@ -3033,9 +3043,7 @@ private fun MetaDetailsContent(
                                         onNavigateToDetail(item.id, item.apiType, null)
                                     },
                                     windowResetKey = meta.id,
-                                    onItemLongPress = { item ->
-                                        onPosterLongPress(item)
-                                    }
+                                    onItemLongPress = { item -> onPosterLongPress(item, null) }
                                 )
                             }
                             DetailShelf.RATINGS -> {
@@ -3091,15 +3099,18 @@ private fun MetaDetailsContent(
                             }
                             DetailShelf.COMPANIES -> {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter),
+                                    Modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter)
+                                        .detailRowNavigation()
+                                        .onFocusChanged { updateFocusedDetailRow(shelf.key, it.hasFocus) }
+                                        .focusGroup(),
                                     horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
                                 ) {
                                     if (meta.networks.isNotEmpty()) {
                                         CompanyLogosSection(
                                             modifier = Modifier.weight(1f),
+                                            allowHorizontalExit = true,
                                             downFocusRequester = nextFocus,
                                             headerAlpha = { contentHeaderAlpha },
-                                            onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) },
                                             title = stringResource(R.string.detail_section_network),
                                             companies = meta.networks,
                                             listState = networkLogosListState,
@@ -3122,9 +3133,9 @@ private fun MetaDetailsContent(
                                     if (meta.productionCompanies.isNotEmpty()) {
                                         CompanyLogosSection(
                                             modifier = Modifier.weight(1f),
+                                            allowHorizontalExit = true,
                                             downFocusRequester = nextFocus,
                                             headerAlpha = { contentHeaderAlpha },
-                                            onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) },
                                             title = stringResource(R.string.detail_section_production),
                                             companies = meta.productionCompanies,
                                             listState = productionLogosListState,

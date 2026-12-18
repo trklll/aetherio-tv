@@ -33,8 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
@@ -82,6 +80,7 @@ import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
+import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailMenuItem
 import com.nuvio.tv.ui.screens.detail.contextMenuScrim
@@ -697,38 +696,21 @@ private fun CatalogContextMenu(
     onLibraryAction: () -> Unit,
     onWatchedAction: () -> Unit
 ) {
-    val firstItem = remember { FocusRequester() }
     val statusKey = homeItemStatusKey(item.id, item.apiType)
-    val manageLists = uiState.librarySourceMode != LibrarySourceMode.LOCAL
-    val inLibrary = uiState.posterLibraryMembership[statusKey] == true
-    val watched = uiState.movieWatchedStatus[statusKey] == true
-    val libraryActionLabel = when {
-        manageLists -> R.string.library_manage_lists
-        inLibrary -> R.string.hero_remove_from_library
-        else -> R.string.hero_add_to_library
-    }
-    DetailContextMenu(onDismiss, firstItem, hazeState, anchor) {
-        DetailMenuItem(
-            Icons.Default.Info,
-            stringResource(R.string.cw_action_go_to_details),
-            modifier = Modifier.focusRequester(firstItem),
-            onClick = onDetails
-        )
-        DetailMenuItem(
-            if (inLibrary && !manageLists) Icons.Default.DeleteOutline else Icons.Default.Add,
-            stringResource(libraryActionLabel),
-            enabled = statusKey !in uiState.posterLibraryPending,
-            onClick = onLibraryAction
-        )
-        if (item.apiType.lowercase() in setOf("movie", "series", "tv", "anime")) {
-            DetailMenuItem(
-                if (watched) Icons.Default.Close else Icons.Default.Check,
-                stringResource(if (watched) R.string.hero_mark_unwatched else R.string.hero_mark_watched),
-                enabled = statusKey !in uiState.movieWatchedPending,
-                onClick = onWatchedAction
-            )
-        }
-    }
+    CatalogPosterContextMenu(
+        manageLists = uiState.librarySourceMode != LibrarySourceMode.LOCAL,
+        inLibrary = uiState.posterLibraryMembership[statusKey] == true,
+        libraryPending = statusKey in uiState.posterLibraryPending,
+        showWatched = item.apiType.lowercase() in setOf("movie", "series", "tv", "anime"),
+        watched = uiState.movieWatchedStatus[statusKey] == true,
+        watchedPending = statusKey in uiState.movieWatchedPending,
+        anchor = anchor,
+        hazeState = hazeState,
+        onDismiss = onDismiss,
+        onDetails = onDetails,
+        onLibraryAction = onLibraryAction,
+        onWatchedAction = onWatchedAction
+    )
 }
 
 @Composable

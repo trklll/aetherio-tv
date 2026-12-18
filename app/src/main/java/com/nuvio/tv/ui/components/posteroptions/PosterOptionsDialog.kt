@@ -39,6 +39,64 @@ import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.localizedMembershipTitle
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.ui.components.NuvioDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.ui.geometry.Rect
+import com.nuvio.tv.ui.screens.detail.DetailContextMenu
+import com.nuvio.tv.ui.screens.detail.DetailMenuItem
+import com.nuvio.tv.ui.screens.detail.LocalDetailGlassHazeState
+import dev.chrisbanes.haze.HazeState
+
+@Composable
+internal fun CatalogPosterContextMenu(
+    manageLists: Boolean = false,
+    inLibrary: Boolean = false,
+    libraryPending: Boolean = false,
+    showWatched: Boolean = false,
+    watched: Boolean = false,
+    watchedPending: Boolean = false,
+    anchor: Rect?,
+    onDismiss: () -> Unit,
+    onDetails: () -> Unit,
+    onLibraryAction: (() -> Unit)? = null,
+    onWatchedAction: (() -> Unit)? = null,
+    hazeState: HazeState? = LocalDetailGlassHazeState.current
+) {
+    val firstItem = remember { FocusRequester() }
+    val libraryActionLabel = when {
+        manageLists -> R.string.library_manage_lists
+        inLibrary -> R.string.hero_remove_from_library
+        else -> R.string.hero_add_to_library
+    }
+    DetailContextMenu(onDismiss, firstItem, hazeState, anchor) {
+        DetailMenuItem(
+            Icons.Default.Info,
+            stringResource(R.string.cw_action_go_to_details),
+            modifier = Modifier.focusRequester(firstItem),
+            onClick = onDetails
+        )
+        if (onLibraryAction != null) {
+            DetailMenuItem(
+                if (inLibrary && !manageLists) Icons.Default.DeleteOutline else Icons.Default.Add,
+                stringResource(libraryActionLabel),
+                enabled = !libraryPending,
+                onClick = onLibraryAction
+            )
+        }
+        if (showWatched && onWatchedAction != null) {
+            DetailMenuItem(
+                if (watched) Icons.Default.Close else Icons.Default.Check,
+                stringResource(if (watched) R.string.hero_mark_unwatched else R.string.hero_mark_watched),
+                enabled = !watchedPending,
+                onClick = onWatchedAction
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -54,8 +112,26 @@ fun PosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    contextual: Boolean = false,
+    anchor: Rect? = null
 ) {
+    if (contextual) {
+        CatalogPosterContextMenu(
+            manageLists = showManageLists,
+            inLibrary = isInLibrary,
+            libraryPending = isLibraryPending,
+            showWatched = isMovie || isSeries,
+            watched = isWatched,
+            watchedPending = isWatchedPending,
+            anchor = anchor,
+            onDismiss = onDismiss,
+            onDetails = onDetails,
+            onLibraryAction = onToggleLibrary,
+            onWatchedAction = onToggleWatched
+        )
+        return
+    }
     val primaryFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -212,6 +288,7 @@ fun PosterListPickerDialog(
 fun PosterOptionsHost(
     state: PosterOptionsState,
     controller: PosterOptionsController,
+    contextual: Boolean = false,
     onNavigateToDetail: (id: String, type: String, addonBaseUrl: String) -> Unit
 ) {
     val target = state.target
@@ -222,6 +299,8 @@ fun PosterOptionsHost(
             target.apiType.equals("anime", ignoreCase = true)
         PosterOptionsDialog(
             title = target.name,
+            contextual = contextual,
+            anchor = state.anchor,
             isInLibrary = state.isInLibrary,
             isLibraryPending = state.isLibraryPending,
             showManageLists = state.librarySourceMode != LibrarySourceMode.LOCAL,
