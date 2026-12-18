@@ -1988,6 +1988,35 @@ private fun MetaDetailsContent(
         if (distance != 0f) listState.animateScrollBy(distance, verticalFocusScrollAnimation)
     }
 
+    suspend fun scrollWithDetailFocus(
+        targetIndex: Int,
+        requester: FocusRequester,
+        minVisiblePx: Int = 1,
+        scroll: suspend () -> Unit
+    ): Unit = kotlinx.coroutines.coroutineScope {
+        var focused = false
+        val focusJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            while (!focused) {
+                val viewport = listState.layoutInfo
+                val item = viewport.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+                if (item != null) {
+                    val visiblePx = minOf(item.offset + item.size, viewport.viewportEndOffset) -
+                        maxOf(item.offset, viewport.viewportStartOffset)
+                    if (visiblePx >= minOf(item.size, minVisiblePx) && visiblePx > 0) {
+                        focused = runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)
+                    }
+                }
+                if (!focused) withFrameNanos { }
+            }
+        }
+        try {
+            scroll()
+        } finally {
+            focusJob.cancel()
+        }
+        if (!focused) requester.requestFocusAfterFrames(frames = 0)
+    }
+
     fun focusDetailRow(
         index: Int,
         requester: FocusRequester,
@@ -1998,17 +2027,7 @@ private fun MetaDetailsContent(
         if (detailRowMoveJob?.isActive == true && detailRowTarget == requester) return
         detailRowMoveJob?.cancel()
         val move = coroutineScope.launch(start = CoroutineStart.LAZY) {
-            var focused = false
-            val focusJob = launch(start = CoroutineStart.UNDISPATCHED) {
-                // Lazy rows can receive focus as soon as they are placed, during the scroll.
-                while (!focused) {
-                    if (listState.layoutInfo.visibleItemsInfo.any { it.index == index }) {
-                        focused = runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)
-                    }
-                    if (!focused) withFrameNanos { }
-                }
-            }
-            try {
+            scrollWithDetailFocus(index, requester) {
                 val anchor = if (showContentHeader) DETAIL_CONTENT_HEADER_INDEX else index
                 if (anchor == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == anchor }) {
                     val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == anchor - 1 }
@@ -2016,10 +2035,7 @@ private fun MetaDetailsContent(
                     listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
                 }
                 if (anchor != 0) frameDetailRow(anchor, alignTop = showContentHeader, preferBottom = preferBottom)
-            } finally {
-                focusJob.cancel()
             }
-            if (!focused) requester.requestFocusAfterFrames(frames = 0)
         }
         detailRowTarget = requester
         detailRowMoveJob = move
@@ -2060,7 +2076,7 @@ private fun MetaDetailsContent(
         frameDetailRow(index, alignTop = true)
     }
 
-    fun moveBetweenDetailZones(enteringContent: Boolean, requester: FocusRequester) {
+    fun moveBetweenDetailZones(enteringContent: Boolean, targetIndex: Int, requester: FocusRequester) {
         if (movingBetweenDetailZones) return
         detailRowMoveJob?.cancel()
         movingBetweenDetailZones = true
@@ -2071,10 +2087,11 @@ private fun MetaDetailsContent(
         coroutineScope.launch {
             try {
                 withFrameNanos { }
-                scrollToDetailZone(enteringContent)
-                // The hero's focus targets are composed lazily. Request focus only
-                // after the viewport settles so they cannot interrupt the scroll.
-                requester.requestFocusAfterFrames()
+                val focusInset = with(localDensity) { layout.dp(96).roundToPx() }
+                // Bring-into-view remains suppressed while the spring owns the scroll.
+                scrollWithDetailFocus(targetIndex, requester, minVisiblePx = focusInset) {
+                    scrollToDetailZone(enteringContent)
+                }
             } finally {
                 movingBetweenDetailZones = false
                 if (!isSeries) {
@@ -2085,11 +2102,14 @@ private fun MetaDetailsContent(
         }
     }
 
-    fun focusDetailHero() = moveBetweenDetailZones(enteringContent = false, requester = heroPlayButtonFocusRequester)
+    fun focusDetailHero() = moveBetweenDetailZones(
+        enteringContent = false, targetIndex = 0, requester = heroPlayButtonFocusRequester
+    )
 
     fun enterDetailContent(): Boolean {
         val requester = seasonDownFocusRequester ?: episodesDownFocusRequester ?: return false
-        moveBetweenDetailZones(enteringContent = true, requester = requester)
+        val targetIndex = if (seasonDownFocusRequester != null) episodesItemIndex else firstShelfIndex
+        moveBetweenDetailZones(enteringContent = true, targetIndex = targetIndex, requester = requester)
         return true
     }
 
@@ -2119,18 +2139,6 @@ private fun MetaDetailsContent(
         }
     }
     val contentHeaderHeight = fullContentHeaderHeight * contentRevealProgress
-    val seriesLogoAlpha = ((contentRevealProgress - 0.18f) / 0.64f).coerceIn(0f, 1f)
-    // Wait for the movie's scroll to settle before fading in its logo.
-    val movieLogoVisible = !isSeries && !isTrailerPlaying && when (movieDetailScrollZone) {
-        DetailScrollZone.CONTENT -> true
-        DetailScrollZone.HERO -> listState.firstVisibleItemIndex >= DETAIL_CONTENT_HEADER_INDEX
-        DetailScrollZone.ENTERING_CONTENT, DetailScrollZone.EXITING_TO_HERO -> false
-    }
-    val movieLogoAlpha by animateFloatAsState(
-        targetValue = if (movieLogoVisible) 1f else 0f,
-        animationSpec = tween(340),
-        label = "movieContentLogoAlpha"
-    )
     val contentHeaderAlpha by animateFloatAsState(
         if (contentVisible && !isTrailerPlaying) 1f else 0f, tween(340), label = "detailContentHeaderAlpha"
     )
@@ -2668,7 +2676,7 @@ private fun MetaDetailsContent(
                             DetailHeroArtworkTitle(
                                 meta.name, meta.logo,
                                 Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
-                                    .graphicsLayer { alpha = if (isSeries) seriesLogoAlpha else movieLogoAlpha }
+                                    .graphicsLayer { alpha = contentRevealProgress }
                                     .padding(top = layout.dp(if (isSeries) 32 else 40)),
                                 contentHeader = true
                             )
