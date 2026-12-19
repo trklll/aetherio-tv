@@ -69,6 +69,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -1969,6 +1970,10 @@ private fun MetaDetailsContent(
     fun detailRowOffset(index: Int): Int? {
         val rows = listState.layoutInfo.visibleItemsInfo
         rows.firstOrNull { it.index == index }?.let { return it.offset }
+        if (index == DETAIL_CONTENT_HEADER_INDEX) {
+            // At rest the logo can have zero height and be absent from visibleItemsInfo.
+            rows.firstOrNull { it.index == 0 }?.let { return it.offset + it.size }
+        }
         rows.lastOrNull()?.takeIf { it.index == index - 1 }?.let { return it.offset + it.size }
         val first = rows.firstOrNull() ?: return null
         if (index >= first.index) return null
@@ -2734,7 +2739,17 @@ private fun MetaDetailsContent(
             if (showContent) {
                 item(key = "content_logo", contentType = "content_logo") {
                     Box(
-                        Modifier.fillMaxWidth().height(fullContentHeaderHeight),
+                        Modifier.fillMaxWidth().layout { measurable, constraints ->
+                            // Reveal the reserved logo space as we leave the hero. Read the
+                            // progress in layout so scrolling doesn't recompose the shelves.
+                            val fullHeight = fullContentHeaderHeight.roundToPx()
+                            val logo = measurable.measure(
+                                constraints.copy(minHeight = fullHeight, maxHeight = fullHeight)
+                            )
+                            layout(logo.width, (fullHeight * contentRevealProgress).roundToInt()) {
+                                logo.placeRelative(0, 0)
+                            }
+                        },
                         contentAlignment = Alignment.TopCenter
                     ) {
                         DetailHeroArtworkTitle(

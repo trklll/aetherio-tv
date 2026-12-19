@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -67,6 +71,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -106,6 +111,7 @@ import com.nuvio.tv.ui.util.localizedGenreLabel
 import kotlinx.coroutines.delay
 
 private val searchKeyboardControls = listOf("abc", "123", "space", "delete", "clear")
+private val searchPanelMotion = tween<Float>(440, easing = CubicBezierEasing(0.24f, 0f, 0.18f, 1f))
 
 private enum class SearchTab(val label: Int) {
     Top(R.string.bp_search_top),
@@ -120,6 +126,7 @@ private enum class SearchTab(val label: Int) {
 fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
     peopleViewModel: BigPicturePeopleViewModel = hiltViewModel(),
+    recommendations: SearchRecommendationsViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
     onNavigateToPerson: (Int, String, Boolean) -> Unit
 ) {
@@ -144,11 +151,9 @@ fun SearchScreen(
     LaunchedEffect(query, castSourceIds) {
         if (query.length >= MIN_SEARCH_QUERY_LENGTH) {
             if (castSources.isEmpty()) delay(350)
-            people = if (castSources.isEmpty()) {
-                peopleViewModel.byName(query)
-            } else {
-                peopleViewModel.byCredits(castSources)
-            }
+            val byName = peopleViewModel.byName(query)
+            people = if (byName.people.isNotEmpty() || castSources.isEmpty()) byName
+                else peopleViewModel.byCredits(castSources)
             peopleLoading = false
         }
     }
@@ -185,6 +190,8 @@ fun SearchScreen(
                     fromCredits = castSources.isNotEmpty(),
                     scale = scale,
                     viewportWidth = maxWidth,
+                    recommendations = recommendations,
+                    onLoadMore = viewModel::loadMoreBigPictureTitles,
                     onQueryChange = viewModel::updateBigPictureQuery,
                     onTitleFocused = { viewModel.prefetchMetaOnFocus(it.id, it.apiType) },
                     onOpen = { item ->
@@ -213,6 +220,8 @@ private fun SearchLayout(
     fromCredits: Boolean,
     scale: Float,
     viewportWidth: Dp,
+    recommendations: SearchRecommendationsViewModel,
+    onLoadMore: (Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
     onTitleFocused: (MetaPreview) -> Unit,
     onOpen: (MetaPreview) -> Unit,
@@ -221,10 +230,16 @@ private fun SearchLayout(
     val query = rawQuery.trim()
     var tab by rememberSaveable { mutableStateOf(SearchTab.Top) }
     var keyboardVisible by rememberSaveable { mutableStateOf(true) }
+    var keyboardReturnToResults by rememberSaveable { mutableStateOf(false) }
     var keyboardMode by rememberSaveable { mutableStateOf(BigPictureKeyboardMode.Lowercase) }
     var lastKey by rememberSaveable { mutableStateOf("a") }
     var openedResult by rememberSaveable { mutableStateOf<String?>(null) }
+    var openedMediaDepth by rememberSaveable { mutableStateOf(0) }
     var resultAnchor by remember { mutableStateOf(openedResult) }
+    var focusedMediaDepth by remember(query, tab) { mutableStateOf<Int?>(null) }
+    var relatedPath by remember(query, tab) {
+        mutableStateOf(if (openedResult != null) recommendations.openedPath else emptyList())
+    }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
     var pendingSuggestion by remember { mutableStateOf<String?>(null) }
     var pendingTabFocus by remember { mutableStateOf(false) }
@@ -241,8 +256,11 @@ private fun SearchLayout(
     val suggestionFocus = remember { FocusRequester() }
     val contentFocus = LocalContentFocusRequester.current
     val contentScroll = rememberLazyListState()
+    val density = LocalDensity.current
     val returnKey = validSearchKeyboardKey(keyboardMode, lastKey)
-    val suggestions = remember(titles, query) { bigPictureSuggestions(query, titles) }
+    val suggestions = remember(titles, query) {
+        bigPictureSuggestions(query, titles).ifEmpty { listOfNotNull(query.takeIf(String::isNotEmpty)) }
+    }
     val recentCards = remember(recentTitles, recentQueries) {
         val titleNames = recentTitles.mapTo(mutableSetOf()) { normalizeSearchTitle(it.name) }
         recentTitles.map { ResultCard(title = it) } +
@@ -262,16 +280,17 @@ private fun SearchLayout(
         else -> emptyList()
     }
     val hasResults = panelTitles.isNotEmpty() || panelPeople.isNotEmpty()
+    val mediaTab = tab == SearchTab.Movies || tab == SearchTab.Series
+    val railTab = query.isEmpty() || tab != SearchTab.Top
     val keyboardWidth = 512.dp * scale
     val panelStart = if (keyboardVisible) keyboardWidth else 0.dp
     val keyboardSpace = animateDpAsState(
         panelStart,
-        tween(360, easing = CubicBezierEasing(0.20f, 0.48f, 0.34f, 1f)),
+        tween(440, easing = CubicBezierEasing(0.24f, 0f, 0.18f, 1f)),
         label = "Search keyboard width"
     )
     val keyboardOnScreen by remember { derivedStateOf { keyboardSpace.value > 0.dp } }
     val horizontalInset = 80.dp * scale
-    val panelInset = if (query.isEmpty()) 0.dp else horizontalInset
     // Reserve the two screen margins and the two gaps between the three columns.
     val wideCardWidth = ((viewportWidth - panelStart - 240.dp * scale) / 3)
         .coerceIn(0.dp, 560.dp * scale)
@@ -279,7 +298,9 @@ private fun SearchLayout(
         panelPeople.map { ResultCard(person = it) } + panelTitles.map { ResultCard(title = it) }
     }
 
-    fun showKeyboard(keyId: String = returnKey) {
+    fun showKeyboard(keyId: String = returnKey, fromResults: Boolean = false) {
+        keyboardReturnToResults = fromResults
+        focusedMediaDepth = null
         keyboardVisible = true
         pendingFocus = keyId
     }
@@ -287,6 +308,7 @@ private fun SearchLayout(
     BackHandler(enabled = !keyboardVisible && query.isNotEmpty()) { showKeyboard() }
 
     fun focusCurrentTab() {
+        focusedMediaDepth = null
         pendingTabFocus = !tabFocus.getValue(tab).requestFocusSafely()
     }
 
@@ -306,6 +328,34 @@ private fun SearchLayout(
         focusCurrentTab()
     }
 
+    fun focusMedia(depth: Int, title: MetaPreview) {
+        keyboardVisible = false
+        focusedMediaDepth = depth
+        if (relatedPath.getOrNull(depth)?.searchKey() != title.searchKey()) {
+            relatedPath = relatedPath.take(depth) + title
+        }
+        if (resultAnchor == title.searchKey() && openedMediaDepth == depth) {
+            resultAnchor = null
+            openedResult = null
+            recommendations.openedPath = emptyList()
+        }
+        onTitleFocused(title)
+    }
+
+    fun openMedia(depth: Int, title: MetaPreview) {
+        recommendations.openedPath = relatedPath
+        openedMediaDepth = depth
+        openedResult = title.searchKey()
+        onOpen(title)
+    }
+
+    suspend fun frameSearchItem(index: Int, inset: Dp = 0.dp) {
+        val insetPx = with(density) { inset.roundToPx() }
+        val row = contentScroll.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        if (row != null) contentScroll.animateScrollBy((row.offset - insetPx).toFloat(), searchPanelMotion)
+        else contentScroll.animateScrollToItem(index, scrollOffset = -insetPx)
+    }
+
     LaunchedEffect(Unit) {
         withFrameNanos { }
         if (resultAnchor == null) {
@@ -315,11 +365,19 @@ private fun SearchLayout(
             tabFocus.getValue(tab).requestFocusSafely()
         }
     }
-    LaunchedEffect(keyboardVisible) {
-        if (keyboardVisible && resultAnchor == null) contentScroll.scrollToItem(0)
-    }
-    LaunchedEffect(query, tab, pendingTabFocus) {
+    LaunchedEffect(query, tab) {
         if (resultAnchor == null && pendingSuggestion == null) contentScroll.scrollToItem(0)
+    }
+    LaunchedEffect(keyboardVisible, focusedMediaDepth, pendingTabFocus) {
+        val depth = focusedMediaDepth
+        if (resultAnchor == null) {
+            if (keyboardVisible || pendingTabFocus || (mediaTab && depth == null)) {
+                frameSearchItem(0)
+                relatedPath = emptyList()
+            } else if (depth != null) {
+                frameSearchItem(depth + 1, (if (depth == 0) 84 else 20).dp * scale)
+            }
+        }
         if (pendingTabFocus) {
             withFrameNanos { }
             tabFocus.getValue(tab).requestFocusSafely()
@@ -337,12 +395,23 @@ private fun SearchLayout(
         if (query.isNotEmpty()) {
             val index = resultCards.indexOfFirst { it.id == anchor }
             val row = when {
-                tab == SearchTab.Top || tab == SearchTab.Cast -> index.takeIf { it >= 0 }?.let { 1 + it / 3 }
+                tab == SearchTab.Top -> index.takeIf { it >= 0 }?.let { 1 + it / 3 }
+                tab == SearchTab.Cast -> 1.takeIf { index >= 0 }
+                mediaTab && openedMediaDepth > 0 && relatedPath.size >= openedMediaDepth -> openedMediaDepth + 1
                 panelTitles.any { it.searchKey() == anchor } -> 1
                 else -> null
             }
-            if (row != null && contentScroll.layoutInfo.visibleItemsInfo.none { it.index == row }) {
-                contentScroll.scrollToItem(row)
+            if (row != null) {
+                if (mediaTab || tab == SearchTab.Cast) {
+                    if (mediaTab) {
+                        val inset = (if (openedMediaDepth == 0) 84 else 20).dp * scale
+                        contentScroll.scrollToItem(row, scrollOffset = -with(density) { inset.roundToPx() })
+                    } else if (contentScroll.layoutInfo.visibleItemsInfo.none { it.index == row }) {
+                        contentScroll.scrollToItem(row)
+                    }
+                    return@LaunchedEffect
+                }
+                if (contentScroll.layoutInfo.visibleItemsInfo.none { it.index == row }) contentScroll.scrollToItem(row)
             }
         }
         repeat(2) { withFrameNanos { } }
@@ -362,9 +431,8 @@ private fun SearchLayout(
         }
     }
 
-    Column(
+    Box(
         Modifier.fillMaxSize()
-            .padding(top = 144.dp * scale)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isCtrlPressed || event.isMetaPressed) {
                     return@onPreviewKeyEvent false
@@ -397,6 +465,12 @@ private fun SearchLayout(
     ) {
         Row(
             Modifier.fillMaxWidth()
+                .graphicsLayer {
+                    val header = contentScroll.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+                    alpha = if (header == null && contentScroll.firstVisibleItemIndex != 0) 0f else 1f
+                    translationY = header?.offset?.toFloat() ?: 0f
+                }
+                .padding(top = 144.dp * scale)
                 .padding(start = horizontalInset, end = horizontalInset, bottom = 44.dp * scale)
                 .height(77.dp * scale),
             horizontalArrangement = Arrangement.spacedBy(26.dp * scale),
@@ -410,13 +484,13 @@ private fun SearchLayout(
                 weight = FontWeight.Bold, tracking = -0.015f, lineHeight = 1.1f
             )
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        Box(Modifier.fillMaxSize()) {
             if (keyboardVisible || keyboardOnScreen) {
                 BigPictureKeyboard(
                     mode = keyboardMode,
                     scale = scale,
                     enabled = keyboardVisible,
-                    modifier = Modifier.padding(start = horizontalInset).graphicsLayer {
+                    modifier = Modifier.padding(start = horizontalInset, top = 265.dp * scale).graphicsLayer {
                         alpha = (keyboardSpace.value / keyboardWidth).coerceIn(0f, 1f)
                         translationX = (keyboardSpace.value - keyboardWidth).toPx()
                     },
@@ -428,7 +502,10 @@ private fun SearchLayout(
                     onFocus = { lastKey = it },
                     onRightEdge = {
                         if (query.isEmpty()) recentFocus.requestFocusSafely()
-                        else if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
+                        else if (keyboardReturnToResults && hasResults && resultFocus.requestFocusSafely()) {
+                            keyboardVisible = false
+                            true
+                        } else if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
                         else if (hasResults && resultFocus.requestFocusSafely()) {
                             keyboardVisible = false
                             true
@@ -446,17 +523,19 @@ private fun SearchLayout(
                 )
             }
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(start = panelInset + panelStart).graphicsLayer {
-                    // Measure at the destination width once; keep the panel's right edge fixed.
+                modifier = Modifier.fillMaxSize().padding(start = panelStart).graphicsLayer {
+                    // Slide poster and portrait rows at their natural size. Only the
+                    // three-column results grid also changes its width.
                     val offset = (keyboardSpace.value - panelStart).toPx()
                     translationX = offset
                     transformOrigin = TransformOrigin(0f, 0f)
-                    if (size.width > 0f) scaleX = (size.width - offset) / size.width
+                    scaleX = if (!railTab && size.width > 0f) (size.width - offset) / size.width else 1f
                 },
                 state = contentScroll,
-                contentPadding = PaddingValues(bottom = 72.dp * scale)
+                contentPadding = PaddingValues(bottom = (if (relatedPath.isNotEmpty()) 570 else 72).dp * scale)
             ) {
                 if (query.isEmpty()) {
+                    item(key = "search_header") { Spacer(Modifier.height(265.dp * scale)) }
                     if (recentCards.isNotEmpty()) {
                         item(key = "recent") {
                             RecentSearches(
@@ -482,6 +561,7 @@ private fun SearchLayout(
                     }
                 } else {
                     item(key = "search_header") {
+                        Spacer(Modifier.height(265.dp * scale))
                         if (suggestions.isNotEmpty()) {
                             Suggestions(
                                 suggestions, query, scale, suggestionFocus,
@@ -534,22 +614,78 @@ private fun SearchLayout(
                             }
                             SearchStatus(message, scale)
                         }
-                        tab == SearchTab.Movies || tab == SearchTab.Series -> {
+                        mediaTab -> {
                             item(key = tab) {
                                 SearchPosters(
                                     titles = panelTitles,
                                     scale = scale,
                                     focusFor = { index, id ->
-                                        resultModifier(index, id, resultAnchor, resultFocus, restoreFocus) { showKeyboard() }
+                                        resultModifier(index, id, resultAnchor.takeIf { openedMediaDepth == 0 }, resultFocus, restoreFocus) {
+                                            showKeyboard(fromResults = true)
+                                        }.onPreviewKeyEvent {
+                                            if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionUp) {
+                                                return@onPreviewKeyEvent false
+                                            }
+                                            focusCurrentTab()
+                                            true
+                                        }
                                     },
-                                    restoreId = resultAnchor,
+                                    restoreId = resultAnchor.takeIf { openedMediaDepth == 0 },
+                                    restoreFocus = restoreFocus,
+                                    onFocus = { index, title ->
+                                        focusMedia(0, title)
+                                        if (index >= panelTitles.lastIndex - 3) onLoadMore(tab == SearchTab.Series)
+                                    },
+                                    onOpen = { openMedia(0, it) }
+                                )
+                            }
+                            if (relatedPath.isNotEmpty()) {
+                                itemsIndexed(relatedPath, key = { depth, title -> "related:$depth:${title.searchKey()}" }) { parentDepth, parent ->
+                                    val depth = parentDepth + 1
+                                    val restoreId = resultAnchor.takeIf { openedMediaDepth == depth }
+                                    SearchRelatedRail(
+                                        parent = parent,
+                                        scale = scale,
+                                        load = recommendations::relatedTo,
+                                        restoreId = restoreId,
+                                        restoreFocus = restoreFocus,
+                                        onRestoreUnavailable = {
+                                            resultAnchor = null
+                                            openedResult = null
+                                            recommendations.openedPath = emptyList()
+                                            focusCurrentTab()
+                                        },
+                                        onReturn = { showKeyboard(fromResults = true) },
+                                        onFocus = { focusMedia(depth, it) },
+                                        onOpen = { openMedia(depth, it) }
+                                    )
+                                }
+                            }
+                        }
+                        tab == SearchTab.Cast -> {
+                            item(key = "people") {
+                                SearchPeopleRail(panelPeople, scale, resultAnchor, restoreFocus,
+                                    focusFor = { index, id ->
+                                        resultModifier(index, id, resultAnchor, resultFocus, restoreFocus) {
+                                            showKeyboard(fromResults = true)
+                                        }.onPreviewKeyEvent {
+                                            if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionUp) {
+                                                return@onPreviewKeyEvent false
+                                            }
+                                            focusCurrentTab()
+                                            true
+                                        }
+                                    },
                                     onFocus = {
                                         keyboardVisible = false
-                                        onTitleFocused(it)
+                                        if (resultAnchor == "person:${it.id}") {
+                                            openedResult = null
+                                            resultAnchor = null
+                                        }
                                     },
                                     onOpen = {
-                                        openedResult = it.searchKey()
-                                        onOpen(it)
+                                        openedResult = "person:${it.id}"
+                                        onPerson(it)
                                     }
                                 )
                             }
@@ -564,7 +700,7 @@ private fun SearchLayout(
                                         SearchWideCard(
                                             card, scale, wideCardWidth,
                                             resultModifier(index, card.id, resultAnchor, resultFocus, restoreFocus,
-                                                allowReturn = index % 3 == 0, onReturn = { showKeyboard() }),
+                                                allowReturn = index % 3 == 0, onReturn = { showKeyboard(fromResults = true) }),
                                             onFocus = {
                                                 keyboardVisible = false
                                                 card.title?.let(onTitleFocused)
@@ -630,15 +766,14 @@ private fun SearchTabs(
     onUp: () -> Boolean
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(end = 80.dp * scale, bottom = 52.dp * scale),
+        Modifier.fillMaxWidth().padding(start = 80.dp * scale, end = 80.dp * scale, bottom = 42.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(32.dp * scale)
     ) {
         val rule = Modifier.height(1.dp * scale).background(Color.White.copy(alpha = 0.35f))
         Spacer(Modifier.weight(1f).then(rule))
         Row(
-            Modifier.border(1.dp * scale, Color.White.copy(alpha = 0.08f), CircleShape)
-                .padding(8.dp * scale),
+            Modifier,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp * scale)
         ) {
@@ -657,6 +792,7 @@ private fun SearchTabs(
                             }
                         },
                     scale, 999, if (active) 0.15f else 0f, 1f,
+                    onFocus = { onSelect(item) },
                     onClick = { onSelect(item) }
                 ) { focused ->
                     SearchText(
@@ -729,8 +865,8 @@ private fun Suggestions(
     onSelect: (String) -> Unit
 ) {
     NuvioLazyRow(
-        Modifier.fillMaxWidth().padding(end = 64.dp * scale),
-        contentPadding = PaddingValues(end = 80.dp * scale),
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 80.dp * scale),
         horizontalArrangement = Arrangement.spacedBy(20.dp * scale)
     ) {
         itemsIndexed(suggestions, key = { _, suggestion -> suggestion }) { index, suggestion ->
@@ -777,20 +913,22 @@ private fun SearchPosters(
     scale: Float,
     focusFor: (Int, String) -> Modifier,
     restoreId: String?,
-    onFocus: (MetaPreview) -> Unit,
+    restoreFocus: FocusRequester,
+    onFocus: (Int, MetaPreview) -> Unit,
     onOpen: (MetaPreview) -> Unit
 ) {
     val list = rememberLazyListState()
-    LaunchedEffect(restoreId) {
+    LaunchedEffect(restoreId, titles) {
         val index = titles.indexOfFirst { it.searchKey() == restoreId }
-        if (index >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+        if (index >= 0) {
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+            repeat(2) { withFrameNanos { } }
+            restoreFocus.requestFocusSafely()
+        }
     }
-    NuvioLazyRow(
+    SearchEdgeRail(
+        scale = scale,
         state = list,
-        contentPadding = PaddingValues(
-            end = 80.dp * scale, top = 22.dp * scale, bottom = 24.dp * scale
-        ),
-        horizontalArrangement = Arrangement.spacedBy(TvMediaRows.CARD_GAP.dp * scale)
     ) {
         itemsIndexed(titles, key = { _, item -> item.searchKey() }) { index, item ->
             SearchButton(
@@ -798,14 +936,154 @@ private fun SearchPosters(
                     TvMediaRows.POSTER_WIDTH.dp * scale, TvMediaRows.POSTER_HEIGHT.dp * scale
                 )
                     .semantics { contentDescription = item.name },
-                scale, 22, 0f, 0f, TvMediaRows.POSTER_FOCUS_SCALE, onFocus = { onFocus(item) }, onClick = { onOpen(item) },
+                scale, 22, 0f, 0f, TvMediaRows.POSTER_FOCUS_SCALE,
+                onFocus = { onFocus(index, item) }, onClick = { onOpen(item) },
                 surface = Color(0xFF1C1C1E), mediaDepth = true
-            ) {
+            ) { focused ->
                 val image = item.searchArtwork()
                 if (image != null) {
                     AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
                     SearchText(item.name, 14, scale, Modifier.padding(18.dp * scale), lines = 3, color = Color.White.copy(alpha = 0.5f))
+                }
+                if (focused) {
+                    val type = stringResource(if (item.isSearchSeries()) R.string.bp_search_series_one else R.string.bp_search_movie)
+                    val genre = item.genres.firstOrNull()?.let { localizedGenreLabel(it) }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        SearchText(
+                            listOfNotNull(type, genre).joinToString(" · "), 20, scale,
+                            Modifier.fillMaxWidth().background(
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f)))
+                            ).padding(horizontal = 16.dp * scale, vertical = 14.dp * scale),
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchEdgeRail(
+    scale: Float,
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit
+) {
+    CompositionLocalProvider(LocalKeepShelfFocusInsidePadding provides true) {
+        NuvioLazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            state = state,
+            contentPadding = PaddingValues(
+                start = 80.dp * scale, end = 80.dp * scale, top = 22.dp * scale, bottom = 28.dp * scale
+            ),
+            horizontalArrangement = Arrangement.spacedBy(TvMediaRows.CARD_GAP.dp * scale),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun SearchRelatedRail(
+    parent: MetaPreview,
+    scale: Float,
+    load: suspend (MetaPreview) -> List<MetaPreview>,
+    restoreId: String?,
+    restoreFocus: FocusRequester,
+    onRestoreUnavailable: () -> Unit,
+    onReturn: () -> Unit,
+    onFocus: (MetaPreview) -> Unit,
+    onOpen: (MetaPreview) -> Unit
+) {
+    var titles by remember(parent.id) { mutableStateOf<List<MetaPreview>?>(null) }
+    val entry = remember { FocusRequester() }
+    LaunchedEffect(parent.id) {
+        delay(160)
+        titles = load(parent)
+    }
+    val loaded = titles
+    LaunchedEffect(restoreId, loaded) {
+        if (restoreId != null && loaded != null && loaded.none { it.searchKey() == restoreId }) {
+            onRestoreUnavailable()
+        }
+    }
+    if (loaded?.isEmpty() == true) return
+    Column {
+        SearchText(
+            stringResource(R.string.bp_search_more_like, parent.name), 30, scale,
+            Modifier.padding(start = 80.dp * scale, top = 28.dp * scale),
+            color = Color.White.copy(alpha = 0.6f), weight = FontWeight.SemiBold
+        )
+        if (loaded == null) {
+            SearchEdgeRail(scale) {
+                items(6) {
+                    Box(
+                        Modifier.size(TvMediaRows.POSTER_WIDTH.dp * scale, TvMediaRows.POSTER_HEIGHT.dp * scale)
+                            .border(1.dp * scale, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp * scale))
+                    )
+                }
+            }
+        } else {
+            SearchPosters(
+                titles = loaded,
+                scale = scale,
+                focusFor = { index, id ->
+                    resultModifier(index, id, restoreId, entry, restoreFocus, onReturn = onReturn)
+                },
+                restoreId = restoreId,
+                restoreFocus = restoreFocus,
+                onFocus = { _, title -> onFocus(title) },
+                onOpen = onOpen
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchPeopleRail(
+    people: List<SearchPerson>,
+    scale: Float,
+    restoreId: String?,
+    restoreFocus: FocusRequester,
+    focusFor: (Int, String) -> Modifier,
+    onFocus: (SearchPerson) -> Unit,
+    onOpen: (SearchPerson) -> Unit
+) {
+    val list = rememberLazyListState()
+    LaunchedEffect(restoreId, people) {
+        val index = people.indexOfFirst { "person:${it.id}" == restoreId }
+        if (index >= 0) {
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+            repeat(2) { withFrameNanos { } }
+            restoreFocus.requestFocusSafely()
+        }
+    }
+    SearchEdgeRail(scale, state = list) {
+        itemsIndexed(people, key = { _, person -> person.id }) { index, person ->
+            SearchButton(
+                focusFor(index, "person:${person.id}")
+                    .size(TvMediaRows.POSTER_WIDTH.dp * scale, TvMediaRows.POSTER_HEIGHT.dp * scale),
+                scale, 22, 0f, 0.12f, TvMediaRows.POSTER_FOCUS_SCALE,
+                surface = Color(0xFF404242), mediaDepth = true,
+                onFocus = { onFocus(person) }, onClick = { onOpen(person) }
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 22.dp * scale),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height(48.dp * scale))
+                    Box(
+                        Modifier.size(200.dp * scale).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (person.photo != null) {
+                            AsyncImage(person.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        } else {
+                            SearchText(person.name.take(1), 56, scale, weight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.height(48.dp * scale))
+                    SearchText(person.name, 28, scale, weight = FontWeight.Medium, lines = 2)
                 }
             }
         }
@@ -880,7 +1158,7 @@ private fun SearchWideCard(
 @Composable
 private fun SearchGridRow(count: Int, scale: Float, card: @Composable (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(end = 80.dp * scale, top = 8.dp * scale, bottom = 32.dp * scale),
+        Modifier.fillMaxWidth().padding(start = 80.dp * scale, end = 80.dp * scale, top = 8.dp * scale, bottom = 32.dp * scale),
         horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
     ) {
         repeat(count) { card(it) }
@@ -899,7 +1177,7 @@ private fun SearchSkeletonCard(scale: Float, cardWidth: Dp) {
 
 @Composable
 private fun SearchStatus(message: String, scale: Float) {
-    SearchText(message, 30, scale, Modifier.padding(vertical = 40.dp * scale, horizontal = 0.dp),
+    SearchText(message, 30, scale, Modifier.padding(vertical = 40.dp * scale, horizontal = 80.dp * scale),
         color = Color.White.copy(alpha = 0.55f), weight = FontWeight.Bold, lines = 3)
 }
 

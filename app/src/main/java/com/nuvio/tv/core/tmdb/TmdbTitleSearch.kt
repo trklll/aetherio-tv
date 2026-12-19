@@ -58,24 +58,33 @@ private fun matchTier(query: String, title: String): Int = when {
 }
 
 class TmdbTitleSearch @Inject constructor(private val api: TmdbApi) {
-    suspend fun search(query: String): List<MetaPreview> {
+    suspend fun search(query: String): List<MetaPreview> = searchPage(query, 1)?.titles.orEmpty()
+
+    internal data class Page(val titles: List<MetaPreview>, val hasMore: Boolean)
+
+    internal suspend fun searchPage(query: String, page: Int): Page? {
         val compact = whitespace.replace(query.trim(), " ")
         val queries = listOf(compact, normalizeSearchTitle(compact)).filter(String::isNotBlank).distinct()
         val candidates = mutableListOf<TmdbDiscoverResult>()
+        var loaded = false
+        var hasMore = false
         withTimeoutOrNull(4_000L) {
             for (variant in queries) {
                 val result = try {
-                    api.searchMedia(BuildConfig.TMDB_API_KEY, variant, AETHERIO_TMDB_LANGUAGE).body()
+                    api.searchMedia(BuildConfig.TMDB_API_KEY, variant, AETHERIO_TMDB_LANGUAGE, page = page).body()
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
                     null
                 }
-                candidates += result?.results.orEmpty()
-                if (candidates.size >= 40) break
+                if (result != null) {
+                    loaded = true
+                    hasMore = hasMore || page < (result.totalPages ?: page)
+                    candidates += result.results.orEmpty()
+                }
             }
         }
-        return rankTmdbTitles(query, candidates)
+        return if (loaded) Page(rankTmdbTitles(query, candidates), hasMore) else null
     }
 
     suspend fun discover(query: String): List<MetaPreview> = coroutineScope {

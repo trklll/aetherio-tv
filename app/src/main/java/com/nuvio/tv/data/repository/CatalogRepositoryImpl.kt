@@ -57,7 +57,13 @@ class CatalogRepositoryImpl @Inject constructor(
 
         if (addonId == TMDB_SEARCH_ADDON_ID) {
             val query = extraArgs["search"].orEmpty()
-            val items = if (catalogId == "discover") tmdbTitleSearch.discover(query) else tmdbTitleSearch.search(query)
+            val page = if (catalogId == "discover") null else tmdbTitleSearch.searchPage(query, skip + 1)
+            if (skip > 0 && page == null) {
+                emit(NetworkResult.Error(context.getString(R.string.search_error_failed)))
+                return@flow
+            }
+            val paged = catalogId != "discover"
+            val items = if (paged) page?.titles.orEmpty() else tmdbTitleSearch.discover(query)
             emit(NetworkResult.Success(CatalogRow(
                 addonId = addonId,
                 addonName = addonName,
@@ -67,8 +73,11 @@ class CatalogRepositoryImpl @Inject constructor(
                 type = ContentType.UNKNOWN,
                 rawType = "other",
                 items = items,
-                hasMore = false,
-                supportsSkip = false
+                hasMore = page?.hasMore == true,
+                currentPage = skip,
+                supportsSkip = paged,
+                skipStep = 1,
+                nextSkip = if (paged) skip + 1 else 0
             )))
             return@flow
         }

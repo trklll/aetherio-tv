@@ -1,12 +1,12 @@
 package com.nuvio.tv.ui.screens.detail
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 
-// Keep hero entry and exit bounded while the page hands focus between zones.
-internal val detailZoneScrollAnimation = tween<Float>(
-    durationMillis = 720,
-    easing = CubicBezierEasing(0.24f, 0f, 0.18f, 1f)
+internal val detailZoneScrollAnimation = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 25f,
+    visibilityThreshold = 2f
 )
 
 /** Place the heading in the upper third, moving taller shelves up to keep them visible. */

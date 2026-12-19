@@ -2,7 +2,8 @@
     <string name="bp_search_top">Top resultados</string>
     <string name="bp_search_movies">Películas</string>
     <string name="bp_search_series">Programas de TV</string>
-    <string name="bp_search_cast">Reparto</string>
+    <string name="bp_search_cast">Reparto y equipo</string>
+    <string name="bp_search_more_like">Más como %1$s</string>
     <string name="bp_search_hint">Películas, series, reparto y mucho más</string>
     <string name="bp_search_error">Error de red. Verifica tu conexión.</string>
     <string name="bp_search_empty">Sin resultados para \"%1$s\".</string>

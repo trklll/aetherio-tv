@@ -3,6 +3,7 @@
     <string name="bp_search_movies">Movies</string>
     <string name="bp_search_series">TV Shows</string>
     <string name="bp_search_cast">Cast &amp; Crew</string>
+    <string name="bp_search_more_like">More like %1$s</string>
     <string name="bp_search_hint">Movies, TV shows, cast and more</string>
     <string name="bp_search_error">Network error. Check your connection.</string>
     <string name="bp_search_empty">No results for \"%1$s\".</string>

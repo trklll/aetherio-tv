@@ -821,15 +821,26 @@ class SearchViewModel @Inject constructor(
     private fun isCurrentSearch(generation: Long, query: String): Boolean =
         generation == searchGeneration && uiState.value.submittedQuery.trim() == query
 
+    internal fun loadMoreBigPictureTitles(series: Boolean) {
+        catalogsMap.values.toList().filter { row ->
+            val matchesType = if (series) row.apiType == "series" || row.apiType == "tv"
+                else row.apiType == "movie" || row.apiType == "anime"
+            row.hasMore && !row.isLoading && (row.apiType == "other" || matchesType)
+        }.forEach { row ->
+            loadMoreCatalogItems(row.catalogId, row.addonId, row.apiType, row.addonBaseUrl)
+        }
+    }
+
     /**
      * Pages one row of the current search. The page belongs to the search run that created it:
      * it is keyed on [SearchUiState.submittedQuery] rather than the live field, and every
      * assignment back into [catalogsMap] is gated on that run still being current, so a late page
      * cannot merge into a different query's rows.
      */
-    private fun loadMoreCatalogItems(catalogId: String, addonId: String, type: String) {
+    private fun loadMoreCatalogItems(catalogId: String, addonId: String, type: String, addonBaseUrl: String? = null) {
         val (key, currentRow) = catalogsMap.entries.firstOrNull { (_, row) ->
-            row.addonId == addonId && row.apiType == type && row.catalogId == catalogId
+            row.addonId == addonId && row.apiType == type && row.catalogId == catalogId &&
+                (addonBaseUrl == null || row.addonBaseUrl == addonBaseUrl)
         }?.let { it.key to it.value } ?: return
 
         if (currentRow.isLoading || !currentRow.hasMore) {
@@ -846,17 +857,11 @@ class SearchViewModel @Inject constructor(
         scheduleCatalogRowsUpdate()
 
         val job = viewModelScope.launch {
-            val addon = uiState.value.installedAddons.find { it.id == addonId && it.baseUrl == currentRow.addonBaseUrl }
-                ?: uiState.value.installedAddons.find { it.id == addonId } ?: run {
-                clearRowLoading(key, generation, query)
-                return@launch
-            }
-
             val nextSkip = currentRow.nextCatalogSkip()
             catalogRepository.getCatalog(
-                addonBaseUrl = addon.baseUrl,
-                addonId = addon.id,
-                addonName = addon.displayName,
+                addonBaseUrl = currentRow.addonBaseUrl,
+                addonId = currentRow.addonId,
+                addonName = currentRow.addonName,
                 catalogId = catalogId,
                 catalogName = currentRow.catalogName,
                 type = currentRow.apiType,

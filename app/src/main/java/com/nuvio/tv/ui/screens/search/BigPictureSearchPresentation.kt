@@ -27,7 +27,6 @@ internal fun bigPictureTitles(state: SearchUiState, query: String): List<MetaPre
         }
     }.sortedByDescending { bigPictureMatch(it.name, normalized) }
         .distinctBy { item -> (if (item.isSearchSeries()) "series" else item.apiType) to (item.imdbId ?: item.id) }
-        .take(30)
 }
 
 internal fun bigPictureSuggestions(query: String, titles: List<MetaPreview>): List<String> {
