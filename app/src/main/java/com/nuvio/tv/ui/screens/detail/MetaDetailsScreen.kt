@@ -1416,6 +1416,8 @@ private fun MetaDetailsContent(
     var lastFocusedCollectionItemId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
     var focusedDetailRowKey by remember(meta.id) { mutableStateOf<String?>(null) }
     var movingBetweenDetailZones by remember(meta.id) { mutableStateOf(false) }
+    var detailZoneMoveJob by remember(meta.id) { mutableStateOf<Job?>(null) }
+    var pendingMovieShelfAdvance by remember(meta.id) { mutableStateOf(false) }
     var detailRowMoveJob by remember(meta.id) { mutableStateOf<Job?>(null) }
     var detailRowTarget by remember(meta.id) { mutableStateOf<FocusRequester?>(null) }
     var movieDetailScrollZone by remember(meta.id) { mutableStateOf(DetailScrollZone.HERO) }
@@ -1979,6 +1981,9 @@ private fun MetaDetailsContent(
     val shelfTransition = remember {
         tween<Float>(640, easing = CubicBezierEasing(0.16f, 0.36f, 0.28f, 1f))
     }
+    val movieContentEntry = remember {
+        tween<Float>(480, easing = CubicBezierEasing(0.16f, 0.36f, 0.28f, 1f))
+    }
 
     suspend fun frameDetailRow(
         index: Int,
@@ -2086,7 +2091,8 @@ private fun MetaDetailsContent(
 
     suspend fun scrollToDetailZone(enteringContent: Boolean) {
         val index = if (enteringContent) DETAIL_CONTENT_HEADER_INDEX else 0
-        val visibleHero = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+        val visibleItems = listState.layoutInfo.visibleItemsInfo
+        val visibleHero = visibleItems.firstOrNull { it.index == 0 }
         val offset = if (enteringContent) {
             visibleHero?.let { it.offset + it.size }
         } else {
@@ -2097,34 +2103,52 @@ private fun MetaDetailsContent(
                 contentHeaderHeightPx = with(localDensity) { fullContentHeaderHeight.toPx() }
             )?.roundToInt()?.let { -it } ?: upwardRowOffset(0)
         }
-        listState.animateContentRowTo(index, offscreenOffsetPx = offset)
+        val entryOffset = visibleItems.firstOrNull { it.index == index }?.offset ?: offset
+        if (!isSeries && enteringContent && entryOffset != null) {
+            listState.animateScrollBy(entryOffset.toFloat(), movieContentEntry)
+        } else {
+            listState.animateContentRowTo(index, offscreenOffsetPx = offset)
+        }
         frameDetailRow(index, alignTop = true)
+    }
+
+    fun cancelDetailZoneMove() {
+        val move = detailZoneMoveJob
+        detailZoneMoveJob = null
+        movingBetweenDetailZones = false
+        move?.cancel()
     }
 
     fun moveBetweenDetailZones(enteringContent: Boolean, targetIndex: Int, requester: FocusRequester) {
         if (movingBetweenDetailZones) return
         detailRowMoveJob?.cancel()
+        pendingMovieShelfAdvance = false
         movingBetweenDetailZones = true
         if (!isSeries) {
             movieDetailScrollZone = if (enteringContent) DetailScrollZone.ENTERING_CONTENT
                 else DetailScrollZone.EXITING_TO_HERO
         }
-        coroutineScope.launch {
+        val move = coroutineScope.launch(start = CoroutineStart.LAZY) {
             try {
-                withFrameNanos { }
+                if (isSeries || !enteringContent) withFrameNanos { }
                 val focusInset = with(localDensity) { layout.dp(96).roundToPx() }
                 // Bring-into-view remains suppressed while the spring owns the scroll.
                 scrollWithDetailFocus(targetIndex, requester, minVisiblePx = focusInset) {
                     scrollToDetailZone(enteringContent)
                 }
             } finally {
-                movingBetweenDetailZones = false
-                if (!isSeries) {
-                    movieDetailScrollZone = if (focusedDetailRowKey == null) DetailScrollZone.HERO
-                        else DetailScrollZone.CONTENT
+                if (detailZoneMoveJob === coroutineContext[Job]) {
+                    detailZoneMoveJob = null
+                    movingBetweenDetailZones = false
+                    if (!isSeries) {
+                        movieDetailScrollZone = if (focusedDetailRowKey == null) DetailScrollZone.HERO
+                            else DetailScrollZone.CONTENT
+                    }
                 }
             }
         }
+        detailZoneMoveJob = move
+        move.start()
     }
 
     fun focusDetailHero() = moveBetweenDetailZones(
@@ -2136,6 +2160,30 @@ private fun MetaDetailsContent(
         val targetIndex = if (seasonDownFocusRequester != null) episodesItemIndex else firstShelfIndex
         moveBetweenDetailZones(enteringContent = true, targetIndex = targetIndex, requester = requester)
         return true
+    }
+
+    val nextMovieShelf = shelves.getOrNull(1)?.takeIf {
+        !isSeries && when (shelves.firstOrNull()) {
+            DetailShelf.TRAILERS, DetailShelf.RELATED, DetailShelf.CAST,
+            DetailShelf.COLLECTION, DetailShelf.COMPANIES -> true
+            else -> false
+        }
+    }
+    LaunchedEffect(pendingMovieShelfAdvance, focusedDetailRowKey, movingBetweenDetailZones, nextMovieShelf) {
+        if (!pendingMovieShelfAdvance) return@LaunchedEffect
+        if (nextMovieShelf != null && focusedDetailRowKey == firstMovieContentRowKey) {
+            pendingMovieShelfAdvance = false
+            cancelDetailZoneMove()
+            movieDetailScrollZone = DetailScrollZone.CONTENT
+            focusDetailRow(
+                firstShelfIndex + 1,
+                shelfFocus(nextMovieShelf),
+                trailerRelatedTransition = firstMovieContentRowKey == DetailShelf.TRAILERS.key &&
+                    nextMovieShelf == DetailShelf.RELATED
+            )
+        } else if (!movingBetweenDetailZones) {
+            pendingMovieShelfAdvance = false
+        }
     }
 
     // Match PC's CONTENT_LOGO_REVEAL_DISTANCE: reveal while the hero is still
@@ -2434,6 +2482,14 @@ private fun MetaDetailsContent(
                                 DetailZoneDirection.UP
                             } else {
                                 DetailZoneDirection.DOWN
+                            }
+                            if (native.repeatCount == 0 && movieDetailScrollZone == DetailScrollZone.ENTERING_CONTENT) {
+                                if (direction == DetailZoneDirection.UP) {
+                                    cancelDetailZoneMove()
+                                    focusDetailHero()
+                                    return@onPreviewKeyEvent true
+                                }
+                                if (nextMovieShelf != null) pendingMovieShelfAdvance = true
                             }
                             val zoneAction = resolveDetailZoneAction(
                                 zone = movieDetailScrollZone,
