@@ -105,10 +105,10 @@ fun LoadingOverlay(
         val overlayBrush = remember {
             Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0f to Color(0x4D000000),
-                    0.35f to Color(0x99000000),
-                    0.7f to Color(0xCC000000),
-                    1f to Color(0xE6000000)
+                    0f to Color.Black.copy(alpha = 0.25f),
+                    0.35f to Color.Black.copy(alpha = 0.52f),
+                    0.7f to Color.Black.copy(alpha = 0.72f),
+                    1f to Color.Black.copy(alpha = 0.84f)
                 )
             )
         }

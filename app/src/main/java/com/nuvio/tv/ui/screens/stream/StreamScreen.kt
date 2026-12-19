@@ -10,7 +10,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,7 +56,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.ContentScale
@@ -404,12 +402,11 @@ fun StreamScreen(
     val pickerHaze = streamHazeState.takeIf { backdrop != null && uiState.autoPlayDecided && !showOverlay }
 
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().background(NuvioTheme.colors.Background)
     ) {
         // Full screen backdrop
         StreamBackdrop(
             backdrop = backdrop,
-            isLoading = uiState.isLoading,
             hazeState = pickerHaze
         )
 
@@ -560,8 +557,8 @@ fun StreamScreen(
 @Composable
 internal fun StreamBackdrop(
     backdrop: String?,
-    isLoading: Boolean,
-    hazeState: HazeState? = null
+    hazeState: HazeState? = null,
+    imageAlpha: Float = 0.7f
 ) {
     val context = LocalContext.current
     val backgroundColor = NuvioTheme.colors.Background
@@ -573,12 +570,6 @@ internal fun StreamBackdrop(
                 .build()
         }
     }
-    val imageAlpha by animateFloatAsState(
-        targetValue = if (isLoading) 0.7f else 0.5f,
-        animationSpec = tween(500),
-        label = "backdrop_image_alpha"
-    )
-
     Box(modifier = Modifier.fillMaxSize()) {
         // Backdrop image
         if (backdropModel != null) {
@@ -587,8 +578,8 @@ internal fun StreamBackdrop(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = imageAlpha }
                     .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
+                alpha = imageAlpha,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopEnd
             )

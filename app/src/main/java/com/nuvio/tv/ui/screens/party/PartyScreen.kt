@@ -119,7 +119,7 @@ fun PartyScreen(
             animationSpec = tween(NuvioMotion.tokens.durations.hero),
             label = "partyBackdrop",
         ) { image ->
-            if (image != null) StreamBackdrop(backdrop = image, isLoading = false)
+            if (image != null) StreamBackdrop(backdrop = image, imageAlpha = 0.5f)
         }
         SettingsStandaloneScaffold(
             title = stringResource(R.string.party_title),
