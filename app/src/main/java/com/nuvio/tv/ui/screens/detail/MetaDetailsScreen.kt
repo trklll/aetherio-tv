@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
+
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
@@ -14,6 +16,7 @@ import kotlin.math.roundToInt
 import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -1513,7 +1516,7 @@ private fun MetaDetailsContent(
     val detailPageBringIntoViewSpec = remember(meta.id) {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
-            override val scrollAnimationSpec = detailFocusScrollAnimation
+            override val scrollAnimationSpec = verticalFocusScrollAnimation
 
             override fun calculateScrollDistance(
                 offset: Float,
@@ -1986,7 +1989,8 @@ private fun MetaDetailsContent(
     suspend fun frameDetailRow(
         index: Int,
         alignTop: Boolean = false,
-        preferBottom: Boolean = false
+        preferBottom: Boolean = false,
+        animationSpec: AnimationSpec<Float> = verticalFocusScrollAnimation
     ) {
         val layoutInfo = listState.layoutInfo
         val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
@@ -2011,7 +2015,7 @@ private fun MetaDetailsContent(
             preferBottom && rowSize > viewportSize -> (offset + rowSize - viewportSize).toFloat()
             else -> detailScrollDistanceToFit(offset.toFloat(), rowSize.toFloat(), viewportSize.toFloat())
         }
-        if (distance.roundToInt() != 0) listState.animateScrollBy(distance, detailFocusScrollAnimation)
+        if (distance.roundToInt() != 0) listState.animateScrollBy(distance, animationSpec)
     }
 
     suspend fun scrollWithDetailFocus(
@@ -2077,7 +2081,11 @@ private fun MetaDetailsContent(
     }
 
     suspend fun scrollToDetailZone(enteringContent: Boolean) =
-        frameDetailRow(if (enteringContent) DETAIL_CONTENT_HEADER_INDEX else 0, alignTop = true)
+        frameDetailRow(
+            if (enteringContent) DETAIL_CONTENT_HEADER_INDEX else 0,
+            alignTop = true,
+            animationSpec = detailZoneScrollAnimation
+        )
 
     fun cancelDetailZoneMove() {
         val move = detailZoneMoveJob
@@ -2259,7 +2267,7 @@ private fun MetaDetailsContent(
 
     LaunchedEffect(commentsEntryFocusToken, shouldShowCommentsSection, commentsItemIndex) {
         if (commentsEntryFocusToken <= 0 || !shouldShowCommentsSection) return@LaunchedEffect
-        listState.animateScrollToItem(commentsItemIndex)
+        frameDetailRow(commentsItemIndex)
     }
 
     LaunchedEffect(
