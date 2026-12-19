@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.State
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -1399,7 +1400,10 @@ private fun MetaDetailsContent(
         }
     }
     val nestedPrefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 2) }
-    val listState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
+    val detailCacheWindow = remember {
+        LazyLayoutCacheWindow(aheadFraction = 0.35f, behindFraction = 0.35f)
+    }
+    val listState = rememberLazyListState(cacheWindow = detailCacheWindow)
     val castRowListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     val moreLikeThisListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
     val trailerListState = rememberLazyListState(prefetchStrategy = nestedPrefetchStrategy)
@@ -1524,7 +1528,7 @@ private fun MetaDetailsContent(
         }
     }
     var lastDetailDpadKey by rememberSaveable(meta.id) { mutableIntStateOf(0) }
-    val detailRowStayVerticalResponder = remember(lastDetailDpadKey, pendingRestoreType) {
+    val detailRowStayVerticalResponder = remember(meta.id) {
         object : BringIntoViewResponder {
             override fun calculateRectForParent(localRect: Rect): Rect {
                 val stayVertical = pendingRestoreType == RestoreTarget.EPISODE ||
@@ -2478,7 +2482,7 @@ private fun MetaDetailsContent(
                             val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
                             val targetIndex = shelfIndex + if (up) -1 else 1
                             val target = shelves.getOrNull(targetIndex)
-                            if (!isSeries && up && shelfIndex == 1 && target != null) {
+                            if (!showEpisodesRow && up && shelfIndex == 1 && target != null) {
                                 focusDetailRow(
                                     firstShelfIndex,
                                     shelfFocus(target),
