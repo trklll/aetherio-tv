@@ -49,12 +49,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -66,7 +66,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -80,7 +79,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -264,16 +262,16 @@ private fun SearchLayout(
     }
     val hasResults = panelTitles.isNotEmpty() || panelPeople.isNotEmpty()
     val keyboardWidth = 512.dp * scale
+    val panelStart = if (keyboardVisible) keyboardWidth else 0.dp
     val keyboardSpace = animateDpAsState(
-        if (keyboardVisible) keyboardWidth else 0.dp,
+        panelStart,
         tween(360, easing = CubicBezierEasing(0.20f, 0.48f, 0.34f, 1f)),
         label = "Search keyboard width"
     )
     val keyboardOnScreen by remember { derivedStateOf { keyboardSpace.value > 0.dp } }
     // Reserve the two screen margins and the two gaps between the three columns.
-    val wideCardWidth = {
-        ((viewportWidth - keyboardSpace.value - 240.dp * scale) / 3).coerceIn(0.dp, 560.dp * scale)
-    }
+    val wideCardWidth = ((viewportWidth - panelStart - 240.dp * scale) / 3)
+        .coerceIn(0.dp, 560.dp * scale)
     val resultCards = remember(panelPeople, panelTitles) {
         panelPeople.map { ResultCard(person = it) } + panelTitles.map { ResultCard(title = it) }
     }
@@ -408,53 +406,49 @@ private fun SearchLayout(
                 weight = FontWeight.Bold, tracking = -0.015f, lineHeight = 1.1f
             )
         }
-        Row(Modifier.fillMaxWidth().weight(1f)) {
-            Box(
-                Modifier.clipToBounds().layout { measurable, constraints ->
-                    // Keep the keys measured at their normal size while the side panel moves.
-                    val keyboard = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
-                    layout(keyboardSpace.value.roundToPx(), keyboard.height) {
-                        keyboard.placeRelative(0, 0)
-                    }
-                }
-            ) {
-                if (keyboardVisible || keyboardOnScreen) {
-                    BigPictureKeyboard(
-                        mode = keyboardMode,
-                        scale = scale,
-                        enabled = keyboardVisible,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = (keyboardSpace.value / keyboardWidth).coerceIn(0f, 1f)
-                            translationX = -26.dp.toPx() * scale * (1f - alpha)
-                        },
-                        focusFor = { id ->
-                            val requester = Modifier.focusRequester(keyboardFocus.getValue(id))
-                            if (keyboardVisible && id == returnKey) Modifier.focusRequester(contentFocus).then(requester)
-                            else requester
-                        },
-                        onFocus = { lastKey = it },
-                        onRightEdge = {
-                            if (query.isEmpty()) recentFocus.requestFocusSafely()
-                            else if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
-                            else if (hasResults && resultFocus.requestFocusSafely()) {
-                                keyboardVisible = false
-                                true
-                            } else tabFocus.getValue(tab).requestFocusSafely()
-                        },
-                        onModeChange = { mode ->
-                            if (mode != keyboardMode) {
-                                keyboardMode = mode
-                                pendingFocus = mode.label
-                            }
-                        },
-                        onCharacter = { if (it == ' ') addSpace() else editQuery(rawQuery + it) },
-                        onDelete = { editQuery(rawQuery.dropLast(1)) },
-                        onClear = { editQuery("") }
-                    )
-                }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (keyboardVisible || keyboardOnScreen) {
+                BigPictureKeyboard(
+                    mode = keyboardMode,
+                    scale = scale,
+                    enabled = keyboardVisible,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = (keyboardSpace.value / keyboardWidth).coerceIn(0f, 1f)
+                        translationX = (keyboardSpace.value - keyboardWidth).toPx()
+                    },
+                    focusFor = { id ->
+                        val requester = Modifier.focusRequester(keyboardFocus.getValue(id))
+                        if (keyboardVisible && id == returnKey) Modifier.focusRequester(contentFocus).then(requester)
+                        else requester
+                    },
+                    onFocus = { lastKey = it },
+                    onRightEdge = {
+                        if (query.isEmpty()) recentFocus.requestFocusSafely()
+                        else if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
+                        else if (hasResults && resultFocus.requestFocusSafely()) {
+                            keyboardVisible = false
+                            true
+                        } else tabFocus.getValue(tab).requestFocusSafely()
+                    },
+                    onModeChange = { mode ->
+                        if (mode != keyboardMode) {
+                            keyboardMode = mode
+                            pendingFocus = mode.label
+                        }
+                    },
+                    onCharacter = { if (it == ' ') addSpace() else editQuery(rawQuery + it) },
+                    onDelete = { editQuery(rawQuery.dropLast(1)) },
+                    onClear = { editQuery("") }
+                )
             }
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize().padding(start = panelStart).graphicsLayer {
+                    // Measure at the destination width once; keep the panel's right edge fixed.
+                    val offset = (keyboardSpace.value - panelStart).toPx()
+                    translationX = offset
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    if (size.width > 0f) scaleX = (size.width - offset) / size.width
+                },
                 state = contentScroll,
                 contentPadding = PaddingValues(bottom = 72.dp * scale)
             ) {
@@ -678,7 +672,7 @@ private fun SearchTabs(
 private fun RecentSearches(
     cards: List<ResultCard>,
     scale: Float,
-    cardWidth: () -> Dp,
+    cardWidth: Dp,
     first: FocusRequester,
     restoreId: String?,
     restoreFocus: FocusRequester,
@@ -822,7 +816,7 @@ private data class ResultCard(
 private fun SearchWideCard(
     card: ResultCard,
     scale: Float,
-    width: () -> Dp,
+    width: Dp,
     modifier: Modifier,
     onFocus: () -> Unit,
     onOpen: () -> Unit
@@ -844,7 +838,7 @@ private fun SearchWideCard(
         listOfNotNull(label, genre, year).joinToString(" · ")
     } ?: card.person?.let { personLabel(it) }
     SearchButton(
-        modifier.height(160.dp * scale).searchCardWidth(width), scale, 30, 0f, 0.12f, 1.045f,
+        modifier.size(width, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
         onFocus = onFocus, onClick = onOpen, surface = Color(0xFF404242), mediaDepth = true
     ) {
         Row(
@@ -885,17 +879,11 @@ private fun SearchGridRow(count: Int, scale: Float, card: @Composable (Int) -> U
     }
 }
 
-private fun Modifier.searchCardWidth(width: () -> Dp): Modifier = layout { measurable, constraints ->
-    val px = width().roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth)
-    val card = measurable.measure(constraints.copy(minWidth = px, maxWidth = px))
-    layout(card.width, card.height) { card.placeRelative(0, 0) }
-}
-
 @Composable
-private fun SearchSkeletonCard(scale: Float, cardWidth: () -> Dp) {
+private fun SearchSkeletonCard(scale: Float, cardWidth: Dp) {
     val shape = RoundedCornerShape(18.dp * scale)
     Box(
-        Modifier.height(160.dp * scale).searchCardWidth(cardWidth).clip(shape)
+        Modifier.size(cardWidth, 160.dp * scale).clip(shape)
             .background(Color.White.copy(alpha = 0.08f))
             .cardDepthVisual(shape, edgeStrength = 28f, sheenStrength = 10f, edgeCoverage = 20f)
     )
