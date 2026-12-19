@@ -140,8 +140,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.1.21"
+        versionCode = 23
+        versionName = "0.1.22"
 
         buildConfigField("String", "AETHERIO_API_BASE_URL", buildConfigString(localProperties.getProperty("AETHERIO_API_BASE_URL", AETHERIO_API_PROXY_BASE_URL)))
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")

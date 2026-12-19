@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -1975,17 +1976,32 @@ private fun MetaDetailsContent(
         return offset
     }
 
-    suspend fun frameDetailRow(index: Int, alignTop: Boolean = false, preferBottom: Boolean = false) {
+    val shelfTransition = remember { tween<Float>(400, easing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)) }
+
+    suspend fun frameDetailRow(
+        index: Int,
+        alignTop: Boolean = false,
+        preferBottom: Boolean = false,
+        trailerRelatedTransition: Boolean = false
+    ) {
         val layoutInfo = listState.layoutInfo
         val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
         val offset = row.offset - layoutInfo.viewportStartOffset
         val viewportSize = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
         val distance = when {
             alignTop -> offset.toFloat()
+            trailerRelatedTransition -> {
+                // Keep the tail of the trailer above and reveal the next shelf below the posters.
+                val headingInset = viewportSize * 0.33f - with(localDensity) { layout.rowGap.toPx() }
+                val target = headingInset.coerceIn(0f, (viewportSize - row.size).coerceAtLeast(0).toFloat())
+                offset - target
+            }
             preferBottom && row.size > viewportSize -> (offset + row.size - viewportSize).toFloat()
             else -> detailScrollDistanceToFit(offset.toFloat(), row.size.toFloat(), viewportSize.toFloat())
         }
-        if (distance != 0f) listState.animateScrollBy(distance, verticalFocusScrollAnimation)
+        if (distance != 0f) {
+            listState.animateScrollBy(distance, if (trailerRelatedTransition) shelfTransition else verticalFocusScrollAnimation)
+        }
     }
 
     suspend fun scrollWithDetailFocus(
@@ -2021,7 +2037,8 @@ private fun MetaDetailsContent(
         index: Int,
         requester: FocusRequester,
         showContentHeader: Boolean = false,
-        preferBottom: Boolean = false
+        preferBottom: Boolean = false,
+        trailerRelatedTransition: Boolean = false
     ) {
         if (movingBetweenDetailZones) return
         if (detailRowMoveJob?.isActive == true && detailRowTarget == requester) return
@@ -2032,9 +2049,15 @@ private fun MetaDetailsContent(
                 if (anchor == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == anchor }) {
                     val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == anchor - 1 }
                     val estimate = previous?.let { it.offset + it.size } ?: upwardRowOffset(anchor)
-                    listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
+                    if (trailerRelatedTransition && showContentHeader && estimate != null) {
+                        listState.animateScrollBy(estimate.toFloat(), shelfTransition)
+                    } else {
+                        listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
+                    }
                 }
-                if (anchor != 0) frameDetailRow(anchor, alignTop = showContentHeader, preferBottom = preferBottom)
+                if (anchor != 0) {
+                    frameDetailRow(anchor, showContentHeader, preferBottom, trailerRelatedTransition)
+                }
             }
         }
         detailRowTarget = requester
@@ -2428,7 +2451,8 @@ private fun MetaDetailsContent(
                         if (isVertical && movingBetweenDetailZones) return@onPreviewKeyEvent true
                         if (isVertical && native.repeatCount == 0 && !detailFastScrolling) {
                             val shelfIndex = shelves.indexOfFirst { it.key == focusedDetailRowKey }
-                            val singleRow = when (shelves.getOrNull(shelfIndex)) {
+                            val currentShelf = shelves.getOrNull(shelfIndex)
+                            val singleRow = when (currentShelf) {
                                 DetailShelf.CAST, DetailShelf.RELATED, DetailShelf.COLLECTION,
                                 DetailShelf.TRAILERS, DetailShelf.COMPANIES -> true
                                 else -> false
@@ -2437,11 +2461,20 @@ private fun MetaDetailsContent(
                             val targetIndex = shelfIndex + if (up) -1 else 1
                             val target = shelves.getOrNull(targetIndex)
                             if (!isSeries && up && shelfIndex == 1 && target != null) {
-                                focusDetailRow(firstShelfIndex, shelfFocus(target), showContentHeader = true)
+                                focusDetailRow(
+                                    firstShelfIndex,
+                                    shelfFocus(target),
+                                    showContentHeader = true,
+                                    trailerRelatedTransition = currentShelf == DetailShelf.RELATED && target == DetailShelf.TRAILERS
+                                )
                                 return@onPreviewKeyEvent true
                             }
                             if (singleRow && target != null) {
-                                focusDetailRow(firstShelfIndex + targetIndex, shelfFocus(target))
+                                focusDetailRow(
+                                    firstShelfIndex + targetIndex,
+                                    shelfFocus(target),
+                                    trailerRelatedTransition = currentShelf == DetailShelf.TRAILERS && target == DetailShelf.RELATED
+                                )
                                 return@onPreviewKeyEvent true
                             }
                         }

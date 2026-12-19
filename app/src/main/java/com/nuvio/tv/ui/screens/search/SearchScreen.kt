@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -78,6 +79,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -181,6 +183,7 @@ fun SearchScreen(
                     peopleLoading = peopleLoading,
                     fromCredits = castSources.isNotEmpty(),
                     scale = scale,
+                    viewportWidth = maxWidth,
                     onQueryChange = viewModel::updateBigPictureQuery,
                     onTitleFocused = { viewModel.prefetchMetaOnFocus(it.id, it.apiType) },
                     onOpen = { item ->
@@ -208,6 +211,7 @@ private fun SearchLayout(
     peopleLoading: Boolean,
     fromCredits: Boolean,
     scale: Float,
+    viewportWidth: Dp,
     onQueryChange: (String) -> Unit,
     onTitleFocused: (MetaPreview) -> Unit,
     onOpen: (MetaPreview) -> Unit,
@@ -258,13 +262,16 @@ private fun SearchLayout(
     val hasResults = panelTitles.isNotEmpty() || panelPeople.isNotEmpty()
     val keyboardSpace by animateDpAsState(
         (if (keyboardVisible) 512.dp else 0.dp) * scale,
-        tween(460, easing = { fraction -> 1f - (1f - fraction).let { it * it * it * it } }),
+        tween(400, easing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)),
         label = "Search keyboard width"
     )
     val keyboardOpacity by animateFloatAsState(
         if (keyboardVisible) 1f else 0f,
         tween(160), label = "Search keyboard opacity"
     )
+    // Reserve the two screen margins and the two gaps between the three columns.
+    val wideCardWidth = ((viewportWidth - keyboardSpace - 240.dp * scale) / 3)
+        .coerceIn(0.dp, 560.dp * scale)
 
     fun showKeyboard(keyId: String = returnKey) {
         keyboardVisible = true
@@ -420,6 +427,7 @@ private fun SearchLayout(
                         RecentSearches(
                             cards = recentCards,
                             scale = scale,
+                            cardWidth = wideCardWidth,
                             first = recentFocus,
                             restoreId = resultAnchor,
                             restoreFocus = restoreFocus,
@@ -472,7 +480,7 @@ private fun SearchLayout(
                     )
                     when {
                         (loading && titles.isEmpty() && !hasResults) ||
-                            (tab == SearchTab.Cast && peopleLoading) -> SearchSkeleton(scale)
+                            (tab == SearchTab.Cast && peopleLoading) -> SearchSkeleton(scale, wideCardWidth)
                         failed && titles.isEmpty() && !hasResults && !peopleLoading ->
                             SearchStatus(stringResource(R.string.bp_search_error), scale)
                         !hasResults -> {
@@ -513,7 +521,7 @@ private fun SearchLayout(
                                 val card = cards[index]
                                 key(card.id) {
                                     SearchWideCard(
-                                        card, scale,
+                                        card, scale, wideCardWidth,
                                         resultModifier(index, card.id, resultAnchor, resultFocus, restoreFocus,
                                             allowReturn = index % 3 == 0, onReturn = { showKeyboard() }),
                                         onFocus = {
@@ -626,6 +634,7 @@ private fun SearchTabs(
 private fun RecentSearches(
     cards: List<ResultCard>,
     scale: Float,
+    cardWidth: Dp,
     first: FocusRequester,
     restoreId: String?,
     restoreFocus: FocusRequester,
@@ -646,13 +655,14 @@ private fun RecentSearches(
         weight = FontWeight.Bold, color = Color.White.copy(alpha = 0.58f)
     )
     NuvioLazyRow(
+        modifier = Modifier.padding(end = 48.dp * scale),
         state = list,
-        contentPadding = PaddingValues(end = 80.dp * scale, top = 4.dp * scale, bottom = 22.dp * scale),
+        contentPadding = PaddingValues(end = 32.dp * scale, top = 4.dp * scale, bottom = 22.dp * scale),
         horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
     ) {
         itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
             SearchWideCard(
-                card, scale,
+                card, scale, cardWidth,
                 modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
                 onFocus = onFocus,
                 onOpen = { onOpen(card) }
@@ -768,6 +778,7 @@ private data class ResultCard(
 private fun SearchWideCard(
     card: ResultCard,
     scale: Float,
+    width: Dp,
     modifier: Modifier,
     onFocus: () -> Unit,
     onOpen: () -> Unit
@@ -789,7 +800,7 @@ private fun SearchWideCard(
         listOfNotNull(label, genre, year).joinToString(" · ")
     } ?: card.person?.let { personLabel(it) }
     SearchButton(
-        modifier.size(560.dp * scale, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
+        modifier.size(width, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
         onFocus = onFocus, onClick = onOpen, surface = Color(0xFF404242), mediaDepth = true
     ) {
         Row(
@@ -823,8 +834,7 @@ private fun SearchWideCard(
 @Composable
 private fun SearchGrid(count: Int, scale: Float, card: @Composable (Int) -> Unit) {
     Column(
-        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(1760.dp * scale)
-            .padding(top = 8.dp * scale),
+        Modifier.fillMaxWidth().padding(end = 80.dp * scale, top = 8.dp * scale),
         verticalArrangement = Arrangement.spacedBy(40.dp * scale)
     ) {
         repeat((count + 2) / 3) { row ->
@@ -839,11 +849,11 @@ private fun SearchGrid(count: Int, scale: Float, card: @Composable (Int) -> Unit
 }
 
 @Composable
-private fun SearchSkeleton(scale: Float) {
+private fun SearchSkeleton(scale: Float, cardWidth: Dp) {
     SearchGrid(6, scale) {
         val shape = RoundedCornerShape(18.dp * scale)
         Box(
-            Modifier.size(560.dp * scale, 160.dp * scale).clip(shape)
+            Modifier.size(cardWidth, 160.dp * scale).clip(shape)
                 .background(Color.White.copy(alpha = 0.08f))
                 .cardDepthVisual(shape, edgeStrength = 28f, sheenStrength = 10f, edgeCoverage = 20f)
         )
