@@ -97,6 +97,7 @@ import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.BigPictureKeyboardMode
 import com.nuvio.tv.ui.components.bigPictureKeyboardRows
 import com.nuvio.tv.ui.components.isBigPictureKeyboardCharacter
+import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.cardDepthVisual
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
@@ -244,8 +245,8 @@ private fun SearchLayout(
     val suggestions = remember(titles, query) { bigPictureSuggestions(query, titles) }
     val recentCards = remember(recentTitles, recentQueries) {
         val titleNames = recentTitles.mapTo(mutableSetOf()) { normalizeSearchTitle(it.name) }
-        (recentTitles.map { ResultCard(title = it) } +
-            recentQueries.filterNot { normalizeSearchTitle(it) in titleNames }.map { ResultCard(query = it) }).take(8)
+        recentTitles.map { ResultCard(title = it) } +
+            recentQueries.filterNot { normalizeSearchTitle(it) in titleNames }.map { ResultCard(query = it) }
     }
     val panelTitles = remember(tab, titles) {
         when (tab) {
@@ -269,6 +270,8 @@ private fun SearchLayout(
         label = "Search keyboard width"
     )
     val keyboardOnScreen by remember { derivedStateOf { keyboardSpace.value > 0.dp } }
+    val horizontalInset = 80.dp * scale
+    val panelInset = if (query.isEmpty()) 0.dp else horizontalInset
     // Reserve the two screen margins and the two gaps between the three columns.
     val wideCardWidth = ((viewportWidth - panelStart - 240.dp * scale) / 3)
         .coerceIn(0.dp, 560.dp * scale)
@@ -361,7 +364,7 @@ private fun SearchLayout(
 
     Column(
         Modifier.fillMaxSize()
-            .padding(start = 80.dp * scale, top = 144.dp * scale)
+            .padding(top = 144.dp * scale)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isCtrlPressed || event.isMetaPressed) {
                     return@onPreviewKeyEvent false
@@ -393,7 +396,8 @@ private fun SearchLayout(
             }
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(end = 80.dp * scale, bottom = 44.dp * scale)
+            Modifier.fillMaxWidth()
+                .padding(start = horizontalInset, end = horizontalInset, bottom = 44.dp * scale)
                 .height(77.dp * scale),
             horizontalArrangement = Arrangement.spacedBy(26.dp * scale),
             verticalAlignment = Alignment.CenterVertically
@@ -412,7 +416,7 @@ private fun SearchLayout(
                     mode = keyboardMode,
                     scale = scale,
                     enabled = keyboardVisible,
-                    modifier = Modifier.graphicsLayer {
+                    modifier = Modifier.padding(start = horizontalInset).graphicsLayer {
                         alpha = (keyboardSpace.value / keyboardWidth).coerceIn(0f, 1f)
                         translationX = (keyboardSpace.value - keyboardWidth).toPx()
                     },
@@ -442,7 +446,7 @@ private fun SearchLayout(
                 )
             }
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(start = panelStart).graphicsLayer {
+                modifier = Modifier.fillMaxSize().padding(start = panelInset + panelStart).graphicsLayer {
                     // Measure at the destination width once; keep the panel's right edge fixed.
                     val offset = (keyboardSpace.value - panelStart).toPx()
                     translationX = offset
@@ -458,7 +462,7 @@ private fun SearchLayout(
                             RecentSearches(
                                 cards = recentCards,
                                 scale = scale,
-                                cardWidth = wideCardWidth,
+                                horizontalInset = horizontalInset,
                                 first = recentFocus,
                                 restoreId = resultAnchor,
                                 restoreFocus = restoreFocus,
@@ -672,7 +676,7 @@ private fun SearchTabs(
 private fun RecentSearches(
     cards: List<ResultCard>,
     scale: Float,
-    cardWidth: Dp,
+    horizontalInset: Dp,
     first: FocusRequester,
     restoreId: String?,
     restoreFocus: FocusRequester,
@@ -685,26 +689,30 @@ private fun RecentSearches(
         val index = cards.indexOfFirst { it.id == restoreId }
         if (index >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
     }
-    Spacer(Modifier.padding(end = 80.dp * scale).fillMaxWidth().height(1.dp * scale)
+    Spacer(Modifier.padding(horizontal = horizontalInset).fillMaxWidth().height(1.dp * scale)
         .background(Color.White.copy(alpha = 0.35f)))
     SearchText(
         stringResource(R.string.search_recent_title), 30, scale,
-        Modifier.padding(top = 25.dp * scale, bottom = 10.dp * scale),
+        Modifier.padding(start = horizontalInset, top = 25.dp * scale, bottom = 10.dp * scale),
         weight = FontWeight.Bold, color = Color.White.copy(alpha = 0.58f)
     )
-    NuvioLazyRow(
-        modifier = Modifier.padding(end = 48.dp * scale),
-        state = list,
-        contentPadding = PaddingValues(end = 32.dp * scale, top = 4.dp * scale, bottom = 22.dp * scale),
-        horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
-    ) {
-        itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
-            SearchWideCard(
-                card, scale, cardWidth,
-                modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
-                onFocus = onFocus,
-                onOpen = { onOpen(card) }
-            )
+    CompositionLocalProvider(LocalKeepShelfFocusInsidePadding provides true) {
+        NuvioLazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            state = list,
+            contentPadding = PaddingValues(
+                start = horizontalInset, end = horizontalInset, top = 4.dp * scale, bottom = 22.dp * scale
+            ),
+            horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
+        ) {
+            itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                SearchWideCard(
+                    card, scale, 560.dp * scale,
+                    modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
+                    onFocus = onFocus,
+                    onOpen = { onOpen(card) }
+                )
+            }
         }
     }
 }
