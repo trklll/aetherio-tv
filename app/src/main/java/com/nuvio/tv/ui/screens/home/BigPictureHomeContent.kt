@@ -3,6 +3,7 @@
 package com.nuvio.tv.ui.screens.home
 
 import android.os.Build
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -10,11 +11,13 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -48,6 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -55,10 +61,14 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import androidx.tv.material3.Button
@@ -80,6 +90,7 @@ import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
+import com.nuvio.tv.ui.components.formatRemainingTime
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailMenuItem
@@ -386,7 +397,8 @@ internal fun BigPictureHomeContent(
                         val catalogId = row.catalogId
                         val addonId = row.addonId
                         val type = row.apiType
-                        val chronological = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY || row.key == MODERN_UPCOMING_ROW_KEY
+                        val continueWatchingRow = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY
+                        val chronological = continueWatchingRow || row.key == MODERN_UPCOMING_ROW_KEY
                         val ranked = !chronological && row.title.trimStart().startsWith("Top 10", ignoreCase = true)
                         val horizontal = chronological || (uiState.modernLandscapePostersEnabled && !ranked)
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
@@ -414,7 +426,7 @@ internal fun BigPictureHomeContent(
                             }
                         }
                         val (cardWidth, cardHeight) = when {
-                            row.key == MODERN_CONTINUE_WATCHING_ROW_KEY ->
+                            continueWatchingRow ->
                                 TvMediaRows.COMPACT_LANDSCAPE_WIDTH to TvMediaRows.COMPACT_LANDSCAPE_HEIGHT
                             horizontal -> 510f to 297.6f
                             else -> TvMediaRows.POSTER_WIDTH to TvMediaRows.POSTER_HEIGHT
@@ -431,6 +443,14 @@ internal fun BigPictureHomeContent(
                                 val payload = card.payload
                                 val meta = card.metaPreview
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
+                                val subtitle = if (continueWatchingRow) {
+                                    (watching as? ContinueWatchingItem.NextUp)?.info?.takeUnless { it.hasAired }?.let {
+                                        it.airDateLabel?.let { date -> stringResource(R.string.cw_airs_date, date) }
+                                            ?: stringResource(R.string.cw_upcoming)
+                                    }
+                                } else {
+                                    card.subtitle.takeIf { chronological }
+                                }
                                 val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
                                 var bounds by remember { mutableStateOf<Rect?>(null) }
                                 val artwork = if (watching != null) {
@@ -504,9 +524,9 @@ internal fun BigPictureHomeContent(
                                             artwork = artwork,
                                             title = card.title,
                                             logo = card.heroPreview.logo.takeIf { chronological || (horizontal && uiState.alwaysShowLandscapeClearlogo) },
-                                            subtitle = card.subtitle.takeIf { chronological },
+                                            subtitle = subtitle,
                                             scale = scale,
-                                            progress = (watching as? ContinueWatchingItem.InProgress)?.progress?.progressPercentage,
+                                            continueWatching = watching.takeIf { continueWatchingRow },
                                             rank = (index + 1).takeIf { ranked },
                                             blurArtwork = watching != null && continueWatchingShouldBlur(
                                                 watching, uiState.blurUnwatchedEpisodes, uiState.useEpisodeThumbnailsInCw
@@ -773,7 +793,7 @@ internal fun BigPictureMediaArtwork(
     scale: Float,
     logo: String? = null,
     subtitle: String? = null,
-    progress: Float? = null,
+    continueWatching: ContinueWatchingItem? = null,
     rating: String? = null,
     rank: Int? = null,
     blurArtwork: Boolean = false,
@@ -797,33 +817,36 @@ internal fun BigPictureMediaArtwork(
                 }
             }
         )
-        if (logo != null || subtitle != null || artwork == null || failed) {
+        val showCaption = logo != null || subtitle != null || artwork == null || failed
+        if (showCaption || continueWatching != null) {
+            val shade = if (showCaption) 0.84f else 0.62f
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f))))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = shade))))
                     .padding((18 * scale).dp)
             ) {
-                var logoFailed by remember(logo) { mutableStateOf(false) }
-                if (logo != null && !logoFailed) {
-                    AsyncImage(
-                        logo, null, Modifier.fillMaxWidth(0.57f).height((63 * scale).dp),
-                        contentScale = ContentScale.Inside, alignment = Alignment.BottomStart,
-                        onError = { logoFailed = true }
-                    )
-                } else {
-                    Text(title, color = Color.White, fontSize = (20 * scale).sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                if (showCaption) {
+                    var logoFailed by remember(logo) { mutableStateOf(false) }
+                    if (logo != null && !logoFailed) {
+                        AsyncImage(
+                            logo, null, Modifier.fillMaxWidth(0.57f).height((63 * scale).dp),
+                            contentScale = ContentScale.Inside, alignment = Alignment.BottomStart,
+                            onError = { logoFailed = true }
+                        )
+                    } else {
+                        Text(title, color = Color.White, fontSize = (20 * scale).sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    }
+                    if (subtitle != null) {
+                        Text(
+                            subtitle, color = Color.White.copy(alpha = 0.72f), fontSize = (15 * scale).sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                if (subtitle != null) {
-                    Text(
-                        subtitle, color = Color.White.copy(alpha = 0.72f), fontSize = (15 * scale).sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                if (continueWatching != null) {
+                    if (showCaption) Spacer(Modifier.height((8 * scale).dp))
+                    ContinueWatchingCardProgress(continueWatching, scale)
                 }
-            }
-        }
-        if (progress != null && progress > 0f) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height((5 * scale).dp).background(Color.White.copy(alpha = 0.24f))) {
-                Box(Modifier.fillMaxWidth(progress).height((5 * scale).dp).background(Color.White))
             }
         }
         if (watchedLabel != null) {
@@ -849,6 +872,46 @@ internal fun BigPictureMediaArtwork(
                 ),
                 modifier = Modifier.align(Alignment.TopStart).padding(start = (8 * scale).dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun ContinueWatchingCardProgress(item: ContinueWatchingItem, scale: Float) {
+    val playback = (item as? ContinueWatchingItem.InProgress)?.progress
+    val nextUp = (item as? ContinueWatchingItem.NextUp)?.info
+    val season = playback?.season ?: nextUp?.season
+    val episode = playback?.episode ?: nextUp?.episode
+    val progress = playback?.progressPercentage?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    val label = if (season != null && episode != null) {
+        "S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
+    } else {
+        playback?.takeIf { it.duration > 0 }?.let {
+            val remainingMs = it.duration - it.resolveResumePosition(it.duration)
+            formatRemainingTime(remainingMs, "%dh %dm", "%dm", "<1m")
+        }
+    }
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(
+            Modifier.weight(1f).height((8 * scale).dp)
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+        ) {
+            val corner = CornerRadius(size.height / 2)
+            drawRoundRect(Color.White.copy(alpha = 0.30f), cornerRadius = corner)
+            if (progress > 0f) {
+                val fill = (size.width * progress).coerceAtLeast(size.height).coerceAtMost(size.width)
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.92f),
+                    topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - fill else 0f, 0f),
+                    size = Size(fill, size.height),
+                    cornerRadius = corner
+                )
+            }
+        }
+        if (label != null) {
+            Spacer(Modifier.width((14 * scale).dp))
+            Text(label, color = Color.White, fontSize = (21 * scale).sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
