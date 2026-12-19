@@ -27,19 +27,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +49,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -66,6 +66,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -226,6 +228,7 @@ private fun SearchLayout(
     var resultAnchor by remember { mutableStateOf(openedResult) }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
     var pendingSuggestion by remember { mutableStateOf<String?>(null) }
+    var pendingTabFocus by remember { mutableStateOf(false) }
     val tabFocus = remember { SearchTab.entries.associateWith { FocusRequester() } }
     val keyboardFocus = remember {
         (bigPictureKeyboardRows(BigPictureKeyboardMode.Lowercase) + bigPictureKeyboardRows(BigPictureKeyboardMode.Numeric))
@@ -238,7 +241,7 @@ private fun SearchLayout(
     val restoreFocus = remember { FocusRequester() }
     val suggestionFocus = remember { FocusRequester() }
     val contentFocus = LocalContentFocusRequester.current
-    val contentScroll = rememberScrollState()
+    val contentScroll = rememberLazyListState()
     val returnKey = validSearchKeyboardKey(keyboardMode, lastKey)
     val suggestions = remember(titles, query) { bigPictureSuggestions(query, titles) }
     val recentCards = remember(recentTitles, recentQueries) {
@@ -260,18 +263,20 @@ private fun SearchLayout(
         else -> emptyList()
     }
     val hasResults = panelTitles.isNotEmpty() || panelPeople.isNotEmpty()
-    val keyboardSpace by animateDpAsState(
-        (if (keyboardVisible) 512.dp else 0.dp) * scale,
-        tween(400, easing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)),
+    val keyboardWidth = 512.dp * scale
+    val keyboardSpace = animateDpAsState(
+        if (keyboardVisible) keyboardWidth else 0.dp,
+        tween(360, easing = CubicBezierEasing(0.20f, 0.48f, 0.34f, 1f)),
         label = "Search keyboard width"
     )
-    val keyboardOpacity by animateFloatAsState(
-        if (keyboardVisible) 1f else 0f,
-        tween(160), label = "Search keyboard opacity"
-    )
+    val keyboardOnScreen by remember { derivedStateOf { keyboardSpace.value > 0.dp } }
     // Reserve the two screen margins and the two gaps between the three columns.
-    val wideCardWidth = ((viewportWidth - keyboardSpace - 240.dp * scale) / 3)
-        .coerceIn(0.dp, 560.dp * scale)
+    val wideCardWidth = {
+        ((viewportWidth - keyboardSpace.value - 240.dp * scale) / 3).coerceIn(0.dp, 560.dp * scale)
+    }
+    val resultCards = remember(panelPeople, panelTitles) {
+        panelPeople.map { ResultCard(person = it) } + panelTitles.map { ResultCard(title = it) }
+    }
 
     fun showKeyboard(keyId: String = returnKey) {
         keyboardVisible = true
@@ -280,9 +285,13 @@ private fun SearchLayout(
 
     BackHandler(enabled = !keyboardVisible && query.isNotEmpty()) { showKeyboard() }
 
+    fun focusCurrentTab() {
+        pendingTabFocus = !tabFocus.getValue(tab).requestFocusSafely()
+    }
+
     fun editQuery(value: String) {
         if (!keyboardVisible) {
-            if (value.isBlank()) showKeyboard() else tabFocus.getValue(tab).requestFocusSafely()
+            if (value.isBlank()) showKeyboard() else focusCurrentTab()
         }
         onQueryChange(value)
     }
@@ -293,7 +302,7 @@ private fun SearchLayout(
 
     fun changeTab(delta: Int) {
         tab = SearchTab.entries[(tab.ordinal + delta + SearchTab.entries.size) % SearchTab.entries.size]
-        tabFocus.getValue(tab).requestFocusSafely()
+        focusCurrentTab()
     }
 
     LaunchedEffect(Unit) {
@@ -306,10 +315,15 @@ private fun SearchLayout(
         }
     }
     LaunchedEffect(keyboardVisible) {
-        if (keyboardVisible && resultAnchor == null) contentScroll.scrollTo(0)
+        if (keyboardVisible && resultAnchor == null) contentScroll.scrollToItem(0)
     }
-    LaunchedEffect(query, tab) {
-        if (resultAnchor == null && pendingSuggestion == null) contentScroll.scrollTo(0)
+    LaunchedEffect(query, tab, pendingTabFocus) {
+        if (resultAnchor == null && pendingSuggestion == null) contentScroll.scrollToItem(0)
+        if (pendingTabFocus) {
+            withFrameNanos { }
+            tabFocus.getValue(tab).requestFocusSafely()
+            pendingTabFocus = false
+        }
     }
     LaunchedEffect(pendingFocus, keyboardMode) {
         val target = pendingFocus ?: return@LaunchedEffect
@@ -318,7 +332,18 @@ private fun SearchLayout(
         pendingFocus = null
     }
     LaunchedEffect(resultAnchor, panelTitles, panelPeople, recentCards, loading, peopleLoading) {
-        if (resultAnchor == null) return@LaunchedEffect
+        val anchor = resultAnchor ?: return@LaunchedEffect
+        if (query.isNotEmpty()) {
+            val index = resultCards.indexOfFirst { it.id == anchor }
+            val row = when {
+                tab == SearchTab.Top || tab == SearchTab.Cast -> index.takeIf { it >= 0 }?.let { 1 + it / 3 }
+                panelTitles.any { it.searchKey() == anchor } -> 1
+                else -> null
+            }
+            if (row != null && contentScroll.layoutInfo.visibleItemsInfo.none { it.index == row }) {
+                contentScroll.scrollToItem(row)
+            }
+        }
         repeat(2) { withFrameNanos { } }
         if (restoreFocus.requestFocusSafely() || (!loading && !peopleLoading)) {
             resultAnchor = null
@@ -384,17 +409,24 @@ private fun SearchLayout(
             )
         }
         Row(Modifier.fillMaxWidth().weight(1f)) {
-            Box(Modifier.width(keyboardSpace).clip(RoundedCornerShape(0.dp))) {
-                if (keyboardVisible || keyboardOpacity > 0f) {
+            Box(
+                Modifier.clipToBounds().layout { measurable, constraints ->
+                    // Keep the keys measured at their normal size while the side panel moves.
+                    val keyboard = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                    layout(keyboardSpace.value.roundToPx(), keyboard.height) {
+                        keyboard.placeRelative(0, 0)
+                    }
+                }
+            ) {
+                if (keyboardVisible || keyboardOnScreen) {
                     BigPictureKeyboard(
                         mode = keyboardMode,
                         scale = scale,
                         enabled = keyboardVisible,
-                        modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
-                            .graphicsLayer {
-                                alpha = keyboardOpacity
-                                translationX = -26.dp.toPx() * scale * (1f - keyboardOpacity)
-                            },
+                        modifier = Modifier.graphicsLayer {
+                            alpha = (keyboardSpace.value / keyboardWidth).coerceIn(0f, 1f)
+                            translationX = -26.dp.toPx() * scale * (1f - alpha)
+                        },
                         focusFor = { id ->
                             val requester = Modifier.focusRequester(keyboardFocus.getValue(id))
                             if (keyboardVisible && id == returnKey) Modifier.focusRequester(contentFocus).then(requester)
@@ -421,69 +453,79 @@ private fun SearchLayout(
                     )
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(contentScroll).padding(bottom = 72.dp * scale)) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                state = contentScroll,
+                contentPadding = PaddingValues(bottom = 72.dp * scale)
+            ) {
                 if (query.isEmpty()) {
                     if (recentCards.isNotEmpty()) {
-                        RecentSearches(
-                            cards = recentCards,
-                            scale = scale,
-                            cardWidth = wideCardWidth,
-                            first = recentFocus,
-                            restoreId = resultAnchor,
-                            restoreFocus = restoreFocus,
-                            onReturn = { showKeyboard() },
-                            onFocus = { keyboardVisible = false },
-                            onOpen = { card ->
-                                if (card.title != null) {
-                                    openedResult = card.id
-                                    onOpen(card.title)
-                                } else {
-                                    editQuery(requireNotNull(card.query))
-                                    showKeyboard()
+                        item(key = "recent") {
+                            RecentSearches(
+                                cards = recentCards,
+                                scale = scale,
+                                cardWidth = wideCardWidth,
+                                first = recentFocus,
+                                restoreId = resultAnchor,
+                                restoreFocus = restoreFocus,
+                                onReturn = { showKeyboard() },
+                                onFocus = { keyboardVisible = false },
+                                onOpen = { card ->
+                                    if (card.title != null) {
+                                        openedResult = card.id
+                                        onOpen(card.title)
+                                    } else {
+                                        editQuery(requireNotNull(card.query))
+                                        showKeyboard()
+                                    }
                                 }
+                            )
+                        }
+                    }
+                } else {
+                    item(key = "search_header") {
+                        if (suggestions.isNotEmpty()) {
+                            Suggestions(
+                                suggestions, query, scale, suggestionFocus,
+                                onReturn = { showKeyboard() },
+                                onFocus = { keyboardVisible = false },
+                                onDown = { tabFocus.getValue(tab).requestFocusSafely() }
+                            ) {
+                                tabFocus.getValue(tab).requestFocusSafely()
+                                keyboardVisible = false
+                                pendingSuggestion = it.trim()
+                                onQueryChange(it)
+                            }
+                            Spacer(Modifier.height(44.dp * scale))
+                        }
+                        SearchTabs(
+                            tab, tabFocus, scale,
+                            fallback = if (!keyboardVisible) contentFocus else null,
+                            onSelect = { tab = it },
+                            onLeft = {
+                                showKeyboard()
+                                true
+                            },
+                            onDown = {
+                                if (hasResults && resultFocus.requestFocusSafely()) {
+                                    keyboardVisible = false
+                                    true
+                                } else false
+                            },
+                            onUp = {
+                                if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
+                                else { showKeyboard(); true }
                             }
                         )
                     }
-                } else {
-                    if (suggestions.isNotEmpty()) {
-                        Suggestions(
-                            suggestions, query, scale, suggestionFocus,
-                            onReturn = { showKeyboard() },
-                            onFocus = { keyboardVisible = false },
-                            onDown = { tabFocus.getValue(tab).requestFocusSafely() }
-                        ) {
-                            tabFocus.getValue(tab).requestFocusSafely()
-                            keyboardVisible = false
-                            pendingSuggestion = it.trim()
-                            onQueryChange(it)
-                        }
-                        Spacer(Modifier.height(44.dp * scale))
-                    }
-                    SearchTabs(
-                        tab, tabFocus, scale,
-                        fallback = if (!keyboardVisible) contentFocus else null,
-                        onSelect = { tab = it },
-                        onLeft = {
-                            showKeyboard()
-                            true
-                        },
-                        onDown = {
-                            if (hasResults && resultFocus.requestFocusSafely()) {
-                                keyboardVisible = false
-                                true
-                            } else false
-                        },
-                        onUp = {
-                            if (suggestions.isNotEmpty() && suggestionFocus.requestFocusSafely()) true
-                            else { showKeyboard(); true }
-                        }
-                    )
                     when {
                         (loading && titles.isEmpty() && !hasResults) ||
-                            (tab == SearchTab.Cast && peopleLoading) -> SearchSkeleton(scale, wideCardWidth)
+                            (tab == SearchTab.Cast && peopleLoading) -> items(2) {
+                            SearchGridRow(3, scale) { SearchSkeletonCard(scale, wideCardWidth) }
+                        }
                         failed && titles.isEmpty() && !hasResults && !peopleLoading ->
-                            SearchStatus(stringResource(R.string.bp_search_error), scale)
-                        !hasResults -> {
+                            item { SearchStatus(stringResource(R.string.bp_search_error), scale) }
+                        !hasResults -> item {
                             val message = when (tab) {
                                 SearchTab.Top -> stringResource(R.string.bp_search_empty, query)
                                 SearchTab.Movies -> stringResource(R.string.bp_search_empty_movies, query)
@@ -495,7 +537,7 @@ private fun SearchLayout(
                             SearchStatus(message, scale)
                         }
                         tab == SearchTab.Movies || tab == SearchTab.Series -> {
-                            key(tab) {
+                            item(key = tab) {
                                 SearchPosters(
                                     titles = panelTitles,
                                     scale = scale,
@@ -515,25 +557,27 @@ private fun SearchLayout(
                             }
                         }
                         else -> {
-                            val cards = panelPeople.map { ResultCard(person = it) } +
-                                panelTitles.map { ResultCard(title = it) }
-                            SearchGrid(cards.size, scale) { index ->
-                                val card = cards[index]
-                                key(card.id) {
-                                    SearchWideCard(
-                                        card, scale, wideCardWidth,
-                                        resultModifier(index, card.id, resultAnchor, resultFocus, restoreFocus,
-                                            allowReturn = index % 3 == 0, onReturn = { showKeyboard() }),
-                                        onFocus = {
-                                            keyboardVisible = false
-                                            card.title?.let(onTitleFocused)
-                                        },
-                                        onOpen = {
-                                            openedResult = card.id
-                                            card.title?.let(onOpen)
-                                            card.person?.let(onPerson)
-                                        }
-                                    )
+                            items((resultCards.size + 2) / 3) { row ->
+                                val first = row * 3
+                                SearchGridRow(minOf(3, resultCards.size - first), scale) { column ->
+                                    val index = first + column
+                                    val card = resultCards[index]
+                                    key(card.id) {
+                                        SearchWideCard(
+                                            card, scale, wideCardWidth,
+                                            resultModifier(index, card.id, resultAnchor, resultFocus, restoreFocus,
+                                                allowReturn = index % 3 == 0, onReturn = { showKeyboard() }),
+                                            onFocus = {
+                                                keyboardVisible = false
+                                                card.title?.let(onTitleFocused)
+                                            },
+                                            onOpen = {
+                                                openedResult = card.id
+                                                card.title?.let(onOpen)
+                                                card.person?.let(onPerson)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -634,7 +678,7 @@ private fun SearchTabs(
 private fun RecentSearches(
     cards: List<ResultCard>,
     scale: Float,
-    cardWidth: Dp,
+    cardWidth: () -> Dp,
     first: FocusRequester,
     restoreId: String?,
     restoreFocus: FocusRequester,
@@ -778,7 +822,7 @@ private data class ResultCard(
 private fun SearchWideCard(
     card: ResultCard,
     scale: Float,
-    width: Dp,
+    width: () -> Dp,
     modifier: Modifier,
     onFocus: () -> Unit,
     onOpen: () -> Unit
@@ -800,7 +844,7 @@ private fun SearchWideCard(
         listOfNotNull(label, genre, year).joinToString(" · ")
     } ?: card.person?.let { personLabel(it) }
     SearchButton(
-        modifier.size(width, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
+        modifier.height(160.dp * scale).searchCardWidth(width), scale, 30, 0f, 0.12f, 1.045f,
         onFocus = onFocus, onClick = onOpen, surface = Color(0xFF404242), mediaDepth = true
     ) {
         Row(
@@ -832,32 +876,29 @@ private fun SearchWideCard(
 }
 
 @Composable
-private fun SearchGrid(count: Int, scale: Float, card: @Composable (Int) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(end = 80.dp * scale, top = 8.dp * scale),
-        verticalArrangement = Arrangement.spacedBy(40.dp * scale)
+private fun SearchGridRow(count: Int, scale: Float, card: @Composable (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(end = 80.dp * scale, top = 8.dp * scale, bottom = 32.dp * scale),
+        horizontalArrangement = Arrangement.spacedBy(40.dp * scale)
     ) {
-        repeat((count + 2) / 3) { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp * scale)) {
-                repeat(3) { column ->
-                    val index = row * 3 + column
-                    if (index < count) card(index)
-                }
-            }
-        }
+        repeat(count) { card(it) }
     }
 }
 
+private fun Modifier.searchCardWidth(width: () -> Dp): Modifier = layout { measurable, constraints ->
+    val px = width().roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth)
+    val card = measurable.measure(constraints.copy(minWidth = px, maxWidth = px))
+    layout(card.width, card.height) { card.placeRelative(0, 0) }
+}
+
 @Composable
-private fun SearchSkeleton(scale: Float, cardWidth: Dp) {
-    SearchGrid(6, scale) {
-        val shape = RoundedCornerShape(18.dp * scale)
-        Box(
-            Modifier.size(cardWidth, 160.dp * scale).clip(shape)
-                .background(Color.White.copy(alpha = 0.08f))
-                .cardDepthVisual(shape, edgeStrength = 28f, sheenStrength = 10f, edgeCoverage = 20f)
-        )
-    }
+private fun SearchSkeletonCard(scale: Float, cardWidth: () -> Dp) {
+    val shape = RoundedCornerShape(18.dp * scale)
+    Box(
+        Modifier.height(160.dp * scale).searchCardWidth(cardWidth).clip(shape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .cardDepthVisual(shape, edgeStrength = 28f, sheenStrength = 10f, edgeCoverage = 20f)
+    )
 }
 
 @Composable

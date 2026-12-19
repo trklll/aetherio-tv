@@ -1976,7 +1976,9 @@ private fun MetaDetailsContent(
         return offset
     }
 
-    val shelfTransition = remember { tween<Float>(400, easing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)) }
+    val shelfTransition = remember {
+        tween<Float>(640, easing = CubicBezierEasing(0.16f, 0.36f, 0.28f, 1f))
+    }
 
     suspend fun frameDetailRow(
         index: Int,
@@ -1985,19 +1987,21 @@ private fun MetaDetailsContent(
         trailerRelatedTransition: Boolean = false
     ) {
         val layoutInfo = listState.layoutInfo
-        val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-        val offset = row.offset - layoutInfo.viewportStartOffset
+        val row = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        val rowOffset = row?.offset ?: if (trailerRelatedTransition) upwardRowOffset(index) else null
+        val offset = (rowOffset ?: return) - layoutInfo.viewportStartOffset
+        val rowSize = row?.size ?: rowHeights[index] ?: 0
         val viewportSize = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
         val distance = when {
             alignTop -> offset.toFloat()
             trailerRelatedTransition -> {
                 // Keep the tail of the trailer above and reveal the next shelf below the posters.
                 val headingInset = viewportSize * 0.33f - with(localDensity) { layout.rowGap.toPx() }
-                val target = headingInset.coerceIn(0f, (viewportSize - row.size).coerceAtLeast(0).toFloat())
+                val target = headingInset.coerceIn(0f, (viewportSize - rowSize).coerceAtLeast(0).toFloat())
                 offset - target
             }
-            preferBottom && row.size > viewportSize -> (offset + row.size - viewportSize).toFloat()
-            else -> detailScrollDistanceToFit(offset.toFloat(), row.size.toFloat(), viewportSize.toFloat())
+            preferBottom && rowSize > viewportSize -> (offset + rowSize - viewportSize).toFloat()
+            else -> detailScrollDistanceToFit(offset.toFloat(), rowSize.toFloat(), viewportSize.toFloat())
         }
         if (distance != 0f) {
             listState.animateScrollBy(distance, if (trailerRelatedTransition) shelfTransition else verticalFocusScrollAnimation)
@@ -2046,14 +2050,12 @@ private fun MetaDetailsContent(
         val move = coroutineScope.launch(start = CoroutineStart.LAZY) {
             scrollWithDetailFocus(index, requester) {
                 val anchor = if (showContentHeader) DETAIL_CONTENT_HEADER_INDEX else index
-                if (anchor == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == anchor }) {
+                if (anchor == 0 || (listState.layoutInfo.visibleItemsInfo.none { it.index == anchor } &&
+                            (!trailerRelatedTransition || upwardRowOffset(anchor) == null))
+                ) {
                     val previous = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == anchor - 1 }
                     val estimate = previous?.let { it.offset + it.size } ?: upwardRowOffset(anchor)
-                    if (trailerRelatedTransition && showContentHeader && estimate != null) {
-                        listState.animateScrollBy(estimate.toFloat(), shelfTransition)
-                    } else {
-                        listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
-                    }
+                    listState.animateContentRowTo(anchor, offscreenOffsetPx = estimate)
                 }
                 if (anchor != 0) {
                     frameDetailRow(anchor, showContentHeader, preferBottom, trailerRelatedTransition)
