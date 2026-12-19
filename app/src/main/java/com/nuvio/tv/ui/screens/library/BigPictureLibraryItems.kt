@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.library
 
+import com.nuvio.tv.core.poster.CustomPosterUrlResolver
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.WatchedItem
@@ -15,7 +16,8 @@ internal data class BigPictureLibraryItem(
     val watched: Boolean,
     val genres: List<String> = emptyList(),
     val addonUrl: String? = null,
-    val rating: Int? = null
+    val rating: Int? = null,
+    val fallbackPoster: String? = null
 ) {
     val key get() = "${libraryType(type)}:$id"
     val category get() = libraryType(type)
@@ -41,7 +43,8 @@ internal fun buildBigPictureLibrary(
             addedAt = maxOf(item.addedAt, previous.addedAt),
             watched = item.watched || previous.watched,
             genres = item.genres.ifEmpty { previous.genres },
-            addonUrl = item.addonUrl ?: previous.addonUrl
+            addonUrl = item.addonUrl ?: previous.addonUrl,
+            fallbackPoster = item.fallbackPoster ?: previous.fallbackPoster
         )
     }
 
@@ -66,10 +69,28 @@ internal fun buildBigPictureLibrary(
             entry.id in completeSeries || entry.listKeys.any {
                 it.substringAfterLast(':') in setOf("watched", "completed")
             },
-            entry.genres, entry.addonBaseUrl
+            entry.genres, entry.addonBaseUrl,
+            fallbackPoster = entry.rawPosterUrl
         ))
     }
     return items.values.toList()
+}
+
+internal fun BigPictureLibraryItem.withCustomPosterUrl(pattern: String): BigPictureLibraryItem {
+    val originalPoster = fallbackPoster ?: poster
+    if (pattern.isBlank()) {
+        return if (fallbackPoster == null) this else copy(poster = originalPoster, fallbackPoster = null)
+    }
+    val resolvedPoster = CustomPosterUrlResolver.resolve(
+        pattern = pattern,
+        ids = CustomPosterUrlResolver.extractIds(id),
+        type = libraryType(type)
+    ) ?: return if (fallbackPoster == null) this else copy(poster = originalPoster, fallbackPoster = null)
+
+    return copy(
+        poster = resolvedPoster,
+        fallbackPoster = originalPoster
+    )
 }
 
 internal enum class BigPictureLibrarySort {

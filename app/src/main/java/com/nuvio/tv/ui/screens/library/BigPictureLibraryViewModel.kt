@@ -3,7 +3,11 @@ package com.nuvio.tv.ui.screens.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.data.local.DetailCustomizationStore
+import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.WatchedSeriesStateHolder
+import com.nuvio.tv.core.poster.CustomPosterScreen
+import com.nuvio.tv.core.poster.SharedSpatialPosters
+import com.nuvio.tv.core.poster.patternForScreen
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.LibraryRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
@@ -14,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -45,23 +48,45 @@ internal class BigPictureLibraryViewModel @Inject constructor(
     progress: WatchProgressRepository,
     watchedSeries: WatchedSeriesStateHolder,
     customization: DetailCustomizationStore,
+    layoutPreferences: LayoutPreferenceDataStore,
     addons: AddonRepository,
     private val catalogs: BigPictureLibraryCatalogs
 ) : ViewModel() {
-    val items = combine(
+    private val libraryPosterPattern = combine(
+        layoutPreferences.customPosterUrlPattern,
+        layoutPreferences.customPosterEnabledScreens
+    ) { pattern, enabledScreens ->
+        patternForScreen(pattern, CustomPosterScreen.LIBRARY, enabledScreens)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        patternForScreen(
+            SharedSpatialPosters.DEFAULT_POSTER_PATTERN,
+            CustomPosterScreen.LIBRARY,
+            CustomPosterScreen.DEFAULT
+        )
+    )
+
+    private val sourceItems = combine(
         library.libraryItems, progress.allProgress, progress.watchedItems,
         watchedSeries.fullyWatchedSeriesIds, customization.observeRatings()
     ) { saved, playback, history, completeSeries, ratings ->
         buildBigPictureLibrary(saved, playback, history, completeSeries).map { item ->
             item.copy(rating = ratings[customization.mediaKey(item.type, item.id)])
         }
+    }.flowOn(Dispatchers.Default)
+
+    val items = sourceItems.combine(libraryPosterPattern) { items, pattern ->
+        items.map { it.withCustomPosterUrl(pattern) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val discoverCatalogs = addons.getInstalledAddons().map(catalogs::available)
         .stateIn(viewModelScope, SharingStarted.Eagerly, catalogs.available(emptyList()))
 
     private val _discover = MutableStateFlow(LibraryDiscoverState())
-    val discover = _discover.asStateFlow()
+    val discover = combine(_discover, libraryPosterPattern) { state, pattern ->
+        state.copy(items = state.items.map { it.withCustomPosterUrl(pattern) })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LibraryDiscoverState())
     private var loadJob: Job? = null
 
     fun selectDiscover(selection: LibraryDiscoverSelection) {

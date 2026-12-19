@@ -95,7 +95,8 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
         return LibraryDiscoverPage(
             row.items.filter { it.poster != null || it.background != null }.map { item ->
                 BigPictureLibraryItem(item.id, item.apiType, item.name, item.poster ?: item.background, 0, false,
-                    item.genres, item.sourceAddonBaseUrl ?: addon.baseUrl)
+                    item.genres, item.sourceAddonBaseUrl ?: addon.baseUrl,
+                    fallbackPoster = item.rawPosterUrl ?: item.poster ?: item.background)
             },
             next
         )

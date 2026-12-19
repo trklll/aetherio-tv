@@ -584,7 +584,8 @@ private fun LibraryPoster(
                 artwork = item.poster,
                 title = item.title,
                 scale = scale,
-                rating = rating
+                rating = rating,
+                fallbackArtwork = item.fallbackPoster
             )
         }
         LibraryText(item.title, 16, scale, Color.White.copy(alpha = 0.85f),

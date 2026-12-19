@@ -777,14 +777,25 @@ internal fun BigPictureMediaArtwork(
     rating: String? = null,
     rank: Int? = null,
     blurArtwork: Boolean = false,
-    watchedLabel: String? = null
+    watchedLabel: String? = null,
+    fallbackArtwork: String? = null
 ) {
-    var failed by remember(artwork) { mutableStateOf(false) }
+    var usingFallback by remember(artwork, fallbackArtwork) {
+        mutableStateOf(artwork.isNullOrBlank() && !fallbackArtwork.isNullOrBlank())
+    }
+    var failed by remember(artwork, fallbackArtwork) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
-            artwork, title,
+            if (usingFallback) fallbackArtwork else artwork, title,
             Modifier.fillMaxSize().then(if (blurArtwork) Modifier.blur((16 * scale).dp) else Modifier),
-            contentScale = ContentScale.Crop, onError = { failed = true }
+            contentScale = ContentScale.Crop,
+            onError = {
+                if (!usingFallback && !fallbackArtwork.isNullOrBlank() && fallbackArtwork != artwork) {
+                    usingFallback = true
+                } else {
+                    failed = true
+                }
+            }
         )
         if (logo != null || subtitle != null || artwork == null || failed) {
             Column(
