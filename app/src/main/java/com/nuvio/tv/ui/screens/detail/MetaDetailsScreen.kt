@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.core.util.episodeLocalPremiereInstant
+
 import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
@@ -734,7 +736,13 @@ fun MetaDetailsScreen(
                         Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
                         return@playEpisode
                     }
-                    onPlayClick(
+                    val premiere = episodeLocalPremiereInstant(video.released)
+                    val openStreams = if (premiere?.isAfter(java.time.Instant.now()) == true) {
+                        onPlayManuallyClick
+                    } else {
+                        onPlayClick
+                    }
+                    openStreams(
                         video.id,
                         meta.apiType,
                         meta.id,

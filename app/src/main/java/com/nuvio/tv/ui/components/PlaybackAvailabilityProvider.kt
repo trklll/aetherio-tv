@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.core.util.isEpisodeStreamSelectionLocked
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -67,7 +69,7 @@ internal fun PlaybackAvailability.canStream(item: ContinueWatchingItem): Boolean
     is ContinueWatchingItem.InProgress -> canStream(
         item.progress.contentType, item.progress.videoId, item.progress.contentId
     )
-    is ContinueWatchingItem.NextUp -> canStream(
+    is ContinueWatchingItem.NextUp -> !isEpisodeStreamSelectionLocked(item.info.released) && canStream(
         item.info.contentType, item.info.videoId, item.info.contentId
     )
 }

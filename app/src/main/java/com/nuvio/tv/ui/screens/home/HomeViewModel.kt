@@ -460,9 +460,9 @@ class HomeViewModel @Inject constructor(
 
     private var lastCwEpisodeRefreshMs: Long? = null
 
-    internal fun refreshContinueWatchingEpisodesIfStale() {
+    internal fun refreshContinueWatchingEpisodesIfStale(force: Boolean = false) {
         val now = SystemClock.elapsedRealtime()
-        if (lastCwEpisodeRefreshMs?.let { now - it < 5 * 60_000L } == true) return
+        if (!force && lastCwEpisodeRefreshMs?.let { now - it < 5 * 60_000L } == true) return
         lastCwEpisodeRefreshMs = now
         synchronized(cwMetaCache) {
             cwMetaCache.keys.removeAll { it.startsWith("series:") || it.startsWith("tv:") || it.startsWith("anime:") }

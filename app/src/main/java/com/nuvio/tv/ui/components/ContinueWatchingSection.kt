@@ -94,7 +94,6 @@ import kotlinx.coroutines.delay
 
 private val BadgeShape = RoundedCornerShape(NuvioTheme.radii.xs)
 private val CwNewEpisodeBadgeColor = Color(0xFF1D4ED8)
-private val CwNewSeasonBadgeColor = Color(0xFFB45309)
 
 /** URLs that failed to load — skip them immediately on next recomposition. */
 internal val brokenImageUrls = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -495,8 +494,6 @@ fun ContinueWatchingCard(
     val strNextUp = stringResource(R.string.cw_next_up)
     val strNextUpShort = stringResource(R.string.cw_next_up_short)
     val strNewEpisode = stringResource(R.string.cw_new_episode)
-    val strNewEpisodeShort = stringResource(R.string.cw_new_episode_short)
-    val strNewSeason = stringResource(R.string.cw_new_season)
     val strResume = stringResource(R.string.cw_resume)
     val strPercentWatched = stringResource(R.string.cw_percent_watched)
     val strHoursMinLeft = stringResource(R.string.cw_hours_min_left)
@@ -504,10 +501,9 @@ fun ContinueWatchingCard(
     // In wide and poster styles, use the short label to save space.
     val useShortLabels = isPosterStyle || isWideStyle
     val effectiveNextUpLabel = if (useShortLabels) strNextUpShort else strNextUp
-    val effectiveNewEpisodeLabel = if (useShortLabels) strNewEpisodeShort else strNewEpisode
     val nextUpBadgeText = nextUp?.let { info ->
         if (info.isReleaseAlert) {
-            if (info.isNewSeasonRelease) strNewSeason else effectiveNewEpisodeLabel
+            strNewEpisode
         } else if (!info.hasAired) {
             val airDateText = if (useShortLabels) {
                 computeAirDateBadgeTextShort(cardContext, info.released, info.airDateLabel)
@@ -620,13 +616,8 @@ fun ContinueWatchingCard(
     }
 
     val bgColor = NuvioTheme.colors.Background
-    val badgeBackground = remember(bgColor, nextUp) {
-        when {
-            nextUp?.isNewSeasonRelease == true -> CwNewSeasonBadgeColor
-            nextUp?.isReleaseAlert == true -> CwNewEpisodeBadgeColor
-            else -> bgColor.copy(alpha = 0.8f)
-        }
-    }
+    val isReleaseAlert = nextUp?.isReleaseAlert == true
+    val badgeBackground = bgColor.copy(alpha = 0.8f)
     
     val bgCardColor = NuvioTheme.colors.BackgroundCard
     val backgroundPainter = remember(bgCardColor) { androidx.compose.ui.graphics.painter.ColorPainter(bgCardColor) }
@@ -700,6 +691,7 @@ fun ContinueWatchingCard(
                 badgeText = badgeText,
                 badgeBackground = badgeBackground,
                 showBadge = progress == null,
+                isReleaseAlert = isReleaseAlert,
                 shufflePlayback = item.shufflePlayback,
                 progressFraction = progressFraction,
                 hasProgress = progress != null,
@@ -827,7 +819,15 @@ fun ContinueWatchingCard(
 
                 // Remaining time badge - hide progress labels in poster style (only show next-up/new episode badges)
                 val showBadgeInPoster = progress == null
-                if (!isPosterStyle || showBadgeInPoster) {
+                if (isReleaseAlert) {
+                    NewEpisodeBadge(
+                        text = badgeText,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(
+                            top = NuvioTheme.spacing.sm,
+                            end = NuvioTheme.spacing.md
+                        )
+                    )
+                } else if (!isPosterStyle || showBadgeInPoster) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -927,6 +927,21 @@ fun ContinueWatchingCard(
     }
 }
 
+@Composable
+private fun NewEpisodeBadge(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .background(CwNewEpisodeBadgeColor, BadgeShape)
+            .border(1.dp, Color.White.copy(alpha = 0.18f), BadgeShape)
+            .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs)
+    )
+}
+
 // Wide card layout with the artwork as a strip on the left and the details stacked beside it.
 @Composable
 private fun WideCardContent(
@@ -946,6 +961,7 @@ private fun WideCardContent(
     badgeText: String,
     badgeBackground: Color,
     showBadge: Boolean,
+    isReleaseAlert: Boolean,
     shufflePlayback: Boolean,
     progressFraction: Float,
     hasProgress: Boolean,
@@ -1016,7 +1032,9 @@ private fun WideCardContent(
                             color = NuvioTheme.colors.TextPrimary
                         )
                     }
-                    if (showBadge) {
+                    if (isReleaseAlert) {
+                        NewEpisodeBadge(badgeText, Modifier.padding(start = NuvioTheme.spacing.sm))
+                    } else if (showBadge) {
                         Box(
                             modifier = Modifier
                                 .padding(start = NuvioTheme.spacing.xs)

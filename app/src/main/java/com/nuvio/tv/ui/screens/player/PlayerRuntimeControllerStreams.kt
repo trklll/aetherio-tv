@@ -1800,6 +1800,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
     pendingRestoredAddonSubtitle = null
     hasRetriedCurrentStreamAfter416 = false
     resetErrorRetryState()
+    if (currentVideoId != targetVideoId) hasMarkedCurrentEpisodeCompleted = false
     currentVideoId = targetVideoId
     currentSeason = targetVideo?.season ?: _uiState.value.episodeStreamsSeason ?: currentSeason
     currentEpisode = targetVideo?.episode ?: _uiState.value.episodeStreamsEpisode ?: currentEpisode

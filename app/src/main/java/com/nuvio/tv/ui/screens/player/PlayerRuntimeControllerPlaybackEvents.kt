@@ -967,6 +967,9 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, d
 
     val progress = currentWatchProgress(parentContentId, parentContentType, position, duration, System.currentTimeMillis())
         .copy(progressPercent = fallbackPercent)
+    if (hasMarkedCurrentEpisodeCompleted) return
+    val completed = progress.isCompleted()
+    if (completed) hasMarkedCurrentEpisodeCompleted = true
 
     scope.launch(kotlinx.coroutines.NonCancellable) {
         try {
@@ -976,15 +979,12 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, d
                 profileId = profileId
             )
             val normalizedProgress = progress.copy(contentId = effectiveContentId)
-            if (normalizedProgress.isCompleted()) {
-                if (!hasMarkedCurrentEpisodeCompleted) {
-                    hasMarkedCurrentEpisodeCompleted = true
-                    watchProgressRepository.markAsCompleted(
-                        normalizedProgress,
-                        profileId = profileId,
-                        broadcastTrackingHistory = false
-                    )
-                }
+            if (completed) {
+                watchProgressRepository.markAsCompleted(
+                    normalizedProgress,
+                    profileId = profileId,
+                    broadcastTrackingHistory = false
+                )
                 runCatching { tvRecommendationManager.onProgressRemoved(normalizedProgress.contentId) }
             } else if (!hasMarkedCurrentEpisodeCompleted) {
                 // Only save in-progress when the episode has not already been
@@ -1001,6 +1001,9 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, d
                 runCatching { tvRecommendationManager.updateSingleWatchNextProgram(normalizedProgress) }
             }
         } catch (error: IOException) {
+            if (completed && currentVideoId == progress.videoId) {
+                hasMarkedCurrentEpisodeCompleted = false
+            }
             Log.w(PlayerRuntimeController.TAG, "Watch progress could not be saved", error)
         }
     }

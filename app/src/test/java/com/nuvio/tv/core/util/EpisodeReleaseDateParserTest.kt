@@ -14,6 +14,17 @@ class EpisodeReleaseDateParserTest {
     private val eastern = ZoneId.of("America/Detroit")
 
     @Test
+    fun `stream selection opens one local calendar day before the premiere`() {
+        val premiere = "2027-02-21"
+        val justBefore = Clock.fixed(Instant.parse("2027-02-20T04:59:59Z"), eastern)
+        val midnight = Clock.fixed(Instant.parse("2027-02-20T05:00:00Z"), eastern)
+
+        assertTrue(isEpisodeStreamSelectionLocked(premiere, justBefore))
+        assertFalse(isEpisodeStreamSelectionLocked(premiere, midnight))
+        assertEquals(Instant.parse("2027-02-21T05:00:00Z"), episodeLocalPremiereInstant(premiere, eastern))
+    }
+
+    @Test
     fun `utc timestamp uses the viewers local episode date`() {
         assertEquals(
             LocalDate.of(2026, 7, 15),

@@ -199,7 +199,7 @@ private fun PlaybackNavHost(
                         contentId = item.info.contentId,
                         contentName = item.info.name,
                         runtime = null,
-                        manualSelection = manualSelection,
+                        manualSelection = manualSelection || !item.info.hasAired,
                         returnToDetailOnBack = item.info.contentType.equals("series", ignoreCase = true),
                         returnToHomeOnBack = true,
                         startFromBeginning = startFromBeginning,

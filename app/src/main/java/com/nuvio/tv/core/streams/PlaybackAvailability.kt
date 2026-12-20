@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.streams
 
 import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.util.isEpisodeStreamSelectionLocked
 import com.nuvio.tv.data.local.AetherioAddonPolicy
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonResource
@@ -77,11 +78,19 @@ internal data class PlaybackAvailability(
         videoId: String,
         contentId: String = videoId,
         video: Video? = null
-    ): Boolean = video?.takeIf { it.id == videoId }?.streams?.isNotEmpty() == true ||
-        cachedMeta(type, contentId)?.videos?.any { it.id == videoId && it.streams.isNotEmpty() } == true ||
-        addons.any { it.enabled && it.supportsStreamResource(type, videoId) } ||
-        (addons.hasEnabledProviderHub() && type.supportsProviderHubScripts() &&
-            (videoId.startsWith("tmdb:") || (BuildConfig.FEATURE_PLUGINS_ENABLED && videoId.isAnimeProviderId()))) ||
-        scrapers.any { it.enabled && it.supportsType(type) } ||
-        serverStreams(type, videoId)
+    ): Boolean {
+        val selectedVideo = video?.takeIf { it.id == videoId }
+        val cachedVideo = cachedMeta(type, contentId)?.videos?.firstOrNull { it.id == videoId }
+        val episode = selectedVideo ?: cachedVideo
+        if (episode?.episode != null && isEpisodeStreamSelectionLocked(episode.released ?: cachedVideo?.released)) {
+            return false
+        }
+        return selectedVideo?.streams?.isNotEmpty() == true ||
+            cachedVideo?.streams?.isNotEmpty() == true ||
+            addons.any { it.enabled && it.supportsStreamResource(type, videoId) } ||
+            (addons.hasEnabledProviderHub() && type.supportsProviderHubScripts() &&
+                (videoId.startsWith("tmdb:") || (BuildConfig.FEATURE_PLUGINS_ENABLED && videoId.isAnimeProviderId()))) ||
+            scrapers.any { it.enabled && it.supportsType(type) } ||
+            serverStreams(type, videoId)
+    }
 }

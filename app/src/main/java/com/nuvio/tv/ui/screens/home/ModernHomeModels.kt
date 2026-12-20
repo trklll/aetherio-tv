@@ -306,11 +306,7 @@ internal fun buildContinueWatchingItem(
         }
         is ContinueWatchingItem.NextUp -> {
             if (item.info.isReleaseAlert) {
-                if (item.info.isNewSeasonRelease) {
-                    context.getString(R.string.cw_new_season)
-                } else {
-                    context.getString(R.string.cw_new_episode)
-                }
+                context.getString(R.string.cw_new_episode)
             } else if (!item.info.hasAired) {
                 computeAirDateBadgeText(context, item.info.released, item.info.airDateLabel)
                     ?: context.getString(R.string.cw_upcoming)

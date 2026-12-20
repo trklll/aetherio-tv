@@ -1,8 +1,12 @@
 package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.domain.model.WatchProgress
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ContinueWatchingExcludedSeasonsTest {
@@ -26,6 +30,19 @@ class ContinueWatchingExcludedSeasonsTest {
         val next = resolveNextUpVideoFromMeta(seed(), metadata(), false)
         assertEquals(2, next?.season)
         assertEquals(1, next?.episode)
+    }
+
+    @Test
+    fun `a future season stays in order and becomes eligible the day before it airs`() {
+        val meta = metadata()
+        val upcoming = meta.copy(videos = meta.videos.map { episode ->
+            if (episode.season == 2) episode.copy(released = "2027-02-21") else episode
+        })
+        val before = Clock.fixed(Instant.parse("2027-02-19T23:59:59Z"), ZoneOffset.UTC)
+        val unlock = Clock.fixed(Instant.parse("2027-02-20T00:00:00Z"), ZoneOffset.UTC)
+
+        assertNull(resolveNextUpVideoFromMeta(seed(), upcoming, false, before))
+        assertEquals(2, resolveNextUpVideoFromMeta(seed(), upcoming, false, unlock)?.season)
     }
 
     @Test

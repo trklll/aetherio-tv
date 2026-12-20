@@ -40,6 +40,22 @@ internal fun isEpisodeReleaseAired(
     return !releaseInstant.isAfter(clock.instant())
 }
 
+internal fun isEpisodeStreamSelectionLocked(
+    raw: String?,
+    clock: Clock = Clock.systemDefaultZone()
+): Boolean = parseEpisodeReleaseLocalDate(raw, clock.zone)
+    ?.minusDays(1)
+    ?.isAfter(LocalDate.now(clock)) == true
+
+/** Date-only broadcast schedules switch over at midnight on the TV. */
+internal fun episodeLocalPremiereInstant(
+    raw: String?,
+    zoneId: ZoneId = ZoneId.systemDefault()
+): Instant? {
+    val localDate = raw?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    return localDate?.atStartOfDay(zoneId)?.toInstant() ?: parseEpisodeReleaseInstant(raw, zoneId)
+}
+
 internal fun parseEpisodeReleaseInstant(
     raw: String?,
     zoneId: ZoneId = ZoneId.systemDefault()
