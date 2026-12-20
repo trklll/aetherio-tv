@@ -108,7 +108,7 @@ class ContinueWatchingNextUpReconciliationTest {
             currentItems = listOf(stale),
             resolvedItems = listOf(resolved),
             conclusivelyProcessedContentIds = setOf("series"),
-            dismissedNextUpKeys = setOf(nextUpDismissKey("series", 1, 2))
+            dismissedNextUpKeys = setOf(nextUpDismissKey("series", 1, 3))
         )
 
         assertTrue(result.isEmpty())
@@ -184,11 +184,11 @@ class ContinueWatchingNextUpReconciliationTest {
     }
 
     @Test
-    fun `removing next up uses the completed episode as its dismissal key`() {
+    fun `removing next up uses the displayed episode as its dismissal key`() {
         val item = nextUp("series", season = 2, episode = 1, seedSeason = 1, seedEpisode = 12)
 
         assertEquals(
-            HomeEvent.OnRemoveContinueWatching("series", season = 1, episode = 12, isNextUp = true),
+            HomeEvent.OnRemoveContinueWatching("series", season = 2, episode = 1, isNextUp = true),
             item.removeFromContinueWatchingEvent()
         )
     }

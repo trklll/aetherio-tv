@@ -280,6 +280,6 @@ internal fun ContinueWatchingItem.removeFromContinueWatchingEvent(): HomeEvent.O
     when (this) {
         is ContinueWatchingItem.InProgress -> HomeEvent.OnRemoveContinueWatching(progress.contentId)
         is ContinueWatchingItem.NextUp -> HomeEvent.OnRemoveContinueWatching(
-            info.contentId, info.seedSeason, info.seedEpisode, isNextUp = true
+            info.contentId, info.season, info.episode, isNextUp = true
         )
     }

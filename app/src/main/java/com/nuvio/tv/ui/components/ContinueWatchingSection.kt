@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.util.parseEpisodeReleaseDate
+
 import com.nuvio.tv.ui.screens.home.shuffleFocusKey
 
 import android.view.KeyEvent as AndroidKeyEvent
@@ -81,7 +83,6 @@ import com.nuvio.tv.ui.util.recompositionHighlighter
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 import com.nuvio.tv.ui.util.computeAirDateBadgeText
-import com.nuvio.tv.ui.util.computeAirDateBadgeTextShort
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -93,7 +94,6 @@ import com.nuvio.tv.domain.model.CardDepthStyle
 import kotlinx.coroutines.delay
 
 private val BadgeShape = RoundedCornerShape(NuvioTheme.radii.xs)
-private val CwNewEpisodeBadgeColor = Color(0xFF1D4ED8)
 
 /** URLs that failed to load — skip them immediately on next recomposition. */
 internal val brokenImageUrls = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -503,13 +503,11 @@ fun ContinueWatchingCard(
     val effectiveNextUpLabel = if (useShortLabels) strNextUpShort else strNextUp
     val nextUpBadgeText = nextUp?.let { info ->
         if (info.isReleaseAlert) {
-            strNewEpisode
+            if (parseEpisodeReleaseDate(info.released) == java.time.LocalDate.now()) {
+                cardContext.getString(R.string.cw_airs_today)
+            } else strNewEpisode
         } else if (!info.hasAired) {
-            val airDateText = if (useShortLabels) {
-                computeAirDateBadgeTextShort(cardContext, info.released, info.airDateLabel)
-            } else {
-                computeAirDateBadgeText(cardContext, info.released, info.airDateLabel)
-            }
+            val airDateText = computeAirDateBadgeText(cardContext, info.released, info.airDateLabel)
             airDateText ?: strUpcoming
         } else {
             effectiveNextUpLabel
@@ -616,7 +614,7 @@ fun ContinueWatchingCard(
     }
 
     val bgColor = NuvioTheme.colors.Background
-    val isReleaseAlert = nextUp?.isReleaseAlert == true
+    val isReleaseAlert = nextUp?.let { it.isReleaseAlert || !it.hasAired } == true
     val badgeBackground = bgColor.copy(alpha = 0.8f)
     
     val bgCardColor = NuvioTheme.colors.BackgroundCard
@@ -932,12 +930,11 @@ private fun NewEpisodeBadge(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
-        color = Color.White,
+        color = Color(0xFF18181A),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .background(CwNewEpisodeBadgeColor, BadgeShape)
-            .border(1.dp, Color.White.copy(alpha = 0.18f), BadgeShape)
+            .background(Color(0xFFF3F3F3), BadgeShape)
             .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs)
     )
 }

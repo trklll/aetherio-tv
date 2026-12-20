@@ -169,7 +169,7 @@ class AndroidTvChannelSyncService @Inject constructor(
         val filteredNextUp = nextUp
             .filter { it.hasAired }  // Never show unaired in launcher — can't be played
             .filter { cutoffMs == null || it.lastWatched >= cutoffMs }
-            .filter { nextUpDismissKey(it) !in settings.dismissedNextUp }
+            .filter { it.contentId.trim() !in settings.dismissedNextUp && nextUpDismissKey(it) !in settings.dismissedNextUp }
 
         // Deduplicate: in-progress wins over next-up for same contentId
         val inProgressContentIds = filteredInProgress.mapTo(mutableSetOf()) { it.contentId }
@@ -196,11 +196,8 @@ class AndroidTvChannelSyncService @Inject constructor(
 
     private fun nextUpDismissKey(item: CachedNextUpItem): String {
         return buildString {
-            append(item.contentId)
-            if (item.seedSeason != null) {
-                append("_s${item.seedSeason}")
-                if (item.seedEpisode != null) append("e${item.seedEpisode}")
-            }
+            append(item.contentId.trim())
+            append("_s${item.season}e${item.episode}")
         }
     }
 

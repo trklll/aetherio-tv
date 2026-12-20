@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceView
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -50,10 +51,14 @@ internal fun PlayerSeekPreview(
     seeking: Boolean,
     buffering: Boolean,
     engine: InternalPlayerEngine,
+    mediaKey: String?,
     viewModel: PlayerViewModel,
     modifier: Modifier = Modifier
 ) {
-    var frame by remember(feedback) { mutableStateOf<ImageBitmap?>(null) }
+    val previews = remember(engine, mediaKey) { LruCache<Long, ImageBitmap>(12) }
+    var frame by remember(feedback.targetMs, previews) {
+        mutableStateOf(previews.get(feedback.targetMs))
+    }
     val reveal = remember { Animatable(0f) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     LaunchedEffect(visible) {
@@ -63,11 +68,11 @@ internal fun PlayerSeekPreview(
         )
     }
     LaunchedEffect(feedback, engine, visible, seeking, buffering) {
-        if (!visible || seeking || buffering) return@LaunchedEffect
+        if (!visible || seeking || buffering || frame != null) return@LaunchedEffect
         val controller = viewModel.controller
         // Wait for the committed seek's surface, retrying only if the decoder has not supplied a frame.
-        repeat(4) {
-            withFrameNanos { }
+        repeat(4) { attempt ->
+            if (attempt != 0) withFrameNanos { }
             val position = controller.currentPlaybackPositionMs() ?: return@repeat
             if (abs(position - feedback.targetMs) > 2_500L) return@repeat
             val surface = if (engine == InternalPlayerEngine.MVP_PLAYER) {
@@ -78,10 +83,13 @@ internal fun PlayerSeekPreview(
             if (surface == null || !surface.holder.surface.isValid ||
                 surface.width <= 0 || surface.height <= 0
             ) return@repeat
-            val height = (400f * surface.height / surface.width).roundToInt().coerceIn(1, 300)
-            val bitmap = Bitmap.createBitmap(400, height, Bitmap.Config.ARGB_8888)
+            val width = minOf(240, surface.width)
+            val height = (width.toFloat() * surface.height / surface.width).roundToInt().coerceIn(1, 180)
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             if (copyPlayerFrame(surface, bitmap, mainHandler)) {
-                frame = bitmap.asImageBitmap()
+                val image = bitmap.asImageBitmap()
+                previews.put(feedback.targetMs, image)
+                frame = image
                 return@LaunchedEffect
             }
             bitmap.recycle()

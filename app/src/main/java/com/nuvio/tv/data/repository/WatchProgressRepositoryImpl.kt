@@ -608,59 +608,56 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override fun observeNextUpSeeds(): Flow<List<WatchProgress>> {
+        val syncedHistory = combine(
+            watchedItemsPreferences.allItems,
+            layoutPreferenceDataStore.nextUpFromFurthestEpisode
+        ) { items, useFurthest ->
+            val episodeOrder = compareBy<WatchedItem>({ it.season }, { it.episode })
+            val recentOrder = compareBy<WatchedItem> { it.watchedAt }
+            val order = if (useFurthest) episodeOrder.then(recentOrder) else recentOrder.then(episodeOrder)
+            items.asSequence()
+                .filter { item ->
+                    item.contentType.lowercase() in setOf("series", "tv", "anime") &&
+                        (item.season ?: 0) > 0 && item.episode != null &&
+                        !isMalformedNextUpSeedContentId(item.contentId)
+                }
+                .groupBy { it.contentId }
+                .values.mapNotNull { episodes ->
+                    val latest = episodes.maxWithOrNull(order) ?: return@mapNotNull null
+                    WatchProgress(
+                        contentId = latest.contentId,
+                        contentType = latest.contentType,
+                        name = latest.title,
+                        poster = latest.poster,
+                        backdrop = null,
+                        logo = null,
+                        videoId = latest.contentId,
+                        season = latest.season,
+                        episode = latest.episode,
+                        episodeTitle = null,
+                        position = 1L,
+                        duration = 1L,
+                        lastWatched = latest.watchedAt,
+                        progressPercent = 100f
+                    )
+                }
+        }.flowOn(Dispatchers.Default)
+
         return activeProgressProviderFlow()
             .flatMapLatest { provider ->
-                if (provider != null) {
-                    provider.nextUpSeeds
-                } else {
-                    // Use watched items (fully synced with pagination) to build seeds
-                    // instead of watch progress (limited to 1000 entries).
-                    combine(
-                        watchedItemsPreferences.allItems,
-                        layoutPreferenceDataStore.nextUpFromFurthestEpisode
-                    ) { items, useFurthest ->
-                        items
-                            .filter { item ->
-                                (item.contentType.equals("series", ignoreCase = true) ||
-                                    item.contentType.equals("tv", ignoreCase = true) ||
-                                    item.contentType.equals("anime", ignoreCase = true)) &&
-                                    item.season != null &&
-                                    item.episode != null &&
-                                    item.season != 0 &&
-                                    !isMalformedNextUpSeedContentId(item.contentId)
-                            }
-                            .groupBy { it.contentId }
-                            .mapNotNull { (_, episodes) ->
-                                val latest = episodes.maxWithOrNull(
-                                    if (useFurthest) {
-                                        compareBy<WatchedItem> { it.season ?: 0 }
-                                            .thenBy { it.episode ?: 0 }
-                                            .thenBy { it.watchedAt }
-                                    } else {
-                                        compareBy<WatchedItem> { it.watchedAt }
-                                            .thenBy { it.season ?: 0 }
-                                            .thenBy { it.episode ?: 0 }
-                                    }
-                                ) ?: return@mapNotNull null
-                                WatchProgress(
-                                    contentId = latest.contentId,
-                                    contentType = latest.contentType,
-                                    name = latest.title,
-                                    poster = null,
-                                    backdrop = null,
-                                    logo = null,
-                                    videoId = latest.contentId,
-                                    season = latest.season,
-                                    episode = latest.episode,
-                                    episodeTitle = null,
-                                    position = 1L,
-                                    duration = 1L,
-                                    lastWatched = latest.watchedAt,
-                                    progressPercent = 100f
-                                )
-                            }
-                    }.flowOn(Dispatchers.Default)
+                if (provider == null) syncedHistory else combine(
+                    syncedHistory,
+                    provider.nextUpSeeds.onStart { emit(emptyList()) }
+                ) { imported, tracked ->
+                    val exclusions = tracked.filter { it.excludedNextUpSeasons.isNotEmpty() }
+                        .associate { it.contentId to it.excludedNextUpSeasons }
+                    tracked + imported.map { seed ->
+                        seed.copy(excludedNextUpSeasons = exclusions[seed.contentId].orEmpty())
+                    }
                 }
+            }
+            .distinctUntilChanged()
+    }
             }
             .distinctUntilChanged()
     }

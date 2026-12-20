@@ -3143,6 +3143,7 @@ private fun PlayerControlsOverlay(
                                     seeking = pendingSeek,
                                     buffering = uiState.isBuffering,
                                     engine = uiState.internalPlayerEngine,
+                                    mediaKey = uiState.currentStreamUrl,
                                     viewModel = viewModel,
                                     modifier = Modifier.fillMaxWidth()
                                 )

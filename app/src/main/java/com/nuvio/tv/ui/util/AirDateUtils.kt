@@ -2,7 +2,8 @@ package com.nuvio.tv.ui.util
 
 import android.content.Context
 import com.nuvio.tv.R
-import com.nuvio.tv.core.util.isEpisodeReleaseAired
+import com.nuvio.tv.core.util.episodeLocalPremiereInstant
+import java.time.Instant
 import com.nuvio.tv.core.util.parseEpisodeReleaseLocalDate
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,7 +21,7 @@ internal fun computeAirDateBadgeText(
     if (releasedIso.isNullOrBlank()) {
         return airDateLabel?.let { context.getString(R.string.cw_airs_date, it) }
     }
-    if (isEpisodeReleaseAired(releasedIso) == true) return null
+    if (episodeLocalPremiereInstant(releasedIso)?.isAfter(Instant.now()) == false) return null
 
     val releaseDate = parseEpisodeReleaseDate(releasedIso) ?: return null
     val today = LocalDate.now(ZoneId.systemDefault())
@@ -51,7 +52,7 @@ internal fun computeAirDateBadgeTextShort(
     if (releasedIso.isNullOrBlank()) {
         return airDateLabel?.let { context.getString(R.string.cw_airs_date_short, it) }
     }
-    if (isEpisodeReleaseAired(releasedIso) == true) return null
+    if (episodeLocalPremiereInstant(releasedIso)?.isAfter(Instant.now()) == false) return null
 
     val releaseDate = parseEpisodeReleaseDate(releasedIso) ?: return null
     val today = LocalDate.now(ZoneId.systemDefault())

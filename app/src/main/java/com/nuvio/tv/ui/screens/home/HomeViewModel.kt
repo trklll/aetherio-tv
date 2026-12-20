@@ -773,7 +773,7 @@ class HomeViewModel @Inject constructor(
                 }
             val nextUpItems = cachedNextUp
                 .filter { !watchProgressRepository.isDroppedShow(it.contentId) }
-                .filter { nextUpDismissKey(it.contentId, it.seedSeason, it.seedEpisode) !in dismissedNextUp }
+                .filterNot { isNextUpDismissed(it.contentId, it.season, it.episode, dismissedNextUp) }
                 .map { cached ->
                 ContinueWatchingItem.NextUp(
                     info = NextUpInfo(

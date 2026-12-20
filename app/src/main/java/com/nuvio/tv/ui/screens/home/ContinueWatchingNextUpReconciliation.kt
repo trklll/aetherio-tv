@@ -25,11 +25,12 @@ internal fun reconcileConclusiveNextUpItems(
     val acceptedResolvedItems = resolvedByContentId.values.filter { item ->
         item.info.contentId !in inProgressContentIds &&
             item.info.contentId in conclusivelyProcessedContentIds &&
-            nextUpDismissKey(
+            !isNextUpDismissed(
                 item.info.contentId,
-                item.info.seedSeason,
-                item.info.seedEpisode
-            ) !in dismissedNextUpKeys
+                item.info.season,
+                item.info.episode,
+                dismissedNextUpKeys
+            )
     }
     return retainedItems + acceptedResolvedItems
 }
@@ -61,11 +62,12 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
         .distinctBy { item -> item.info.contentId }
         .filter { item ->
             item.info.contentId in conclusivelyProcessedContentIds &&
-                nextUpDismissKey(
+                !isNextUpDismissed(
                     item.info.contentId,
-                    item.info.seedSeason,
-                    item.info.seedEpisode
-                ) !in dismissedNextUpKeys
+                    item.info.season,
+                    item.info.episode,
+                    dismissedNextUpKeys
+                )
         }
     val reconciledContentIds = conclusivelyProcessedContentIds
 
