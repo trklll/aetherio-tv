@@ -58,7 +58,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalCoroutinesApi::class)
 class TmdbMetadataServiceTest {
     @Test
-    fun `playback prefers the first numeric movie certification in the Big Picture region order`() = runTest {
+    fun `playback uses the same localized movie certification as detail`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery { api.getMovieReleaseDates(42, any()) } returns Response.success(
             TmdbMovieReleaseDatesResponse(
@@ -73,11 +73,11 @@ class TmdbMetadataServiceTest {
             )
         )
 
-        assertEquals("12+", TmdbMetadataService(api).fetchPlaybackAgeRating(42, "movie"))
+        assertEquals("15+", TmdbMetadataService(api).fetchPlaybackAgeRating(42, "movie", "es-MX"))
     }
 
     @Test
-    fun `playback uses a numeric series rating outside the preferred regions if needed`() = runTest {
+    fun `playback preserves the localized series certification as shown on detail`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery { api.getTvContentRatings(42, any()) } returns Response.success(
             TmdbTvContentRatingsResponse(
@@ -85,7 +85,7 @@ class TmdbMetadataServiceTest {
             )
         )
 
-        assertEquals("15+", TmdbMetadataService(api).fetchPlaybackAgeRating(42, "series"))
+        assertEquals("TV-MA", TmdbMetadataService(api).fetchPlaybackAgeRating(42, "series", "en-US"))
     }
 
     @Test

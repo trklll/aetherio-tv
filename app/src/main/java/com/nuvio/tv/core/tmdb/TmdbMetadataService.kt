@@ -103,22 +103,17 @@ class TmdbMetadataService(
         }
     }
 
-    internal suspend fun fetchPlaybackAgeRating(tmdbId: Int, type: String): String? {
-        val certifications = when (type.lowercase(Locale.ROOT)) {
-            "movie" -> tmdbApi.getMovieReleaseDates(tmdbId, TMDB_API_KEY).body()?.results.orEmpty()
-                .flatMap { country -> country.releaseDates.orEmpty().map { country.iso31661 to it.certification } }
-            "series", "tv" -> tmdbApi.getTvContentRatings(tmdbId, TMDB_API_KEY).body()?.results.orEmpty()
-                .map { it.iso31661 to it.rating }
-            else -> return null
+    internal suspend fun fetchPlaybackAgeRating(tmdbId: Int, type: String, language: String): String? {
+        val normalizedLanguage = normalizeTmdbLanguage(language)
+        return when (type.lowercase(Locale.ROOT)) {
+            "movie" -> selectMovieAgeRating(
+                tmdbApi.getMovieReleaseDates(tmdbId, TMDB_API_KEY).body()?.results.orEmpty(), normalizedLanguage
+            )
+            "series", "tv" -> selectTvAgeRating(
+                tmdbApi.getTvContentRatings(tmdbId, TMDB_API_KEY).body()?.results.orEmpty(), normalizedLanguage
+            )
+            else -> null
         }
-        val byRegion = linkedMapOf<String, String>()
-        for ((region, certification) in certifications) {
-            val regionCode = region?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: continue
-            val age = certification?.trim()?.let(numericAgeCertification::matchEntire)?.groupValues?.get(1)
-                ?: continue
-            byRegion.putIfAbsent(regionCode, "$age+")
-        }
-        return playbackAgeRegionPriority.firstNotNullOfOrNull(byRegion::get) ?: byRegion.values.firstOrNull()
     }
 
     internal suspend fun fetchFeaturedDetailAward(tmdbId: Int?, imdbId: String?, type: String) =
@@ -1801,8 +1796,6 @@ private val LANGUAGE_DEFAULT_REGION: Map<String, String> = mapOf(
     "zh" to "CN"
 )
 
-private val playbackAgeRegionPriority = listOf("ES", "MX", "AR", "CO", "CL", "PE", "BR", "US")
-private val numericAgeCertification = Regex("([0-9]{1,2})\\+?")
 
 private fun preferredRegions(normalizedLanguage: String): List<String> {
     val languageCode = normalizedLanguage.substringBefore("-").lowercase(Locale.US)

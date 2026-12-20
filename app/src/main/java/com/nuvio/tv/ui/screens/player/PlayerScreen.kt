@@ -24,7 +24,6 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -238,7 +237,6 @@ fun PlayerScreen(
     val playPauseFocusRequester = remember { FocusRequester() }
     val progressBarFocusRequester = remember { FocusRequester() }
     val episodesFocusRequester = remember { FocusRequester() }
-    val episodeRowFocusRequester = remember { FocusRequester() }
     val episodesRowListState = rememberLazyListState()
     val chaptersFocusRequester = remember { FocusRequester() }
     val streamsFocusRequester = remember { FocusRequester() }
@@ -424,8 +422,8 @@ fun PlayerScreen(
             if (uiState.showEpisodeStreams) {
                 viewModel.onEvent(PlayerEvent.OnBackFromEpisodeStreams)
             } else {
+                focusTimelineAfterFloatingAction = true
                 viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
-                runCatching { progressBarFocusRequester.requestFocus() }
             }
         } else if (uiState.postPlayMode is PostPlayMode.AutoPlay &&
             postPlayRecommendationState.recommendation == null
@@ -1686,38 +1684,41 @@ fun PlayerScreen(
 
         AnimatedVisibility(
             visible = episodeRowVisible,
-            enter = fadeIn(animationSpec = tween(220)),
-            exit = fadeOut(animationSpec = tween(140)),
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(2.2f),
+            enter = fadeIn(tween(190)) +
+                slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)),
+            exit = fadeOut(tween(190)) +
+                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val episodeProgress by viewModel.episodeProgress.collectAsState(initialValue = emptyMap())
                 val episodeRowScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
                 EpisodeRowOverlay(
                     uiState = uiState,
                     scale = episodeRowScale,
-                    focusRequester = episodeRowFocusRequester,
+                    progressByEpisode = episodeProgress,
                     listState = episodesRowListState,
                     onEpisodeSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it)) },
                     onClose = {
+                        focusTimelineAfterFloatingAction = true
                         viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
-                        runCatching { progressBarFocusRequester.requestFocus() }
                     },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 15.dp * episodeRowScale),
+                    modifier = Modifier.padding(bottom = 15.dp * episodeRowScale),
                 )
             }
         }
 
         // Controls overlay
         AnimatedVisibility(
-            visible = playerControlsVisible,
+            visible = playerControlsVisible && !episodeRowVisible,
             enter = fadeIn(tween(PLAYER_CONTROLS_FADE_DURATION_MS)) +
-                slideInVertically(tween(250, easing = LinearOutSlowInEasing)) { it / 42 },
+                slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) {
+                    if (focusTimelineAfterFloatingAction) -it / 10 else it / 42
+                },
             exit = fadeOut(tween(PLAYER_CONTROLS_FADE_DURATION_MS)) +
-                slideOutVertically(tween(PLAYER_CONTROLS_FADE_DURATION_MS, easing = FastOutSlowInEasing)) { it / 42 },
+                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) {
+                    if (episodeRowVisible) -it / 10 else it / 42
+                },
             modifier = playerControlsDim
         ) {
             val context = LocalContext.current
@@ -1726,7 +1727,6 @@ fun PlayerScreen(
             ) {
                 PlayerControlsOverlay(
                     uiState = uiState,
-                    episodeRowVisible = episodeRowVisible,
                     playerBadges = playerBadges,
                     viewModel = viewModel,
                     subtitleReportingActive = playerControlsVisible,
@@ -1742,7 +1742,6 @@ fun PlayerScreen(
                     },
                     playPauseFocusRequester = playPauseFocusRequester,
                     progressBarFocusRequester = progressBarFocusRequester,
-                    episodeRowFocusRequester = episodeRowFocusRequester,
                     streamInfoFocusRequester = streamInfoFocusRequester,
                     reportCodeVisible = reportCodeVisible,
                     onPlayPause = { viewModel.onEvent(PlayerEvent.OnPlayPause) },
@@ -2772,12 +2771,10 @@ private fun PlayerView.setAssOverlayVisibility(visibility: Int) {
 @Composable
 private fun PlayerControlsOverlay(
     uiState: PlayerUiState,
-    episodeRowVisible: Boolean,
     playerBadges: List<StreamBadge>,
     viewModel: PlayerViewModel,
     playPauseFocusRequester: FocusRequester,
     progressBarFocusRequester: FocusRequester,
-    episodeRowFocusRequester: FocusRequester,
     streamInfoFocusRequester: FocusRequester,
     onPlayPause: () -> Unit,
     onPlayNextEpisode: () -> Unit,
@@ -2805,15 +2802,6 @@ private fun PlayerControlsOverlay(
 ) {
     val density = LocalDensity.current
     val appPlayerTextStyle = MaterialTheme.typography.bodyMedium
-    val legacyEpisodeLabelStyle = remember(appPlayerTextStyle) {
-        appPlayerTextStyle.copy(
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            letterSpacing = 0.sp,
-            platformStyle = PlatformTextStyle(includeFontPadding = false)
-        )
-    }
     val clearanceOffsetPx = with(density) { (NuvioTheme.spacing.xl - SUBTITLE_CONTROLS_GAP).toPx() }
     val subtitleGapPx = with(density) { SUBTITLE_CONTROLS_GAP.toPx() }
     val latestClearanceCallback by rememberUpdatedState(onSubtitleClearanceChanged)
@@ -2858,7 +2846,7 @@ private fun PlayerControlsOverlay(
     val seekPreview = visibleSeek?.takeIf {
         it == latestSeek && it != dismissedSeek && !isLivePlayback &&
             playbackTimeline.duration > 0L && uiState.contextMenu == null &&
-            !uiState.showMoreDialog && !episodeRowVisible
+            !uiState.showMoreDialog
     }
     val upperChromeAlpha by animateFloatAsState(
         if (seekPreview == null) 1f else 0f,
@@ -2938,11 +2926,6 @@ private fun PlayerControlsOverlay(
             fontFeatureSettings = "tnum"
         )
         val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
-        val episodeRowLift by animateDpAsState(
-            targetValue = if (episodeRowVisible) 580.dp * glassScale else 0.dp,
-            animationSpec = tween(220),
-            label = "episode-row-controls-lift",
-        )
         val barHeightDp = with(density) { barHeightPx.toDp() }
         val shadowExtra = (maxHeight * 0.26f).coerceIn(75.dp, 150.dp)
 
@@ -2982,7 +2965,7 @@ private fun PlayerControlsOverlay(
                         start = gutter,
                         end = gutter,
                         top = 37.8.dp,
-                        bottom = (if (hasEpisodeContext) 86 else 126).dp * chromeScale + episodeRowLift
+                        bottom = (if (hasEpisodeContext) 86 else 126).dp * chromeScale
                     )
             ) {
                 Row(
@@ -3234,7 +3217,7 @@ private fun PlayerControlsOverlay(
                 if (hasEpisodeContext) {
                     Text(
                         text = stringResource(R.string.cd_episodes),
-                        style = legacyEpisodeLabelStyle,
+                        style = eyebrowStyle.copy(fontSize = (27 * chromeScale).sp, fontWeight = FontWeight.SemiBold),
                         color = if (episodeLabelFocused) Color.White else Color.White.copy(alpha = 0.72f),
                         maxLines = 1,
                         modifier = Modifier
@@ -3244,7 +3227,7 @@ private fun PlayerControlsOverlay(
                                 episodeLabelFocused = it.isFocused
                                 if (it.isFocused) {
                                     onResetHideTimer()
-                                    onShowEpisodesPanel()
+                                    if (!uiState.showEpisodesPanel) onShowEpisodesPanel()
                                 }
                             }
                             .onPreviewKeyEvent { keyEvent ->
@@ -3260,10 +3243,7 @@ private fun PlayerControlsOverlay(
                                             focusTimeline()
                                             true
                                         }
-                                        KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                            runCatching { episodeRowFocusRequester.requestFocus() }
-                                            true
-                                        }
+                                        KeyEvent.KEYCODE_DPAD_DOWN -> true
                                         else -> false
                                     }
                                 } else {

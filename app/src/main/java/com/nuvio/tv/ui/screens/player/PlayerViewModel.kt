@@ -206,6 +206,10 @@ class PlayerViewModel @Inject constructor(
     val uiState: StateFlow<PlayerUiState>
         get() = controller.uiState
 
+    internal val episodeProgress = controller.contentId
+        ?.let(watchProgressRepository::getAllEpisodeProgress)
+        ?: kotlinx.coroutines.flow.flowOf(emptyMap())
+
     val playbackTimeline: StateFlow<PlaybackTimelineState>
         get() = controller.playbackTimeline
 

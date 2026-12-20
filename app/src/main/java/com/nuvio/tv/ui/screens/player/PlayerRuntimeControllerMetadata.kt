@@ -641,10 +641,7 @@ internal fun PlayerRuntimeController.tryShowParentalGuide() {
 internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: String?, season: Int?, episode: Int?) {
     parentalGuideFetchJob?.cancel()
     parentalGuideFetchJob = null
-    if (!parentalGuideEnabled) {
-        _uiState.update { it.copy(playbackAgeRating = null, parentalWarnings = emptyList(), showParentalGuide = false) }
-        return
-    }
+    _uiState.update { it.copy(playbackAgeRating = null, parentalWarnings = emptyList(), showParentalGuide = false) }
     if (id.isNullOrBlank() || type.isNullOrBlank() || _uiState.value.isLive) return
 
     parentalGuideFetchJob = scope.launch {
@@ -655,16 +652,22 @@ internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: Strin
             tmdbService.ensureTmdbId(id, type, fallbackImdbId = imdbId)?.toIntOrNull()
         }
         val ageRating = async {
+            val settings = tmdbSettingsDataStore.settings.first()
+            val sourceRating = cachedMeta?.ageRating?.takeIf { it.isNotBlank() }
+            if (!settings.enabled || !settings.useDetails) return@async sourceRating
             try {
-                tmdbId.await()?.let { tmdbMetadataService.fetchPlaybackAgeRating(it, type) }
+                tmdbId.await()?.let { tmdbMetadataService.fetchPlaybackAgeRating(it, type, settings.language) }
+                    ?: sourceRating
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                null
+                sourceRating
             }
         }
-        val guideId = imdbId ?: tmdbId.await()?.let { tmdbService.tmdbToImdb(it, type) }
-        val guide = guideId?.let { parentalGuideRepository.getParentalGuide(it) }
+        val guide = if (parentalGuideEnabled) {
+            val guideId = imdbId ?: tmdbId.await()?.let { tmdbService.tmdbToImdb(it, type) }
+            guideId?.let { parentalGuideRepository.getParentalGuide(it) }
+        } else null
 
         val labels = mapOf(
             "nudity" to context.getString(R.string.parental_nudity),

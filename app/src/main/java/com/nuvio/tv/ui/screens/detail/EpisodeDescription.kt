@@ -84,7 +84,6 @@ internal fun EpisodeDescriptionCard(
     onClick: () -> Unit
 ) {
     val layout = currentBigPictureDetailLayout()
-    val context = LocalContext.current
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) layout.episodeCardFocusScale else 1f, label = "episodeDescriptionScale")
     val backgroundAlpha by animateFloatAsState(
@@ -93,11 +92,6 @@ internal fun EpisodeDescriptionCard(
     )
     val shape = RoundedCornerShape(layout.dp(16))
     val thumbnailFocusOverhang = layout.episodeCardHeight * ((layout.episodeCardFocusScale - 1f) / 2f)
-    val locale = LocalConfiguration.current.locales[0]
-    val date = remember(episode.released, episode.tmdbAirDate, locale) {
-        formatEpisodeCardDate(episode, locale)
-    }
-
     LightweightCard(
         onClick = onClick,
         shape = shape,
@@ -140,42 +134,58 @@ internal fun EpisodeDescriptionCard(
                 }
             }
     ) {
-        Column(
-            Modifier.fillMaxWidth().background(Color.White.copy(alpha = backgroundAlpha), shape)
-                .padding(horizontal = layout.dp(12), vertical = layout.dp(6)),
-            verticalArrangement = Arrangement.spacedBy(layout.dp(2))
-        ) {
-            val label = stringResource(R.string.episodes_episode)
+        EpisodeDescriptionContent(episode, ageRating, Modifier.background(Color.White.copy(alpha = backgroundAlpha), shape))
+    }
+}
+
+@Composable
+internal fun EpisodeDescriptionContent(
+    episode: Video,
+    ageRating: String?,
+    modifier: Modifier = Modifier,
+    overviewMaxLines: Int = 5,
+) {
+    val layout = currentBigPictureDetailLayout()
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(episode.released, episode.tmdbAirDate, locale) {
+        formatEpisodeCardDate(episode, locale)
+    }
+
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = layout.dp(12), vertical = layout.dp(6)),
+        verticalArrangement = Arrangement.spacedBy(layout.dp(2))
+    ) {
+        val label = stringResource(R.string.episodes_episode)
+        SoftShadowText(
+            (episode.episode?.let { "$label $it" } ?: label).uppercase(),
+            style = detailTextStyle(15, 18), color = episodeSecondary
+        )
+        SoftShadowText(
+            episode.title.localizeEpisodeTitle(context),
+            style = detailTextStyle(16, 20, FontWeight.Medium), color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
+        else episode.overview?.trim().orEmpty()
+        if (overview.isNotEmpty()) {
             SoftShadowText(
-                (episode.episode?.let { "$label $it" } ?: label).uppercase(),
-                style = detailTextStyle(15, 18), color = episodeSecondary
+                overview, style = detailTextStyle(15, 20), color = episodeSecondary,
+                maxLines = overviewMaxLines, overflow = TextOverflow.Ellipsis
             )
-            SoftShadowText(
-                episode.title.localizeEpisodeTitle(context),
-                style = detailTextStyle(16, 20, FontWeight.Medium), color = Color.White,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
-            else episode.overview?.trim().orEmpty()
-            if (overview.isNotEmpty()) {
-                SoftShadowText(
-                    overview, style = detailTextStyle(15, 20), color = episodeSecondary,
-                    maxLines = 5, overflow = TextOverflow.Ellipsis
-                )
-            }
-            val rating = ageRating?.takeIf { it.isNotBlank() }
-            if (date != null || rating != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
-                    if (date != null) {
-                        SoftShadowText(date, style = detailTextStyle(14, 18), color = episodeSecondary)
-                    }
-                    if (rating != null) {
-                        SoftShadowText(
-                            rating, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
-                                .padding(horizontal = layout.dp(4)),
-                            style = detailTextStyle(14, 17), color = episodeSecondary
-                        )
-                    }
+        }
+        val rating = ageRating?.takeIf { it.isNotBlank() }
+        if (date != null || rating != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
+                if (date != null) {
+                    SoftShadowText(date, style = detailTextStyle(14, 18), color = episodeSecondary)
+                }
+                if (rating != null) {
+                    SoftShadowText(
+                        rating, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
+                            .padding(horizontal = layout.dp(4)),
+                        style = detailTextStyle(14, 17), color = episodeSecondary
+                    )
                 }
             }
         }

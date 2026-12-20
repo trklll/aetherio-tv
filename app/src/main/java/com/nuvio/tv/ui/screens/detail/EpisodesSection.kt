@@ -750,7 +750,7 @@ private fun DetailEpisodeMenu(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun EpisodeCard(
+internal fun EpisodeCard(
     episode: Video,
     watchProgress: com.nuvio.tv.domain.model.WatchProgress? = null,
     isMarkedWatched: Boolean = false,
@@ -759,16 +759,17 @@ private fun EpisodeCard(
     fallbackImage: String?,
     modifier: Modifier,
     onClick: () -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
     upFocusRequester: FocusRequester?,
     onNavigateUp: (() -> Unit)?,
-    onNavigateSideways: (AndroidKeyEvent) -> Unit,
+    onNavigateSideways: ((AndroidKeyEvent) -> Unit)? = null,
     downFocusRequester: FocusRequester? = null,
     focusRequester: FocusRequester,
     isFocusEnabled: Boolean = true,
     onFocusChanged: (Boolean) -> Unit,
     onFocused: (() -> Unit)? = null,
-    onFocusRestored: (() -> Unit)? = null
+    onFocusRestored: (() -> Unit)? = null,
+    isCurrentEpisode: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -816,6 +817,7 @@ private fun EpisodeCard(
                 scaleY = scale
             }
             .bigPictureRailFocusTarget(focusRequester)
+            .then(if (isCurrentEpisode) Modifier.semantics { selected = true } else Modifier)
             .onFocusChanged {
                 isFocused = it.isFocused
                 onFocusChanged(it.isFocused)
@@ -828,8 +830,8 @@ private fun EpisodeCard(
                 val native = event.nativeKeyEvent
                 if (native.action == AndroidKeyEvent.ACTION_DOWN) {
                     if (native.repeatCount == 0 && isSelectKey(native.keyCode)) longPressTriggered = false
-                    if (native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT ||
-                        native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
+                    if (onNavigateSideways != null && (native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT ||
+                        native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT)
                     ) {
                         onNavigateSideways(native)
                         return@onPreviewKeyEvent true
@@ -838,13 +840,13 @@ private fun EpisodeCard(
                         onNavigateUp()
                         return@onPreviewKeyEvent true
                     }
-                    if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
+                    if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU && onLongPress != null) {
                         longPressTriggered = true
                         onLongPress()
                         return@onPreviewKeyEvent true
                     }
                 }
-                if (longPressKeyTracker.handle(native, ::isSelectKey) {
+                if (onLongPress != null && longPressKeyTracker.handle(native, ::isSelectKey) {
                         longPressTriggered = true
                         onLongPress()
                     }
