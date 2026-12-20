@@ -107,7 +107,8 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.screens.player.LoadingOverlay
 import com.nuvio.tv.ui.screens.player.AddonFilterChips
 import com.nuvio.tv.ui.screens.player.focusChip
-import com.nuvio.tv.ui.screens.player.playerGlassSurface
+import com.nuvio.tv.ui.screens.player.PlayerContextGlassBlurRadius
+import com.nuvio.tv.ui.screens.player.playerVideoGlassSurface
 import com.nuvio.tv.ui.theme.NuvioQualityPolicy
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.navigation.sourceSelectionRestoreTarget
@@ -519,6 +520,7 @@ fun StreamScreen(
                             onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
                             onExpandStreams = { viewModel.expandFilteredStreamsIfNeeded() },
                             hazeState = pickerHaze,
+                            imageBlurRadius = PlayerContextGlassBlurRadius / scale,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -651,7 +653,7 @@ internal fun RightStreamSection(
     onExpandStreams: () -> Unit = {},
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
-    panelSurface: (@Composable (RoundedCornerShape) -> Modifier)? = null,
+    imageBlurRadius: Dp = PlayerContextGlassBlurRadius,
     onBack: (() -> Unit)? = null,
     showPartialResults: Boolean = false
 ) {
@@ -748,18 +750,18 @@ internal fun RightStreamSection(
             exit = fadeOut(animationSpec = tween(120))
         ) {
             // Content area – resume pill, addon chips and streams all inside one card
-            val shape = RoundedCornerShape(24.dp)
-            val surface = panelSurface?.invoke(shape) ?: Modifier.playerGlassSurface(
-                hazeState = hazeState,
-                shape = shape,
-                scale = 1f, // The picker already scales its local density.
-                fallbackBackground = Color(0xF2262627)
-            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(surface)
-                    .background(Color.Black.copy(alpha = 0.24f), shape)
+                    .playerVideoGlassSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        scale = 1f, // Both pickers already scale their local density.
+                        shadowElevation = 8.dp,
+                        borderWidth = 1.dp,
+                        borderColor = Color.White.copy(alpha = 0.09f),
+                        imageBackdrop = hazeState,
+                        imageBlurRadius = imageBlurRadius
+                    )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 20.dp),

@@ -1931,15 +1931,6 @@ fun PlayerScreen(
                         hazeState = null,
                         modifier = Modifier.align(Alignment.CenterEnd).requireFreshSelectPress()
                             .fillMaxWidth(0.52f).fillMaxHeight().padding(vertical = 24.dp, horizontal = 24.dp),
-                        panelSurface = { shape ->
-                            Modifier.playerVideoGlassSurface(
-                                shape = shape,
-                                scale = 1f,
-                                shadowElevation = 8.dp,
-                                borderWidth = 1.dp,
-                                borderColor = Color.White.copy(alpha = 0.09f)
-                            )
-                        },
                         onBack = { viewModel.onEvent(PlayerEvent.OnBackFromEpisodeStreams) },
                         showPartialResults = true
                     )
@@ -2466,8 +2457,10 @@ private fun PlayerView.syncLibassOverlayGeometry() {
 
     val subtitleConfig = getTag(R.id.player_view_subtitle_style_tag) as? SubtitleAppliedConfig
     val liftPx = subtitleConfig?.liftPx ?: 0f
-    val bottomMargin = maxOf(margins.bottom, subtitleViewportBottomInset(overlay, liftPx))
-    assHandler.setMargins(margins.top, bottomMargin, margins.left, margins.right)
+    val translationPx = (subtitleViewportBottomInset(overlay, liftPx) - margins.bottom).coerceAtLeast(0)
+    // Keep libass's video geometry fixed; changing its margins rescales the glyphs.
+    assOverlayView.translationY = -translationPx.toFloat()
+    assHandler.setMargins(margins.top, margins.bottom, margins.left, margins.right)
     assHandler.setUseMargins(false)
     assOverlayView.invalidateSubtitles()
     logLibassOverlayGeometry(
@@ -2475,7 +2468,8 @@ private fun PlayerView.syncLibassOverlayGeometry() {
             "tunneling=${context?.tunnelingEnabled} tunneledFill=${context?.tunneledSurfaceFill} " +
             "overlay=${overlayWidth}x${overlayHeight} video=${videoSize?.width}x${videoSize?.height} " +
             "par=${videoSize?.pixelWidthHeightRatio} content=${describeRect(videoBounds)} " +
-            "margins=top:${margins.top},bottom:$bottomMargin,left:${margins.left},right:${margins.right}"
+            "margins=top:${margins.top},bottom:${margins.bottom},left:${margins.left},right:${margins.right} " +
+            "subtitleTranslationY=${assOverlayView.translationY}"
     )
 }
 

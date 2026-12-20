@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.view.SurfaceView
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -28,6 +29,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -43,6 +47,10 @@ import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 internal val LocalPlayerVideoBackdrop = compositionLocalOf<State<PlayerVideoBackdrop?>?> { null }
+internal val PlayerContextGlassBlurRadius = 52.dp
+private val contextGlassBase = Color(0xFF17191D)
+private val contextGlassTint = contextGlassBase.copy(alpha = 0.58f)
+private val contextGlassFallback = Color(0xF21C1E22)
 
 internal data class PlayerVideoBackdrop(
     val image: ImageBitmap,
@@ -61,7 +69,7 @@ internal fun rememberPlayerVideoBackdrop(
     val engine = uiState.internalPlayerEngine
     val playing = rememberUpdatedState(uiState.isPlaying)
     val frame = remember(engine, uiState.currentStreamUrl, visible) { mutableStateOf<PlayerVideoBackdrop?>(null) }
-    val blurRadiusPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val blurRadiusPx = with(LocalDensity.current) { PlayerContextGlassBlurRadius.toPx() }
 
     LaunchedEffect(frame, blurRadiusPx) {
         if (!visible || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@LaunchedEffect
@@ -134,13 +142,26 @@ internal fun Modifier.playerVideoGlassSurface(
     scale: Float,
     shadowElevation: Dp,
     borderWidth: Dp,
-    borderColor: Color
+    borderColor: Color,
+    imageBackdrop: HazeState? = null,
+    imageBlurRadius: Dp = PlayerContextGlassBlurRadius
 ): Modifier {
+    val surface = this.shadow(shadowElevation * scale, shape).clip(shape)
+    if (imageBackdrop != null) {
+        return surface
+            .hazeEffect(imageBackdrop) {
+                blurRadius = imageBlurRadius
+                backgroundColor = contextGlassBase
+                noiseFactor = 0f
+                inputScale = HazeInputScale.Fixed(0.5f)
+            }
+            .background(contextGlassTint)
+            .border(borderWidth * scale, borderColor, shape)
+    }
+
     val backdrop = LocalPlayerVideoBackdrop.current
     val coordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    return this
-        .shadow(shadowElevation * scale, shape)
-        .clip(shape)
+    return surface
         .onGloballyPositioned { coordinates.value = it }
         .drawWithContent {
             val frame = backdrop?.value
@@ -149,7 +170,7 @@ internal fun Modifier.playerVideoGlassSurface(
             if (frame != null && origin != null && origin.isSpecified) {
                 // SurfaceView can stop short of the full overlay bounds; use the glass surface
                 // color as the base instead of exposing a hard black strip outside the frame.
-                drawRect(Color(0xFF17191D))
+                drawRect(contextGlassBase)
                 val frameOffset = IntOffset(
                     (frame.origin.x - origin.x).roundToInt(),
                     (frame.origin.y - origin.y).roundToInt()
@@ -172,9 +193,9 @@ internal fun Modifier.playerVideoGlassSurface(
                         dstSize = IntSize(frame.size.width, uncoveredBottom)
                     )
                 }
-                drawRect(Color(0xFF17191D).copy(alpha = 0.58f))
+                drawRect(contextGlassTint)
             } else {
-                drawRect(Color(0xF21C1E22))
+                drawRect(contextGlassFallback)
             }
             drawContent()
         }
