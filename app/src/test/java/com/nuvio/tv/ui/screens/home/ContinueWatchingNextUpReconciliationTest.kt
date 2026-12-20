@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.home
 
+import com.nuvio.tv.domain.model.ContinueWatchingSortMode
 import com.nuvio.tv.domain.model.WatchProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,6 +8,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContinueWatchingNextUpReconciliationTest {
+    @Test
+    fun `the same episode from two providers appears once`() {
+        val original = nextUp("tmdb:10", season = 1, episode = 12, seedSeason = 1, seedEpisode = 11)
+        val scheduled = original.copy(info = original.info.copy(name = "Anime", backdrop = "https://example.com/anime.jpg"))
+        val duplicate = scheduled.copy(info = scheduled.info.copy(contentId = "kitsu:20"))
+        val unrelated = scheduled.copy(info = scheduled.info.copy(contentId = "tmdb:30", backdrop = "https://example.com/other.jpg"))
+
+        val (main, _) = splitUpcomingItems(listOf(scheduled, duplicate, unrelated), ContinueWatchingSortMode.DEFAULT)
+
+        assertEquals(listOf(scheduled, unrelated), main)
+    }
+
     @Test
     fun `local completion advances next up before Trakt updates its episode`() {
         val previous = inProgress("series").progress

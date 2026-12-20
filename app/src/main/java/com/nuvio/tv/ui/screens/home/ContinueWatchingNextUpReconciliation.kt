@@ -87,7 +87,7 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
             dismissedNextUpKeys = dismissedNextUpKeys
         )
         val sorted = sortContinueWatchingItems(reconciled, sortMode)
-        val (main, upcoming) = splitUpcomingItems(sorted, sortMode)
+        val (main, upcoming) = splitUpcomingItems(sorted, sortMode, cwLastShowIdSiblings)
         if (state.continueWatchingItems == main && state.upcomingItems == upcoming) {
             state
         } else {

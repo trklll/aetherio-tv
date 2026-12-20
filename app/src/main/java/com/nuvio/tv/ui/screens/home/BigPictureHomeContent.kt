@@ -492,14 +492,7 @@ internal fun BigPictureHomeContent(
                                 val payload = card.payload
                                 val meta = card.metaPreview
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
-                                val subtitle = if (continueWatchingRow) {
-                                    (watching as? ContinueWatchingItem.NextUp)?.info?.takeUnless { it.hasAired }?.let {
-                                        it.airDateLabel?.let { date -> stringResource(R.string.cw_airs_date, date) }
-                                            ?: stringResource(R.string.cw_upcoming)
-                                    }
-                                } else {
-                                    card.subtitle.takeIf { chronological }
-                                }
+                                val subtitle = card.subtitle.takeIf { chronological && !continueWatchingRow }
                                 val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
                                 var bounds by remember { mutableStateOf<Rect?>(null) }
                                 val artwork = if (watching != null) {
@@ -894,7 +887,7 @@ internal fun BigPictureMediaArtwork(
                 }
                 if (continueWatching != null) {
                     if (showCaption) Spacer(Modifier.height((8 * scale).dp))
-                    ContinueWatchingCardProgress(continueWatching, scale)
+                    ContinueWatchingCardFooter(continueWatching, scale)
                 }
             }
         }
@@ -926,7 +919,7 @@ internal fun BigPictureMediaArtwork(
 }
 
 @Composable
-private fun ContinueWatchingCardProgress(item: ContinueWatchingItem, scale: Float) {
+private fun ContinueWatchingCardFooter(item: ContinueWatchingItem, scale: Float) {
     val playback = (item as? ContinueWatchingItem.InProgress)?.progress
     val nextUp = (item as? ContinueWatchingItem.NextUp)?.info
     val season = playback?.season ?: nextUp?.season
@@ -942,20 +935,39 @@ private fun ContinueWatchingCardProgress(item: ContinueWatchingItem, scale: Floa
     }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(
-            Modifier.weight(1f).height((8 * scale).dp)
-                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
-        ) {
-            val corner = CornerRadius(size.height / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.30f), cornerRadius = corner)
-            if (progress > 0f) {
-                val fill = (size.width * progress).coerceAtLeast(size.height).coerceAtMost(size.width)
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.92f),
-                    topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - fill else 0f, 0f),
-                    size = Size(fill, size.height),
-                    cornerRadius = corner
-                )
+        if (nextUp != null) {
+            val status = if (nextUp.hasAired) {
+                stringResource(R.string.next_episode_label)
+            } else {
+                val date = nextUp.airDateLabel
+                if (date.isNullOrBlank()) stringResource(R.string.cw_upcoming)
+                else stringResource(R.string.cw_airs_date, date)
+            }
+            Text(
+                status,
+                modifier = Modifier.weight(1f),
+                color = Color.White,
+                fontSize = (21 * scale).sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            Canvas(
+                Modifier.weight(1f).height((8 * scale).dp)
+                    .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+            ) {
+                val corner = CornerRadius(size.height / 2)
+                drawRoundRect(Color.White.copy(alpha = 0.30f), cornerRadius = corner)
+                if (progress > 0f) {
+                    val fill = (size.width * progress).coerceAtLeast(size.height).coerceAtMost(size.width)
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.92f),
+                        topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - fill else 0f, 0f),
+                        size = Size(fill, size.height),
+                        cornerRadius = corner
+                    )
+                }
             }
         }
         if (label != null) {

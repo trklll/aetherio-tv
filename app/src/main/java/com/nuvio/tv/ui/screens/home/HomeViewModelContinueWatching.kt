@@ -617,7 +617,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             mode = continueWatchingSortMode
                         )
                     )
-                    val (mainItems, upcomingOnly) = splitUpcomingItems(initialItems, continueWatchingSortMode)
+                    val (mainItems, upcomingOnly) = splitUpcomingItems(initialItems, continueWatchingSortMode, cwLastShowIdSiblings)
 
                     _uiState.update { state ->
                         if (mainItems.isEmpty() && upcomingOnly.isEmpty() && state.continueWatchingItems.isNotEmpty()) {
@@ -704,7 +704,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                         mode = continueWatchingSortMode
                                     )
                                 )
-                                val (partialMain, partialUpcoming) = splitUpcomingItems(partialItems, continueWatchingSortMode)
+                                val (partialMain, partialUpcoming) = splitUpcomingItems(partialItems, continueWatchingSortMode, cwLastShowIdSiblings)
                                 _uiState.update { state ->
                                     if (state.continueWatchingItems == partialMain && state.upcomingItems == partialUpcoming) {
                                         state
@@ -990,7 +990,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                         mode = continueWatchingSortMode
                     )
                 )
-                val (normalMain, normalUpcoming) = splitUpcomingItems(normalItems, continueWatchingSortMode)
+                val (normalMain, normalUpcoming) = splitUpcomingItems(normalItems, continueWatchingSortMode, cwLastShowIdSiblings)
 
                 _uiState.update { state ->
                     // Don't overwrite cached CW with empty data while sources are still loading.
@@ -1565,7 +1565,8 @@ private suspend fun HomeViewModel.enrichVisibleContinueWatchingItems(
         )
         val (enrichedMain, enrichedUpcoming) = splitUpcomingItems(
             sortedMergedItems,
-            continueWatchingSortMode
+            continueWatchingSortMode,
+            cwLastShowIdSiblings
         )
         if (state.continueWatchingItems == enrichedMain && state.upcomingItems == enrichedUpcoming) {
             state
@@ -1668,12 +1669,14 @@ internal fun mergeContinueWatchingItems(
  */
 internal fun splitUpcomingItems(
     items: List<ContinueWatchingItem>,
-    mode: ContinueWatchingSortMode
+    mode: ContinueWatchingSortMode,
+    showIdSiblings: Map<String, Set<String>> = emptyMap()
 ): Pair<List<ContinueWatchingItem>, List<ContinueWatchingItem>> {
+    val uniqueItems = deduplicateContinueWatchingTitles(items, showIdSiblings)
     if (mode != ContinueWatchingSortMode.SPLIT_UPCOMING) {
-        return items to emptyList()
+        return uniqueItems to emptyList()
     }
-    val (upcoming, main) = items.partition { item ->
+    val (upcoming, main) = uniqueItems.partition { item ->
         item is ContinueWatchingItem.NextUp && !item.info.hasAired
     }
     // Sort upcoming by release date ascending (soonest first)
@@ -1692,6 +1695,50 @@ internal fun splitUpcomingItems(
         }
     }
     return main to sortedUpcoming
+}
+
+private val CwTypedTmdbIdPrefix = Regex("^tmdb:(?:tv|series|movie):")
+
+private fun deduplicateContinueWatchingTitles(
+    items: List<ContinueWatchingItem>,
+    showIdSiblings: Map<String, Set<String>>
+): List<ContinueWatchingItem> {
+    val seenIds = mutableSetOf<Pair<Boolean, String>>()
+    val seenArtwork = mutableSetOf<Pair<String, String>>()
+    val indexedItems = items.withIndex().toList()
+    val (resumable, remaining) = indexedItems.partition { it.value is ContinueWatchingItem.InProgress }
+
+    // Prefer a real resume across aliases while leaving the chosen cards in their original order.
+    return (resumable + remaining).filter { (_, item) ->
+        val progress = (item as? ContinueWatchingItem.InProgress)?.progress
+        val next = (item as? ContinueWatchingItem.NextUp)?.info
+        val id = item.contentId().trim()
+        val season = progress?.season ?: next?.season
+        val episode = progress?.episode ?: next?.episode
+        val isSeries = season != null || isSeriesTypeCW(progress?.contentType ?: next?.contentType)
+        val cleanId = id.lowercase(Locale.ROOT)
+            .replace(CwTypedTmdbIdPrefix, "tmdb:")
+            .removePrefix("imdb:")
+        val ids = buildSet {
+            if (cleanId.isNotEmpty()) add(isSeries to cleanId)
+            val siblings = showIdSiblings[id].orEmpty()
+            if ("__ambiguous__" !in siblings) {
+                siblings.filterNot { it.startsWith("__") }.forEach { add(isSeries to it.lowercase(Locale.ROOT)) }
+            }
+        }
+        val title = (progress?.name ?: next?.name).orEmpty().trim().lowercase(Locale.ROOT)
+        // For unmatched provider IDs, require the same title, episode coordinates and shared artwork.
+        val artworkKeys = if (title.isEmpty()) emptyList() else {
+            val episodeKey = "$isSeries:$season:$episode:$title"
+            listOf(progress?.poster ?: next?.poster, progress?.backdrop ?: next?.backdrop, progress?.logo ?: next?.logo)
+                .mapNotNull { artwork -> artwork?.substringBefore('?')?.takeIf { it.isNotBlank() } }
+                .map { episodeKey to it }
+        }
+        val duplicate = ids.any(seenIds::contains) || artworkKeys.any(seenArtwork::contains)
+        seenIds.addAll(ids)
+        seenArtwork.addAll(artworkKeys)
+        !duplicate
+    }.sortedBy { it.index }.map { it.value }
 }
 
 private suspend fun HomeViewModel.buildNextUpItem(
