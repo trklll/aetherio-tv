@@ -22,7 +22,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -195,7 +198,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.libass.media.widget.AssSubtitleSurfaceView
 import kotlinx.coroutines.withContext
 
-private const val PLAYER_CONTROLS_FADE_DURATION_MS = 200
+private const val PLAYER_CONTROLS_FADE_DURATION_MS = 240
 
 private fun PlayerUiState.returnFocusSeasonEpisode(completed: Boolean): Pair<Int?, Int?> {
     val next = nextEpisode?.takeIf {
@@ -614,14 +617,13 @@ fun PlayerScreen(
             uiState.contextMenu == null &&
             !uiState.showMoreDialog
         ) {
-            // Wait for AnimatedVisibility animation before focusing the legacy timeline/main control
-            kotlinx.coroutines.delay(250)
-            try {
-                val target = if (focusTimelineAfterFloatingAction) progressBarFocusRequester else playPauseFocusRequester
-                focusTimelineAfterFloatingAction = false
-                target.requestFocus()
-            } catch (e: Exception) {
-                // Focus requester may not be ready yet
+            val target = if (focusTimelineAfterFloatingAction) progressBarFocusRequester else playPauseFocusRequester
+            repeat(12) {
+                withFrameNanos { }
+                if (runCatching { target.requestFocus() }.getOrDefault(false)) {
+                    focusTimelineAfterFloatingAction = false
+                    return@LaunchedEffect
+                }
             }
         } else if (!uiState.showControls) {
             // When controls are hidden, let skip intro button take focus if visible
@@ -1121,6 +1123,11 @@ fun PlayerScreen(
             uiState.error == null &&
             !uiState.showLoadingOverlay &&
             !postPlayRecommendationState.isVisible
+        LaunchedEffect(playerControlsVisible, uiState.currentSeason) {
+            if (playerControlsVisible && uiState.currentSeason != null) {
+                viewModel.controller.loadEpisodesIfNeeded()
+            }
+        }
         val playerVideoBackdrop = rememberPlayerVideoBackdrop(
             viewModel = viewModel,
             uiState = uiState,
@@ -1665,10 +1672,10 @@ fun PlayerScreen(
 
         AnimatedVisibility(
             visible = episodeRowVisible,
-            enter = fadeIn(tween(190)) +
-                slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
-            exit = fadeOut(tween(190)) +
-                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
+            enter = fadeIn(tween(220, easing = LinearOutSlowInEasing)) +
+                slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it / 3 },
+            exit = fadeOut(tween(200, easing = FastOutLinearInEasing)) +
+                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it / 3 },
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1697,14 +1704,11 @@ fun PlayerScreen(
         // Controls overlay
         AnimatedVisibility(
             visible = playerControlsVisible && !episodeRowVisible,
-            enter = fadeIn(tween(PLAYER_CONTROLS_FADE_DURATION_MS)) +
+            enter = fadeIn(tween(180, easing = LinearOutSlowInEasing)) +
                 slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) {
-                    if (focusTimelineAfterFloatingAction) -it / 10 else it / 42
+                    it / 42
                 },
-            exit = fadeOut(tween(PLAYER_CONTROLS_FADE_DURATION_MS)) +
-                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) {
-                    if (episodeRowVisible) -it / 10 else it / 42
-                },
+            exit = fadeOut(tween(PLAYER_CONTROLS_FADE_DURATION_MS, easing = FastOutLinearInEasing)),
             modifier = playerControlsDim
         ) {
             CompositionLocalProvider(
@@ -2830,8 +2834,8 @@ private fun PlayerControlsOverlay(
             visibleSeek = null
         }
     }
-    val seekPreview = visibleSeek?.takeIf {
-        it == latestSeek && it != dismissedSeek && !isLivePlayback &&
+    val seekPreview = latestSeek?.takeIf {
+        (pendingSeek || visibleSeek == it) && it != dismissedSeek && !isLivePlayback &&
             playbackTimeline.duration > 0L && uiState.contextMenu == null &&
             !uiState.showMoreDialog
     }
@@ -3134,7 +3138,7 @@ private fun PlayerControlsOverlay(
                                 PlayerSeekPreview(
                                     feedback = seekPreview ?: latestSeek,
                                     visible = seekPreview != null,
-                                    progress = playbackTimeline.currentPosition.toFloat() / playbackTimeline.duration.toFloat(),
+                                    progress = (seekPreview ?: latestSeek).targetMs.toFloat() / playbackTimeline.duration,
                                     chromeScale = chromeScale,
                                     seeking = pendingSeek,
                                     buffering = uiState.isBuffering,
@@ -3155,9 +3159,8 @@ private fun PlayerControlsOverlay(
                                 focusRequester = progressBarFocusRequester,
                                 alternateFocusRequester = if (isLivePlayback) null else playPauseFocusRequester,
                                 upFocusRequester = firstActionFocusRequester,
-                                downFocusRequester = if (hasEpisodeContext) episodesLabelFocusRequester else null,
                                 onUpKey = onHideControls,
-                                onDownKey = onHideControls,
+                                onDownKey = if (hasEpisodeContext) onShowEpisodesPanel else onHideControls,
                                 onFocused = onResetHideTimer,
                                 onClick = {
                                     dismissedSeek = latestSeek
@@ -3730,7 +3733,7 @@ private fun ProgressBar(
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = tween(100),
+        animationSpec = if (showSeekNotch) snap() else tween(100),
         label = "progress"
     )
     val animatedBufferedProgress by animateFloatAsState(

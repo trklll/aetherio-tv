@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.data.local.InternalPlayerEngine
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -55,30 +55,35 @@ internal fun PlayerSeekPreview(
 ) {
     var frame by remember(feedback) { mutableStateOf<ImageBitmap?>(null) }
     val reveal = remember { Animatable(0f) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     LaunchedEffect(visible) {
-        reveal.animateTo(if (visible) 1f else 0f, tween(175, easing = LinearOutSlowInEasing))
+        reveal.animateTo(
+            if (visible) 1f else 0f,
+            tween(if (visible) 90 else 150, easing = LinearOutSlowInEasing)
+        )
     }
     LaunchedEffect(feedback, engine, visible, seeking, buffering) {
         if (!visible || seeking || buffering) return@LaunchedEffect
-        // A surface only contains the frame actually decoded by the player. Show
-        // the direction until the seek has landed rather than using a stale frame.
-        delay(175)
         val controller = viewModel.controller
-        val position = controller.currentPlaybackPositionMs() ?: return@LaunchedEffect
-        if (abs(position - feedback.targetMs) > 2_500L) return@LaunchedEffect
-        val surface = if (engine == InternalPlayerEngine.MVP_PLAYER) {
-            controller.mpvView as? SurfaceView
-        } else {
-            controller.exoPlayerView?.videoSurfaceView as? SurfaceView
-        }
-        if (surface == null || !surface.holder.surface.isValid || surface.width == 0 || surface.height == 0) {
-            return@LaunchedEffect
-        }
-        val height = (400f * surface.height / surface.width).roundToInt().coerceIn(1, 300)
-        val bitmap = Bitmap.createBitmap(400, height, Bitmap.Config.ARGB_8888)
-        if (copyPlayerFrame(surface, bitmap, Handler(Looper.getMainLooper()))) {
-            frame = bitmap.asImageBitmap()
-        } else {
+        // Wait for the committed seek's surface, retrying only if the decoder has not supplied a frame.
+        repeat(4) {
+            withFrameNanos { }
+            val position = controller.currentPlaybackPositionMs() ?: return@repeat
+            if (abs(position - feedback.targetMs) > 2_500L) return@repeat
+            val surface = if (engine == InternalPlayerEngine.MVP_PLAYER) {
+                controller.mpvView as? SurfaceView
+            } else {
+                controller.exoPlayerView?.videoSurfaceView as? SurfaceView
+            }
+            if (surface == null || !surface.holder.surface.isValid ||
+                surface.width <= 0 || surface.height <= 0
+            ) return@repeat
+            val height = (400f * surface.height / surface.width).roundToInt().coerceIn(1, 300)
+            val bitmap = Bitmap.createBitmap(400, height, Bitmap.Config.ARGB_8888)
+            if (copyPlayerFrame(surface, bitmap, mainHandler)) {
+                frame = bitmap.asImageBitmap()
+                return@LaunchedEffect
+            }
             bitmap.recycle()
         }
     }
@@ -98,13 +103,13 @@ internal fun PlayerSeekPreview(
             ) {
                 val image = frame
                 when {
-                    buffering -> LoadingIndicator(indicatorSize = 50.dp * chromeScale)
                     image != null -> Image(
                         bitmap = image,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
+                    buffering && !seeking -> LoadingIndicator(indicatorSize = 50.dp * chromeScale)
                     else -> Icon(
                         if (feedback.forward) Icons.Default.FastForward else Icons.Default.FastRewind,
                         contentDescription = null,

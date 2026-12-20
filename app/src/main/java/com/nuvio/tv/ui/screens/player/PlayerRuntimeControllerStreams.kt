@@ -113,7 +113,13 @@ private fun Stream.sourceBadgeMergeKey(): String {
 }
 
 internal fun PlayerRuntimeController.showEpisodesPanel() {
-    pausePlaybackForEpisodePanel()
+    val state = _uiState.value
+    if (state.showEpisodesPanel) return
+    val desiredSeason = currentSeason ?: state.episodesSelectedSeason
+    val cachedEpisodes = if (state.episodesSelectedSeason != desiredSeason || state.episodes.isEmpty()) {
+        (state.episodesAll.ifEmpty { metaVideos })
+            .filter { desiredSeason != null && it.season == desiredSeason }
+    } else state.episodes
     _uiState.update {
         it.copy(
             showEpisodesPanel = true,
@@ -124,15 +130,14 @@ internal fun PlayerRuntimeController.showEpisodesPanel() {
             showSubtitleTimingDialog = false,
             contextMenu = null,
             showMoreDialog = false,
-            tmdbEpisodeEnrichments = emptyMap()
+            episodesSelectedSeason = desiredSeason,
+            episodes = cachedEpisodes
         )
     }
-
-    val desiredSeason = currentSeason ?: _uiState.value.episodesSelectedSeason
-    if (_uiState.value.episodesAll.isNotEmpty() && desiredSeason != null) {
-        selectEpisodesSeason(desiredSeason)
-    } else {
-        loadEpisodesIfNeeded()
+    pausePlaybackForEpisodePanel()
+    loadEpisodesIfNeeded()
+    if (state.episodesAll.isNotEmpty() && state.episodesSelectedSeason != desiredSeason && desiredSeason != null) {
+        enrichEpisodeRowSeason(desiredSeason)
     }
 }
 
@@ -1062,7 +1067,6 @@ internal fun PlayerRuntimeController.switchToSourceStream(
 }
 
 internal fun PlayerRuntimeController.dismissEpisodesPanel() {
-    resumePlaybackAfterEpisodePanel()
     episodeStreamsScope?.cancel()
     episodeStreamsScope = null
     episodeStreamsJob = null
@@ -1074,6 +1078,7 @@ internal fun PlayerRuntimeController.dismissEpisodesPanel() {
             isLoadingEpisodeStreams = false
         )
     }
+    resumePlaybackAfterEpisodePanel()
     scheduleHideControls()
 }
 

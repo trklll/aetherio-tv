@@ -1479,7 +1479,8 @@ fun PlayerRuntimeController.onEvent(
             if (_playbackTimeline.value.isLive) return
             pendingPreviewSeekPosition = null
             val current = currentPlaybackPositionMs() ?: 0L
-            val maxDuration = currentPlaybackDurationMs().takeIf { it >= 0 } ?: Long.MAX_VALUE
+            val maxDuration = _playbackTimeline.value.duration.takeIf { it > 0 }
+                ?: currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
             val requested = (current + event.deltaMs)
                 .coerceAtLeast(0L)
                 .coerceAtMost(maxDuration)
@@ -1505,11 +1506,14 @@ fun PlayerRuntimeController.onEvent(
             val target = (basePosition + event.deltaMs)
                 .coerceAtLeast(0L)
                 .coerceAtMost(maxDuration)
-            pendingPreviewSeekPosition = target
-            updatePlaybackTimeline(currentPosition = target)
+            val issuedAt = android.os.SystemClock.uptimeMillis()
             _uiState.update {
-                it.copy(seekFeedback = PlayerSeekFeedback(target, event.deltaMs > 0, android.os.SystemClock.uptimeMillis()))
+                it.copy(
+                    pendingPreviewSeekPosition = target,
+                    seekFeedback = PlayerSeekFeedback(target, event.deltaMs > 0, issuedAt)
+                )
             }
+            updatePlaybackTimeline(currentPosition = target)
             showControlsTemporarily()
         }
         PlayerEvent.OnCommitPreviewSeek -> {
