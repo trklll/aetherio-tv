@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -622,7 +623,7 @@ private fun StreamGradientLayer(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun RightStreamSection(
+internal fun RightStreamSection(
     isLoading: Boolean,
     mediaRuntime: Int?,
     resumeText: String?,
@@ -649,7 +650,10 @@ private fun RightStreamSection(
     onRetry: () -> Unit,
     onExpandStreams: () -> Unit = {},
     hazeState: HazeState?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    panelSurface: (@Composable (RoundedCornerShape) -> Modifier)? = null,
+    onBack: (() -> Unit)? = null,
+    showPartialResults: Boolean = false
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     var enter by remember { mutableStateOf(false) }
@@ -680,9 +684,19 @@ private fun RightStreamSection(
         }
     }
     val chipListState = rememberLazyListState()
-    val sourceLogos = remember(addonStreams) { addonStreams.associate { it.addonName to it.addonLogo } }
+    val sourceLogos = remember(addonStreams, streams) {
+        streams.associate { it.addonName to it.addonLogo } +
+            addonStreams.associate { it.addonName to it.addonLogo }
+    }
+    val backFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         enter = true
+    }
+    LaunchedEffect(enter) {
+        if (enter && onBack != null) {
+            withFrameNanos { }
+            runCatching { backFocusRequester.requestFocus() }
+        }
     }
     LaunchedEffect(shouldRestoreFocusedStream) {
         if (shouldRestoreFocusedStream) {
@@ -690,7 +704,9 @@ private fun RightStreamSection(
         }
     }
     LaunchedEffect(isLoading, firstStreamKey, userMovedFromFirstResult, firstResultFocusAssigned) {
-        if (!isLoading && firstStreamKey != null && !userMovedFromFirstResult && !firstResultFocusAssigned) {
+        if ((!isLoading || showPartialResults) && firstStreamKey != null &&
+            !userMovedFromFirstResult && !firstResultFocusAssigned
+        ) {
             firstResultFocusAssigned = true
             firstStreamFocusRequestId += 1
         }
@@ -732,22 +748,32 @@ private fun RightStreamSection(
             exit = fadeOut(animationSpec = tween(120))
         ) {
             // Content area – resume pill, addon chips and streams all inside one card
+            val shape = RoundedCornerShape(24.dp)
+            val surface = panelSurface?.invoke(shape) ?: Modifier.playerGlassSurface(
+                hazeState = hazeState,
+                shape = shape,
+                scale = 1f, // The picker already scales its local density.
+                fallbackBackground = Color(0xF2262627)
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .playerGlassSurface(
-                        hazeState = hazeState,
-                        shape = RoundedCornerShape(24.dp),
-                        scale = 1f, // The picker already scales its local density.
-                        fallbackBackground = Color(0xF2262627)
-                    )
-                    .background(Color.Black.copy(alpha = 0.24f), RoundedCornerShape(24.dp))
+                    .then(surface)
+                    .background(Color.Black.copy(alpha = 0.24f), shape)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (onBack != null) {
+                        PickerIconButton(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            stringResource(R.string.episodes_panel_back),
+                            modifier = Modifier.focusRequester(backFocusRequester),
+                            onClick = onBack
+                        )
+                    }
                     Text(
                         stringResource(R.string.picker_select_source),
                         modifier = Modifier.weight(1f),
@@ -798,7 +824,7 @@ private fun RightStreamSection(
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        sharedStream == null && isLoading -> {
+                        sharedStream == null && isLoading && (!showPartialResults || streams.isEmpty()) -> {
                             LoadingState(showAddonLogo = showAddonLogo)
                         }
                         sharedStream == null && error != null -> {
@@ -835,7 +861,8 @@ private fun RightStreamSection(
                                 },
                                 onFocusedStreamKeyChanged = { focusedStreamKeyInList = it },
                                 onFocusChanged = { listHasFocus = it },
-                                onExpandStreams = onExpandStreams
+                                onExpandStreams = onExpandStreams,
+                                canOpenSidebar = onBack == null
                             )
                         }
                     }
@@ -956,7 +983,8 @@ private fun StreamsList(
     onUserNavigatedFromFirstResult: () -> Unit = {},
     onFocusedStreamKeyChanged: (String?) -> Unit = {},
     onFocusChanged: (Boolean) -> Unit = {},
-    onExpandStreams: () -> Unit = {}
+    onExpandStreams: () -> Unit = {},
+    canOpenSidebar: Boolean = true
 ) {
     val openRail = LocalBigPictureOpenRail.current
     val sidebarExpanded = LocalSidebarExpanded.current
@@ -1110,7 +1138,7 @@ private fun StreamsList(
                     onUserNavigatedFromFirstResult()
                 }
                 val towardSidebar = if (isRtl) Key.DirectionRight else Key.DirectionLeft
-                if (event.key != towardSidebar) return@onKeyEvent false
+                if (!canOpenSidebar || event.key != towardSidebar) return@onKeyEvent false
                 if (event.nativeKeyEvent.repeatCount == 0) {
                     sidebarReturnToShared = sharedCardHasFocus
                     sidebarReturnKey = focusedStreamKey.takeUnless { sharedCardHasFocus }

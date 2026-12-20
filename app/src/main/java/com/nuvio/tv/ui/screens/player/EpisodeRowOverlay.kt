@@ -61,7 +61,7 @@ import com.nuvio.tv.ui.screens.detail.detailTextStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private fun Video.shelfKey() = "${season}:${episode}:$id"
+internal fun Video.shelfKey() = "${season}:${episode}:$id"
 
 internal const val EPISODE_SHELF_MOTION_MS = 300
 internal val EpisodeShelfEasing = CubicBezierEasing(0.22f, 0.72f, 0.23f, 1f)
@@ -73,6 +73,7 @@ internal fun EpisodeRowOverlay(
     active: Boolean,
     progressByEpisode: Map<Pair<Int, Int>, WatchProgress>,
     listState: LazyListState,
+    returnEpisodeKey: String?,
     onEpisodeSelected: (Video) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -95,16 +96,33 @@ internal fun EpisodeRowOverlay(
     var lastFocusedKey by remember(selectedSeason) { mutableStateOf<String?>(null) }
     var headerFocused by remember { mutableStateOf(false) }
     var horizontalScroll by remember { mutableStateOf<Job?>(null) }
+    var entryFocusAssigned by remember { mutableStateOf(false) }
     val inset = layout.mediaDp(80f)
 
-    LaunchedEffect(active, initialIndex, ids) {
-        if (!active) return@LaunchedEffect
-        if (initialIndex < 0) return@LaunchedEffect
-        listState.scrollToItem(initialIndex)
-        withFrameNanos { }
-        requesters[ids.getOrNull(initialIndex)]?.let { requester ->
-            runCatching { requester.requestFocus() }
+    LaunchedEffect(active, initialIndex, ids, returnEpisodeKey) {
+        if (!active) {
+            entryFocusAssigned = false
+            horizontalScroll?.cancel()
+            return@LaunchedEffect
         }
+        if (entryFocusAssigned) return@LaunchedEffect
+        val index = returnEpisodeKey?.let(ids::indexOf)?.takeIf { it >= 0 } ?: initialIndex
+        val key = ids.getOrNull(index)
+        val requester = key?.let(requesters::get)
+        if (requester != null) {
+            if (listState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
+                listState.scrollToItem(index)
+            }
+            repeat(12) {
+                withFrameNanos { }
+                if (runCatching { requester.requestFocus() }.getOrDefault(false)) {
+                    entryFocusAssigned = true
+                    return@LaunchedEffect
+                }
+            }
+        }
+        withFrameNanos { }
+        runCatching { headerRequester.requestFocus() }
     }
 
     fun focusEpisode(index: Int, fromIndex: Int = index) {
@@ -126,7 +144,7 @@ internal fun EpisodeRowOverlay(
             modifier.fillMaxWidth().background(
                 Brush.verticalGradient(0f to Color.Transparent, 0.36f to Color.Black.copy(alpha = 0.59f),
                     1f to Color.Black.copy(alpha = 0.85f))
-            ).padding(top = layout.dp(34)),
+            ).padding(top = layout.dp(34), bottom = layout.dp(36)),
         ) {
             Row(
                 modifier = Modifier.padding(start = inset - 16.dp * scale, end = inset)

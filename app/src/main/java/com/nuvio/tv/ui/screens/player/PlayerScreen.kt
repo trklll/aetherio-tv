@@ -16,7 +16,6 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.accentBrush
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
-import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -112,6 +111,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.findRootCoordinates
@@ -148,8 +148,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.unit.Density
+import com.nuvio.tv.ui.screens.stream.RightStreamSection
+import com.nuvio.tv.ui.util.requireFreshSelectPress
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -226,8 +227,6 @@ fun PlayerScreen(
     onOpenRecommendationDetails: (PostPlayRecommendation) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val playerHazeState = remember { HazeState() }
-    val canUsePlayerHaze = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val playerBadges = rememberPlayerBadges(viewModel, uiState)
     val postPlayRecommendationState by viewModel.postPlayRecommendationUiState.collectAsState()
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsState(initial = false)
@@ -237,10 +236,8 @@ fun PlayerScreen(
     val containerFocusRequester = remember { FocusRequester() }
     val playPauseFocusRequester = remember { FocusRequester() }
     val progressBarFocusRequester = remember { FocusRequester() }
-    val episodesFocusRequester = remember { FocusRequester() }
     val episodesRowListState = rememberLazyListState()
     val chaptersFocusRequester = remember { FocusRequester() }
-    val streamsFocusRequester = remember { FocusRequester() }
     val sourceStreamsFocusRequester = remember { FocusRequester() }
     val skipIntroFocusRequester = remember { FocusRequester() }
     val streamInfoFocusRequester = remember { FocusRequester() }
@@ -252,6 +249,10 @@ fun PlayerScreen(
     val episodeRowVisible = uiState.showEpisodesPanel &&
         !uiState.showEpisodeStreams &&
         uiState.error == null
+    var episodeRowReturnKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(uiState.showEpisodesPanel) {
+        if (!uiState.showEpisodesPanel) episodeRowReturnKey = null
+    }
 
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
@@ -1105,10 +1106,11 @@ fun PlayerScreen(
         LaunchedEffect(skipSegment != null) { skipButtonActuallyVisible = skipSegment != null }
         val playerControlsVisible = uiState.showControls && uiState.error == null &&
             !uiState.showLoadingOverlay && !uiState.showPauseOverlay &&
-            !uiState.showStreamInfoOverlay &&
-            !uiState.showSubtitleStylePanel &&
-            !uiState.showSubtitleDelayOverlay &&
-            !uiState.showSourcesPanel && !uiState.showChaptersPanel &&
+                !uiState.showStreamInfoOverlay &&
+                !uiState.showSubtitleStylePanel &&
+                !uiState.showSubtitleDelayOverlay &&
+                !showEpisodeStreamsPanel &&
+                !uiState.showSourcesPanel && !uiState.showChaptersPanel &&
             !uiState.showAudioOverlay &&
             !uiState.showSubtitleOverlay &&
             !postPlayRecommendationState.isVisible &&
@@ -1121,10 +1123,9 @@ fun PlayerScreen(
             viewModel = viewModel,
             uiState = uiState,
             visible = pauseSummaryVisible || playerControlsVisible || streamInfoOverlayVisible ||
+                uiState.showSourcesPanel || showEpisodeStreamsPanel ||
                 (postPlayOverlayMode is PostPlayMode.AutoPlay && nextEpisodePrompt == null)
         )
-        val playerHazeSourceActive = pauseSummaryVisible || playerControlsVisible ||
-            uiState.showSourcesPanel || showEpisodeStreamsPanel
         val latestPlayerControlsVisible by rememberUpdatedState(playerControlsVisible)
         LaunchedEffect(playerControlsVisible, uiState.contextMenu) {
             if (!playerControlsVisible && uiState.contextMenu != null) {
@@ -1221,7 +1222,8 @@ fun PlayerScreen(
                     clearsTitle = subtitleClearsControlsTitle
                 )
                 var heldControlsClearancePx by remember { mutableFloatStateOf(0f) }
-                val controlsClearanceMeasured = playerControlsVisible && subtitleControlsClearancePx > 0f
+                val subtitleControlsVisible = playerControlsVisible && !episodeRowVisible
+                val controlsClearanceMeasured = subtitleControlsVisible && subtitleControlsClearancePx > 0f
                 LaunchedEffect(controlsClearanceMeasured, effectiveControlsClearancePx) {
                     heldControlsClearancePx = if (controlsClearanceMeasured) {
                         maxOf(heldControlsClearancePx, effectiveControlsClearancePx)
@@ -1231,7 +1233,7 @@ fun PlayerScreen(
                 }
                 val targetSubtitleLiftPx = computeSubtitleLiftPx(
                     previewConfiguredPosition = previewConfiguredSubtitlePosition,
-                    controlsVisible = controlsClearanceMeasured,
+                    controlsVisible = subtitleControlsVisible,
                     controlsClearancePx = maxOf(heldControlsClearancePx, effectiveControlsClearancePx),
                     fallbackControlsLiftPx = fallbackSubtitleLiftPx,
                     skipVisible = skipButtonActuallyVisible,
@@ -1292,15 +1294,7 @@ fun PlayerScreen(
                         subtitleLiftPx = subtitleLiftPx,
                         subtitleTrackKey = subtitleWidthKey.take(2),
                         onSubtitleTextMetricsChanged = { subtitleTextMetrics = it },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (playerHazeSourceActive && canUsePlayerHaze) {
-                                    Modifier.hazeSource(playerHazeState)
-                                } else {
-                                    Modifier
-                                }
-                            )
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     viewModel.exoPlayer?.let { player ->
@@ -1318,15 +1312,7 @@ fun PlayerScreen(
                             subtitleLiftPx = subtitleLiftPx,
                             onBindSubtitleView = viewModel::bindExoSubtitleView,
                             onSubtitleTextMetricsChanged = { subtitleTextMetrics = it },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(
-                                    if (playerHazeSourceActive && canUsePlayerHaze) {
-                                        Modifier.hazeSource(playerHazeState)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -1676,8 +1662,7 @@ fun PlayerScreen(
                 slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
             exit = fadeOut(tween(190)) +
                 slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f)
-                .padding(bottom = 40.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val episodeProgress by viewModel.episodeProgress.collectAsState(initial = emptyMap())
@@ -1688,12 +1673,15 @@ fun PlayerScreen(
                     active = episodeRowVisible,
                     progressByEpisode = episodeProgress,
                     listState = episodesRowListState,
-                    onEpisodeSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it)) },
+                    returnEpisodeKey = episodeRowReturnKey,
+                    onEpisodeSelected = { episode ->
+                        episodeRowReturnKey = episode.shelfKey()
+                        viewModel.onEvent(PlayerEvent.OnEpisodeSelected(episode))
+                    },
                     onClose = {
                         focusTimelineAfterFloatingAction = true
                         viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
                     },
-                    modifier = Modifier,
                 )
             }
         }
@@ -1897,99 +1885,105 @@ fun PlayerScreen(
             )
         }
 
-        // Panel itself (slides in from right)
-        AnimatedVisibility(
-            visible = showEpisodeStreamsPanel,
-            enter = slideInHorizontally(
-                animationSpec = tween(220),
-                initialOffsetX = { it }
-            ),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220),
-                targetOffsetX = { it }
-            ),
-            modifier = playerControlsDim
-        ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+        if (showEpisodeStreamsPanel) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().then(playerControlsDim)) {
+                val scale = minOf(
+                    responsiveBigPictureScale(maxWidth, 1536.dp),
+                    responsiveBigPictureScale(maxHeight, 864.dp)
+                )
+                val density = LocalDensity.current
+                val episodeLabel = uiState.episodeStreamsTitle ?: stringResource(
+                    R.string.stream_episode_label,
+                    uiState.episodeStreamsSeason ?: 0,
+                    uiState.episodeStreamsEpisode ?: 0
+                )
+                val streamCounts = remember(uiState.episodeAllStreams) {
+                    uiState.episodeAllStreams.groupingBy { it.addonName }.eachCount()
+                }
                 CompositionLocalProvider(
-                    LocalPlayerHazeState provides playerHazeState.takeIf { canUsePlayerHaze },
-                    LocalPlayerGlassScale provides glassScale
+                    LocalPlayerVideoBackdrop provides playerVideoBackdrop,
+                    LocalDensity provides Density(density.density * scale, density.fontScale)
                 ) {
-                    EpisodesSidePanel(
-                        uiState = uiState,
-                        episodesFocusRequester = episodesFocusRequester,
-                        streamsFocusRequester = streamsFocusRequester,
-                        onClose = {
-                            viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
-                            runCatching { progressBarFocusRequester.requestFocus() }
-                        },
-                        onBackToEpisodes = { viewModel.onEvent(PlayerEvent.OnBackFromEpisodeStreams) },
-                        onReloadEpisodeStreams = { viewModel.onEvent(PlayerEvent.OnReloadEpisodeStreams) },
-                        onSeasonSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSeasonSelected(it)) },
+                    RightStreamSection(
+                        isLoading = uiState.isLoadingEpisodeStreams,
+                        mediaRuntime = null,
+                        resumeText = episodeLabel,
+                        error = uiState.episodeStreamsError,
+                        streams = uiState.episodeFilteredStreams,
+                        streamCounts = streamCounts,
+                        addonStreams = emptyList(),
+                        availableAddons = uiState.episodeAvailableAddons,
+                        sourceChips = uiState.episodeSourceChips,
+                        selectedAddonFilter = uiState.episodeSelectedAddonFilter,
+                        showFileSizeBadges = uiState.showFileSizeBadges,
+                        showAddonLogo = uiState.showAddonLogo,
+                        badgePlacement = uiState.streamBadgePlacement,
                         onAddonFilterSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeAddonFilterSelected(it)) },
-                        onEpisodeSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it)) },
-                        onEpisodeManualPlay = {
-                            viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it, manualSelection = true))
-                        },
+                        onRefresh = { viewModel.onEvent(PlayerEvent.OnReloadEpisodeStreams) },
+                        sharedStream = null,
+                        partySource = null,
+                        onSharedStreamSelected = {},
                         onStreamSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeStreamSelected(it)) },
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(24.dp)
+                        focusedStreamIndex = 0,
+                        shouldRestoreFocusedStream = false,
+                        onRestoreFocusedStreamHandled = {},
+                        onRetry = { viewModel.onEvent(PlayerEvent.OnReloadEpisodeStreams) },
+                        hazeState = null,
+                        modifier = Modifier.align(Alignment.CenterEnd).requireFreshSelectPress()
+                            .fillMaxWidth(0.52f).fillMaxHeight().padding(vertical = 24.dp, horizontal = 24.dp),
+                        panelSurface = { shape ->
+                            Modifier.playerVideoGlassSurface(
+                                shape = shape,
+                                scale = 1f,
+                                shadowElevation = 8.dp,
+                                borderWidth = 1.dp,
+                                borderColor = Color.White.copy(alpha = 0.09f)
+                            )
+                        },
+                        onBack = { viewModel.onEvent(PlayerEvent.OnBackFromEpisodeStreams) },
+                        showPartialResults = true
                     )
                 }
             }
         }
 
-        // Sources panel scrim
+        // In-playback source switching for the current title.
         AnimatedVisibility(
             visible = uiState.showSourcesPanel && uiState.error == null,
             enter = fadeIn(animationSpec = tween(120)),
             exit = fadeOut(animationSpec = tween(120))
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-            )
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
         }
-
-        // Sources panel (slides in from right)
         AnimatedVisibility(
             visible = uiState.showSourcesPanel && uiState.error == null,
-            enter = slideInHorizontally(
-                animationSpec = tween(220),
-                initialOffsetX = { it }
-            ),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220),
-                targetOffsetX = { it }
-            ),
+            enter = slideInHorizontally(animationSpec = tween(220), initialOffsetX = { it }),
+            exit = slideOutHorizontally(animationSpec = tween(220), targetOffsetX = { it }),
             modifier = playerControlsDim
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
-                    CompositionLocalProvider(
-                        LocalPlayerHazeState provides playerHazeState.takeIf { canUsePlayerHaze },
-                        LocalPlayerGlassScale provides glassScale
-                    ) {
-                        StreamSourcesSidePanel(
-                            uiState = uiState,
-                            currentFilename = viewModel.playerStreamFilename(),
-                            streamsFocusRequester = sourceStreamsFocusRequester,
-                            onClose = {
-                                if (uiState.currentStreamUrl.isNullOrBlank()) {
-                                    exitPlayer()
-                                } else {
-                                    viewModel.onEvent(PlayerEvent.OnDismissSourcesPanel)
-                                }
-                            },
-                            onReload = { viewModel.onEvent(PlayerEvent.OnReloadSourceStreams) },
-                            onAddonFilterSelected = { viewModel.onEvent(PlayerEvent.OnSourceAddonFilterSelected(it)) },
-                            onStreamSelected = { viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(it)) },
-                            onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        )
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+                CompositionLocalProvider(
+                    LocalPlayerVideoBackdrop provides playerVideoBackdrop,
+                    LocalPlayerGlassScale provides glassScale
+                ) {
+                    StreamSourcesSidePanel(
+                        uiState = uiState,
+                        currentFilename = viewModel.playerStreamFilename(),
+                        streamsFocusRequester = sourceStreamsFocusRequester,
+                        onClose = {
+                            if (uiState.currentStreamUrl.isNullOrBlank()) {
+                                exitPlayer()
+                            } else {
+                                viewModel.onEvent(PlayerEvent.OnDismissSourcesPanel)
+                            }
+                        },
+                        onReload = { viewModel.onEvent(PlayerEvent.OnReloadSourceStreams) },
+                        onAddonFilterSelected = { viewModel.onEvent(PlayerEvent.OnSourceAddonFilterSelected(it)) },
+                        onStreamSelected = { viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(it)) },
+                        onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(24.dp)
+                    )
                 }
             }
         }
@@ -2924,7 +2918,7 @@ private fun PlayerControlsOverlay(
                     .onGloballyPositioned { coordinates ->
                         barHeightPx = coordinates.size.height.toFloat()
                         val rootHeight = coordinates.findRootCoordinates().size.height
-                        val top = coordinates.boundsInRoot().top
+                        val top = coordinates.positionInRoot().y
                         if (rootHeight > 0) {
                             controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
                         }
@@ -3106,7 +3100,7 @@ private fun PlayerControlsOverlay(
                                     val rootHeight = coordinates.findRootCoordinates().size.height
                                     if (rootHeight > 0) {
                                         progressBarClearancePx =
-                                            (rootHeight - coordinates.boundsInRoot().top + subtitleGapPx)
+                                            (rootHeight - coordinates.positionInRoot().y + subtitleGapPx)
                                                 .coerceAtLeast(0f)
                                     }
                                 }

@@ -1501,7 +1501,8 @@ private fun MetaDetailsContent(
     val coroutineScope = rememberCoroutineScope()
     val childClosedEpoch = LocalDetailChildClosedEpoch.current
     val suppressRestoreBringIntoView =
-        pendingRestoreType == RestoreTarget.COMPANY_OR_NETWORK ||
+        pendingRestoreType == RestoreTarget.EPISODE ||
+            pendingRestoreType == RestoreTarget.COMPANY_OR_NETWORK ||
             pendingRestoreType == RestoreTarget.CAST_MEMBER ||
             pendingRestoreType == RestoreTarget.MORE_LIKE_THIS ||
             pendingRestoreType == RestoreTarget.COLLECTION
@@ -1807,16 +1808,16 @@ private fun MetaDetailsContent(
                     initialHeroFocusRequested = true
                     consumeReturnEpisodeFocusOnClear = step.consumeRequest
                     markEpisodeRestore(step.episodeId, restoreOnResume = false)
-                    restoreFocusToken += 1
                     if (seasons.isNotEmpty()) {
                         // Ensure the episodes row is composed before requesting focus on a card.
                         val targetIndex = if (targetEpisode.season == 0 && hasSeparateSpecials) {
-                    episodesItemIndex + 1
-                } else {
-                    DETAIL_CONTENT_HEADER_INDEX
-                }
-                listState.scrollToItem(targetIndex)
+                            episodesItemIndex + 1
+                        } else {
+                            DETAIL_CONTENT_HEADER_INDEX
+                        }
+                        listState.scrollToItem(targetIndex)
                     }
+                    restoreFocusToken += 1
                 }
                 ReturnFocusStep.Idle -> Unit
             }
@@ -2886,6 +2887,10 @@ private fun MetaDetailsContent(
                                         visibleEpisodeRestoreId != null &&
                                         pendingRestoreEpisodeId != visibleEpisodeRestoreId
                                 if (!isStaleEpisodeRestore) {
+                                    if (pendingRestoreType == RestoreTarget.EPISODE && !isSpecials) {
+                                        // Restore the episode and the logo as a single frame.
+                                        listState.requestScrollToItem(DETAIL_CONTENT_HEADER_INDEX)
+                                    }
                                     clearPendingRestore()
                                 }
                             },

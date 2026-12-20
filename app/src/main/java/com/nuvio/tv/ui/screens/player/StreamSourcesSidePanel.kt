@@ -232,14 +232,12 @@ internal fun StreamSourcesSidePanel(
         modifier = modifier
             .fillMaxHeight()
             .width(520.dp)
-            .playerGlassSurface(
-                hazeState = LocalPlayerHazeState.current,
-                shape = RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg),
+            .playerVideoGlassSurface(
+                shape = RoundedCornerShape(24.dp),
                 scale = LocalPlayerGlassScale.current,
                 shadowElevation = 20.dp,
                 borderWidth = 1.dp,
-                borderColor = Color.White.copy(alpha = 0.10f),
-                fallbackBackground = Color(0xE6232325)
+                borderColor = Color.White.copy(alpha = 0.10f)
             )
     ) {
         Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {

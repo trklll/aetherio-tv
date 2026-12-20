@@ -14,7 +14,6 @@ import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 
-internal val LocalPlayerHazeState = compositionLocalOf<HazeState?> { null }
 internal val LocalPlayerGlassScale = compositionLocalOf { 1f }
 
 internal fun Modifier.playerGlassSurface(
