@@ -85,6 +85,7 @@ internal class PostPlayRecommendationController(
         val playbackEnded: Boolean,
         val positionMs: Long,
         val durationMs: Long,
+        val isLive: Boolean,
         val hasActiveAutoPlay: Boolean
     )
 
@@ -112,6 +113,7 @@ internal class PostPlayRecommendationController(
     private val recommendationDetailJobs = mutableMapOf<Int, Job>()
     private val recommendationCache = mutableMapOf<Int, PostPlayRecommendation>()
     private var recommendationLoadAttempted = false
+    private var endRecommendationLoadAttempted = false
     private val postPlayTrailerPlaybackEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled
     private var autoPlayTrailerEnabled = postPlayTrailerPlaybackEnabled
     private var lastSnapshot: PlaybackSnapshot? = null
@@ -144,6 +146,7 @@ internal class PostPlayRecommendationController(
                     playbackEnded = playerState.playbackEnded,
                     positionMs = timeline.currentPosition,
                     durationMs = timeline.duration,
+                    isLive = timeline.isLive,
                     hasActiveAutoPlay = playerState.postPlayMode is PostPlayMode.AutoPlay &&
                         playerState.nextEpisode?.hasAired == true
                 )
@@ -216,6 +219,7 @@ internal class PostPlayRecommendationController(
         returnToPlayerAnimationJob?.cancel()
         returnToPlayerAnimationJob = null
         recommendationLoadAttempted = false
+        endRecommendationLoadAttempted = false
         autoPlayTrailerEnabled = postPlayTrailerPlaybackEnabled
         if (_uiState.value.isTrailerPlaying) {
             trailerPlayerPool.stop()
@@ -238,9 +242,16 @@ internal class PostPlayRecommendationController(
     }
 
     private fun evaluate(snapshot: PlaybackSnapshot) {
+        evaluateRecommendation(snapshot)
+        if (snapshot.playbackEnded && !_uiState.value.hasEvaluatedEnd) {
+            _uiState.update { it.copy(hasEvaluatedEnd = true) }
+        }
+    }
+
+    private fun evaluateRecommendation(snapshot: PlaybackSnapshot) {
         // If the player already has an active auto-play (next episode found and queued),
         // recommendations must not appear — clear any in-flight state and bail out.
-        if (snapshot.hasActiveAutoPlay) {
+        if (snapshot.hasActiveAutoPlay || snapshot.isLive) {
             if (_uiState.value.recommendation != null ||
                 _uiState.value.isVisible ||
                 _uiState.value.isLoadingRecommendation ||
@@ -253,7 +264,7 @@ internal class PostPlayRecommendationController(
 
         val shouldUseRecommendation = shouldUsePostPlayRecommendation(
             contentType = snapshot.contentType,
-            isNextEpisodeMetadataResolved = snapshot.isNextEpisodeMetadataResolved,
+            isNextEpisodeMetadataResolved = snapshot.isNextEpisodeMetadataResolved || snapshot.playbackEnded,
             nextEpisodeHasAired = snapshot.nextEpisodeHasAired,
             nextEpisodeAvailable = snapshot.nextEpisodeAvailable,
             nextEpisodeReleased = snapshot.nextEpisodeReleased,
@@ -275,7 +286,15 @@ internal class PostPlayRecommendationController(
         val effectiveDuration = snapshot.durationMs
             .takeIf { it > 0L }
             ?: playbackController.lastKnownDuration
-        if (isShortPlaceholderDuration(effectiveDuration)) return
+        if (!snapshot.playbackEnded && isShortPlaceholderDuration(effectiveDuration)) return
+
+        if (snapshot.playbackEnded && !endRecommendationLoadAttempted && recommendationJob == null &&
+            _uiState.value.recommendation == null
+        ) {
+            endRecommendationLoadAttempted = true
+            loadRecommendation()
+            return
+        }
 
         if (!recommendationLoadAttempted &&
             shouldPrefetchPostPlayRecommendation(
@@ -357,10 +376,10 @@ internal class PostPlayRecommendationController(
 
     private fun loadRecommendation() {
         recommendationLoadAttempted = true
+        _uiState.update { it.copy(isLoadingRecommendation = true) }
         recommendationJob = scope.launch {
-            _uiState.update { it.copy(isLoadingRecommendation = true) }
             val candidates = try {
-                loadCurrentMeta()?.let { loadCandidates(it) }.orEmpty()
+                loadCandidates(loadCurrentMeta())
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -369,6 +388,7 @@ internal class PostPlayRecommendationController(
             if (candidates.isEmpty()) {
                 _uiState.update { it.copy(isLoadingRecommendation = false) }
                 recommendationJob = null
+                lastSnapshot?.takeIf { it.playbackEnded && !endRecommendationLoadAttempted }?.let(::evaluate)
                 return@launch
             }
 
@@ -381,7 +401,6 @@ internal class PostPlayRecommendationController(
             autoPlayTrailerEnabled = postPlayTrailerPlaybackEnabled && runCatching {
                 trailerSettingsDataStore.settings.first().enabled
             }.getOrDefault(true)
-            candidates.indices.forEach(::startCandidateResolution)
             val resolvedCandidate = awaitCandidateResolution(0)
             if (resolvedCandidate == null) {
                 clearRecommendationPipeline()
@@ -620,12 +639,13 @@ internal class PostPlayRecommendationController(
         }
     }
 
-    private suspend fun loadCandidates(meta: Meta): List<MetaPreview> {
+    private suspend fun loadCandidates(meta: Meta?): List<MetaPreview> {
+        val currentId = playbackController.contentId ?: meta?.id ?: return emptyList()
         val tmdbContentType = resolvePostPlayContentType(
             apiType = playbackController.contentType,
-            fallback = meta.type
+            fallback = meta?.type
         ) ?: return emptyList()
-        val candidates = withTimeoutOrNull(10_000L) {
+        val providerCandidates = if (meta == null) emptyList() else withTimeoutOrNull(5_000L) {
             val sourcePreference = traktSettingsDataStore.moreLikeThisSource.first()
             val traktAuthenticated = traktAuthDataStore.isAuthenticated.first()
             if (sourcePreference == MoreLikeThisSourcePreference.SIMKL && simklAuthRepository.state.value.isAuthenticated) {
@@ -644,32 +664,31 @@ internal class PostPlayRecommendationController(
                         fallbackItemType = playbackController.contentType
                     )
                 }.getOrDefault(emptyList())
-            } else {
-                val settings = tmdbSettingsDataStore.settings.first()
-                if (!settings.enabled || !settings.useMoreLikeThis) return@withTimeoutOrNull emptyList()
-                val lookupType = tmdbContentType.toApiString(playbackController.contentType)
-                val tmdbId = tmdbService.ensureTmdbId(meta.id, lookupType, fallbackImdbId = meta.imdbId)
-                    ?: playbackController.contentId?.let { tmdbService.ensureTmdbId(it, lookupType, fallbackImdbId = meta.imdbId) }
-                    ?: return@withTimeoutOrNull emptyList()
-                runCatching {
-                    tmdbMetadataService.fetchMoreLikeThis(
-                        tmdbId = tmdbId,
-                        contentType = tmdbContentType,
-                        language = settings.language
-                    )
-                }.getOrDefault(emptyList())
-            }
+            } else emptyList()
         }.orEmpty()
+        val candidates = providerCandidates.ifEmpty {
+            withTimeoutOrNull(7_000L) {
+                val settings = tmdbSettingsDataStore.settings.first()
+                if (!settings.enabled) return@withTimeoutOrNull emptyList()
+                val lookupType = tmdbContentType.toApiString(playbackController.contentType)
+                val tmdbId = tmdbService.ensureTmdbId(currentId, lookupType, fallbackImdbId = meta?.imdbId)
+                    ?: meta?.id?.takeUnless { it == currentId }?.let {
+                        tmdbService.ensureTmdbId(it, lookupType, fallbackImdbId = meta?.imdbId)
+                    }
+                    ?: return@withTimeoutOrNull emptyList()
+                tmdbMetadataService.fetchMoreLikeThis(tmdbId, tmdbContentType, settings.language)
+            }.orEmpty()
+        }
 
         val hideUnreleased = layoutPreferenceDataStore.hideUnreleasedContent.first()
         val watchedIds = combine(
             watchProgressRepository.observeWatchedMovieIds(),
             watchedSeriesStateHolder.fullyWatchedSeriesIds
         ) { movieIds, seriesIds -> movieIds to seriesIds }.first()
-        val currentIds = setOfNotNull(meta.id.normalizedId(), playbackController.contentId?.normalizedId())
+        val currentIds = setOfNotNull(currentId.normalizedId(), meta?.id?.normalizedId(), meta?.imdbId?.normalizedId())
         val filtered = candidates
             .asSequence()
-            .filterNot { it.id.normalizedId() in currentIds }
+            .filterNot { it.id.normalizedId() in currentIds || it.imdbId?.normalizedId() in currentIds }
             .filterNot { candidate ->
                 isPostPlayCandidateWatched(
                     candidate = candidate,

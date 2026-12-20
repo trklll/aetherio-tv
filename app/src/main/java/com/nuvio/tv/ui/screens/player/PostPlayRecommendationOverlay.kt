@@ -508,10 +508,13 @@ private fun PostPlayRecommendationSummary(
                     text = if (currentTitle.isBlank()) {
                         stringResource(R.string.player_post_play_recommended)
                     } else {
-                        stringResource(R.string.player_post_play_because, currentTitle)
+                        stringResource(R.string.bp_search_more_like, currentTitle)
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = NuvioTheme.extendedColors.textTertiary,
+                    color = Color.White.copy(alpha = 0.90f),
+                    modifier = Modifier
+                        .background(Color.White.copy(alpha = 0.12f), CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.ambient
 import android.content.Context
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.MetaPreviewEnricher
+import com.nuvio.tv.core.tmdb.HomeTmdbCatalogRepository
 import com.nuvio.tv.core.util.filterReleasedItems
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
@@ -10,6 +11,7 @@ import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.AmbientModeSettings
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.enabledAddons
+import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.domain.model.skipStep
 import com.nuvio.tv.domain.model.supportsExtra
 import com.nuvio.tv.domain.repository.AddonRepository
@@ -37,7 +39,8 @@ class AmbientSlideLoader @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
-    private val metaPreviewEnricher: MetaPreviewEnricher
+    private val metaPreviewEnricher: MetaPreviewEnricher,
+    private val homeTmdbCatalogRepository: HomeTmdbCatalogRepository
 ) {
     suspend fun load(selectedKeys: List<String>): List<AmbientSlide> = coroutineScope {
         val addons = addonRepository.getInstalledAddons().first().enabledAddons() +
@@ -46,7 +49,7 @@ class AmbientSlideLoader @Inject constructor(
         val keys = selectedKeys.ifEmpty { layoutPreferenceDataStore.heroCatalogSelections.first() }
         val chosen = keys
             .mapNotNull { key -> catalogs.firstOrNull { it.key == key } }
-            .ifEmpty { catalogs.filter { it.catalog.shouldShowOnHome() }.take(1) }
+            .ifEmpty { catalogs.filter { it.catalog.shouldShowOnHome() }.distinctBy { it.catalog.apiType } }
             .take(AmbientModeSettings.MAX_CATALOGS)
         val hideUnreleased = layoutPreferenceDataStore.hideUnreleasedContent.first()
 
@@ -58,7 +61,15 @@ class AmbientSlideLoader @Inject constructor(
             (tmdbSettings.useArtwork || tmdbSettings.useBasicInfo || tmdbSettings.useDetails)
         val enriched = if (useTmdb) metaPreviewEnricher.enrich(items, tmdbSettings) else items
 
-        enriched.mapNotNull { it.toSlide() }.shuffled()
+        val slides = enriched.mapNotNull { it.toSlide() }
+        if (slides.isNotEmpty()) return@coroutineScope slides.shuffled()
+        homeTmdbCatalogRepository.loadStarterRows()
+            .map { row -> if (hideUnreleased) row.filterReleasedItems(LocalDate.now()).items else row.items }
+            .interleave()
+            .mapNotNull { it.toSlide() }
+            .distinctBy(AmbientSlide::id)
+            .take(MAX_SLIDES)
+            .shuffled()
     }
 
     private suspend fun fetchItems(entry: AmbientCatalog, hideUnreleased: Boolean): List<MetaPreview> {
@@ -85,8 +96,8 @@ class AmbientSlideLoader @Inject constructor(
     }
 
     private fun MetaPreview.toSlide(): AmbientSlide? {
-        val backdrop = background?.takeIf { it.isNotBlank() }
-            ?: landscapePoster?.takeIf { it.isNotBlank() }
+        val backdrop = background?.takeUnless { it.isBlank() || it.isPlaceholder() }
+            ?: landscapePoster?.takeUnless { it.isBlank() || it.isPlaceholder() }
             ?: return null
         return AmbientSlide(
             id = "$apiType:$id",

@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -44,12 +43,17 @@ class AmbientModeViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             settings
-                .filter { it.enabled }
-                .map { it.catalogKeys }
+                .map { if (it.enabled) it.catalogKeys else null }
                 .distinctUntilChanged()
                 .collectLatest { keys ->
+                    if (keys == null) return@collectLatest
                     delay(PRELOAD_DELAY_MS)
-                    refresh(keys)
+                    while (_slides.value.isEmpty() || loadedKeys != keys) {
+                        refresh(keys)
+                        loadJob?.join()
+                        if (_slides.value.isNotEmpty()) break
+                        delay(60_000L)
+                    }
                 }
         }
     }

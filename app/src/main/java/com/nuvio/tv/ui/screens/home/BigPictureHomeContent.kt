@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -92,6 +93,7 @@ import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
 import com.nuvio.tv.ui.components.formatRemainingTime
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
+import com.nuvio.tv.ui.screens.ambient.LocalAmbientIdleController
 import com.nuvio.tv.ui.screens.detail.DetailContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailMenuItem
 import com.nuvio.tv.ui.screens.detail.contextMenuScrim
@@ -99,10 +101,12 @@ import com.nuvio.tv.ui.screens.platform.cardArt
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioQualityPolicy
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
+import com.nuvio.tv.ui.util.dpadVerticalFastScroll
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
@@ -179,7 +183,10 @@ internal fun BigPictureHomeContent(
         val personalKeys = personalRows.mapTo(hashSetOf()) { it.key }
         rows.filterNot { it.key in personalKeys }
     }
-    val list = rememberLazyListState()
+    val list = rememberLazyListState(cacheWindow = remember {
+        LazyLayoutCacheWindow(aheadFraction = 0.30f, behindFraction = 0.20f)
+    })
+    val ambientShowing = LocalAmbientIdleController.current?.isShowing?.collectAsStateWithLifecycle()?.value == true
     val contentFocus = LocalContentFocusRequester.current
     val standaloneFocus = remember { FocusRequester() }
     val defaultFocus = if (contentFocus == FocusRequester.Default) standaloneFocus else contentFocus
@@ -222,6 +229,8 @@ internal fun BigPictureHomeContent(
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var deferredRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
+    var heldScroll by remember { mutableStateOf(false) }
+    val lastFocusedByRow = remember { mutableMapOf<String, String>() }
     val rowOrder = remember(personalRows, catalogRows) {
         // The hero slot still exists as a spacer while there is no featured title.
         listOf(HERO_KEY) + personalRows.map { it.key } + PLATFORMS_KEY + catalogRows.map { it.key }
@@ -231,6 +240,8 @@ internal fun BigPictureHomeContent(
     }
 
     fun recordFocus(row: String, key: String) {
+        if (heldScroll) return
+        lastFocusedByRow[row] = key
         if (row != focusedRow && focusedRow != null && restoreKey == null && removedWatchingCard == null) {
             rowToAlign = row
         }
@@ -254,6 +265,7 @@ internal fun BigPictureHomeContent(
             derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
         }
         val pastHero by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+        val shelfAnchor = with(density) { (maxHeight * 0.05f + (88 * scale).dp).roundToPx() }
         val scroll by remember(list, scale, density) {
             derivedStateOf {
                 if (list.firstVisibleItemIndex > 0) 336f
@@ -262,7 +274,8 @@ internal fun BigPictureHomeContent(
         }
         LaunchedEffect(pastHero) { reportPastHero(pastHero) }
         val trailersEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
-            uiState.focusedPosterBackdropTrailerEnabled && !scrolled && !railOpen && !showPreview
+            uiState.focusedPosterBackdropTrailerEnabled && !scrolled && !railOpen &&
+            !showPreview && !ambientShowing && !heldScroll
         val trailerUrl = if (trailersEnabled && hero != null) viewModel.trailerPreviewUrls[hero.id] else null
         var trailerFinished by remember(hero?.id, rotation) { mutableStateOf(false) }
         var trailerStarted by remember(hero?.id, rotation, trailersEnabled) { mutableStateOf(false) }
@@ -274,8 +287,8 @@ internal fun BigPictureHomeContent(
                 trailerStarted = true
             }
         }
-        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, showPreview) {
-            if (!railOpen && optionsKey == null && !showPreview && heroes.size > 1) {
+        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, showPreview, ambientShowing) {
+            if (!railOpen && optionsKey == null && !showPreview && !ambientShowing && heroes.size > 1) {
                 val hold = when {
                     trailerFinished -> 2500L
                     trailersEnabled && trailerUrl != null -> 35_000L
@@ -349,11 +362,11 @@ internal fun BigPictureHomeContent(
             restoreKey = target?.key ?: PLATFORMS_KEY
             removedWatchingCard = null
         }
-        LaunchedEffect(rowToAlign, rowOrder) {
+        LaunchedEffect(rowToAlign, rowOrder, heldScroll) {
+            if (heldScroll) return@LaunchedEffect
             val index = rowOrder.indexOf(rowToAlign)
             if (index >= 0) {
-                val anchor = with(density) { (maxHeight * 0.05f + (88 * scale).dp).roundToPx() }
-                list.animateContentRowTo(index, topOffsetPx = if (index == 0) 0 else anchor)
+                list.animateContentRowTo(index, topOffsetPx = if (index == 0) 0 else shelfAnchor)
                 rowToAlign = null
             }
         }
@@ -362,7 +375,43 @@ internal fun BigPictureHomeContent(
         // default TV pivot otherwise scrolls the Home on initial CTA focus.
         CompositionLocalProvider(LocalBringIntoViewSpec provides KeepHomeHeroAtTop) {
             LazyColumn(
-                Modifier.fillMaxSize().then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier),
+                Modifier.fillMaxSize()
+                    .then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier)
+                    .dpadVerticalFastScroll(
+                        scrollableState = list,
+                        throttleHorizontalRepeats = false,
+                        verticalVelocityDpPerSec = 1950f,
+                        maxFrameDtSec = 0.032f,
+                        accelerationMs = 180,
+                        onFastScrollingChanged = { active ->
+                            heldScroll = active
+                            if (active) rowToAlign = null
+                        },
+                        resolveVerticalLanding = {
+                            val landing = list.layoutInfo.visibleItemsInfo
+                                .sortedBy { abs(it.offset - if (it.key == HERO_KEY) 0 else shelfAnchor) }
+                                .firstNotNullOfOrNull { item ->
+                                    val row = item.key as? String ?: return@firstNotNullOfOrNull null
+                                    val key = when (row) {
+                                        HERO_KEY -> HERO_KEY.takeIf { hero != null }
+                                        PLATFORMS_KEY -> lastFocusedByRow[row] ?: PLATFORMS_KEY
+                                        else -> {
+                                            val cards = rows.firstOrNull { it.key == row }?.items?.list.orEmpty()
+                                            val last = lastFocusedByRow[row]
+                                            cards.firstOrNull { it.key == last }?.key ?: cards.firstOrNull()?.key
+                                        }
+                                    }
+                                    key?.let { row to it }
+                                }
+                            if (landing != null) {
+                                val (row, key) = landing
+                                deferredRestoreRow = row.takeUnless { it == HERO_KEY || it == PLATFORMS_KEY }
+                                restoreKey = key
+                                rowToAlign = row
+                            }
+                            landing?.second
+                        }
+                    ),
                 state = list,
                 contentPadding = PaddingValues(bottom = maxHeight * 0.2f)
             ) {
@@ -513,7 +562,7 @@ internal fun BigPictureHomeContent(
                                         },
                                         onFocused = {
                                             recordFocus(row.key, card.key)
-                                            if (index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
+                                            if (!heldScroll && index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
                                                 catalogId != null && addonId != null && type != null
                                             ) {
                                                 viewModel.onEvent(HomeEvent.OnLoadMoreCatalog(catalogId, addonId, type))

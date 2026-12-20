@@ -118,6 +118,7 @@ fun Modifier.dpadVerticalFastScroll(
     endTimeoutMs: Long = DEFAULT_END_TIMEOUT_MS,
     maxFrameDtSec: Float = DEFAULT_MAX_FRAME_DT_SEC,
     throttleHorizontalRepeats: Boolean = true,
+    accelerationMs: Long = 0L,
 ): Modifier = composed {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -239,6 +240,7 @@ fun Modifier.dpadVerticalFastScroll(
                     try {
                         scrollableState.scroll {
                             var lastFrame = withFrameNanos { it }
+                            val dragStart = lastFrame
                             var releaseStartedAtNanos: Long? = null
                             while (true) {
                                 val now = withFrameNanos { it }
@@ -262,7 +264,14 @@ fun Modifier.dpadVerticalFastScroll(
 
                                 if (sign > 0 && shouldHaltForward()) break
 
-                                val delta = sign * velocityPxPerSec * velocityMultiplier * dtSec
+                                val acceleration = if (accelerationMs > 0L) {
+                                    val elapsed = (releaseStartedAtNanos ?: now) - dragStart
+                                    val linear = (elapsed / (accelerationMs * 1_000_000f)).coerceIn(0f, 1f)
+                                    linear * (2f - linear)
+                                } else {
+                                    1f
+                                }
+                                val delta = sign * velocityPxPerSec * velocityMultiplier * acceleration * dtSec
                                 val consumed = scrollBy(delta)
                                 if (consumed == 0f && delta != 0f) break
                             }

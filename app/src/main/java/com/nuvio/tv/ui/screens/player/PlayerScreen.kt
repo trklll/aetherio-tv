@@ -451,13 +451,16 @@ fun PlayerScreen(
         uiState.playbackEnded,
         uiState.error,
         uiState.pendingExitReason,
+        uiState.postPlayMode?.blocksNaturalCompletion(),
         shouldConfirmNextEpisodeOnEnd,
+        postPlayRecommendationState.hasEvaluatedEnd,
         postPlayRecommendationState.blocksNaturalCompletion
     ) {
         val explicitReason = uiState.pendingExitReason
         val shouldDispatchNatural = uiState.playbackEnded &&
             uiState.error == null &&
             uiState.postPlayMode?.blocksNaturalCompletion() != true &&
+            postPlayRecommendationState.hasEvaluatedEnd &&
             !postPlayRecommendationState.blocksNaturalCompletion &&
             !shouldConfirmNextEpisodeOnEnd &&
             explicitReason == null
@@ -1120,7 +1123,8 @@ fun PlayerScreen(
         val playerVideoBackdrop = rememberPlayerVideoBackdrop(
             viewModel = viewModel,
             uiState = uiState,
-            visible = pauseSummaryVisible || playerControlsVisible || streamInfoOverlayVisible
+            visible = pauseSummaryVisible || playerControlsVisible || streamInfoOverlayVisible ||
+                (postPlayOverlayMode is PostPlayMode.AutoPlay && nextEpisodePrompt == null)
         )
         val playerHazeSourceActive = pauseSummaryVisible || playerControlsVisible
         val latestPlayerControlsVisible by rememberUpdatedState(playerControlsVisible)
@@ -1510,6 +1514,18 @@ fun PlayerScreen(
             torrentBufferingProgress = uiState.torrentBufferingProgress,
             modifier = playerControlsDim
         )
+        if (uiState.playbackEnded && uiState.error == null &&
+            postPlayRecommendationState.isLoadingRecommendation && !postPlayRecommendationState.isVisible
+        ) {
+            Row(
+                modifier = Modifier.align(Alignment.BottomStart).padding(32.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlayerPlaybackSpinner(18.dp)
+                Text(stringResource(R.string.player_post_play_recommended), color = Color.White)
+            }
+        }
 
         // Error state
         if (uiState.error != null) {
@@ -1593,23 +1609,25 @@ fun PlayerScreen(
                 }
             }
         }
-        PostPlayOverlay(
-            mode = postPlayOverlayMode.takeIf { nextEpisodePrompt == null },
-            controlsVisible = uiState.showControls,
-            blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
-            nextEpisodeFocusRequester = nextEpisodeFocusRequester,
-            progressBarFocusRequester = if (uiState.showControls) progressBarFocusRequester else null,
-            leftFocusRequester = if (skipButtonActuallyVisible) skipIntroFocusRequester else null,
-            onPlayNext = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
-            onContinueStillWatching = { viewModel.onEvent(PlayerEvent.OnStillWatchingContinue) },
-            onDismissStillWatching = { viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt) },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 26.dp, bottom = if (uiState.showControls) 122.dp else 30.dp)
-                .zIndex(2.1f)
-                .then(playerControlsDim)
-                .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
-        )
+        CompositionLocalProvider(LocalPlayerVideoBackdrop provides playerVideoBackdrop) {
+            PostPlayOverlay(
+                mode = postPlayOverlayMode.takeIf { nextEpisodePrompt == null },
+                controlsVisible = uiState.showControls,
+                blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
+                nextEpisodeFocusRequester = nextEpisodeFocusRequester,
+                progressBarFocusRequester = if (uiState.showControls) progressBarFocusRequester else null,
+                leftFocusRequester = if (skipButtonActuallyVisible) skipIntroFocusRequester else null,
+                onPlayNext = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
+                onContinueStillWatching = { viewModel.onEvent(PlayerEvent.OnStillWatchingContinue) },
+                onDismissStillWatching = { viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 26.dp, bottom = if (uiState.showControls) 122.dp else 30.dp)
+                    .zIndex(2.1f)
+                    .then(playerControlsDim)
+                    .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
+            )
+        }
 
         // Parental guide overlay (shows when video first starts playing)
         ParentalGuideOverlay(

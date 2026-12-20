@@ -46,6 +46,7 @@ data class PostPlayRecommendationUiState(
     val isLoadingTrailer: Boolean = false,
     val isVisible: Boolean = false,
     val hasReturnedToPlayer: Boolean = false,
+    val hasEvaluatedEnd: Boolean = false,
     val countdownSeconds: Int? = null,
     val isTrailerPlaying: Boolean = false,
     val hasAutoPlayedTrailer: Boolean = false,
@@ -61,7 +62,8 @@ data class PostPlayRecommendationUiState(
         get() = isVisible && !isTrailerPlaying && !hasAutoPlayedTrailer
 
     val blocksNaturalCompletion: Boolean
-        get() = isVisible || (isLoadingRecommendation && !hasReturnedToPlayer)
+        get() = isVisible || (!hasReturnedToPlayer &&
+            (isLoadingRecommendation || hasEvaluatedEnd && recommendation != null))
 }
 
 internal fun PostPlayRecommendationUiState.returnToPlayer(): PostPlayRecommendationUiState {

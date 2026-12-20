@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusRequester.Companion.Cancel
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -99,6 +100,8 @@ fun PostPlayOverlay(
             fadeOut(animationSpec = tween(160)),
         modifier = modifier,
     ) {
+        val shape = RoundedCornerShape(if (isAutoPlay) 26.dp else 14.dp)
+        var cardFocused by remember { mutableStateOf(false) }
         val onCardClick: () -> Unit = when {
             isAutoPlay && isAutoPlayPlayable -> onPlayNext
             mode is PostPlayMode.StillWatching -> onContinueStillWatching
@@ -106,25 +109,35 @@ fun PostPlayOverlay(
         }
         Card(
             onClick = onCardClick,
-            shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp)),
+            shape = CardDefaults.shape(shape = shape),
             colors = CardDefaults.colors(
-                containerColor = Color(0xE3191919),
-                focusedContainerColor = Color(0xE3191919),
+                containerColor = if (isAutoPlay) Color.Transparent else Color(0xE3191919),
+                focusedContainerColor = if (isAutoPlay) Color.Transparent else Color(0xE3191919),
             ),
             border = CardDefaults.border(
                 border = Border(
                     border = BorderStroke(NuvioTheme.spacing.hairline, Color.White.copy(alpha = 0.16f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = shape,
                 ),
                 focusedBorder = Border(
                     border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = shape,
                 ),
             ),
             scale = CardDefaults.scale(focusedScale = 1f),
             modifier = Modifier
-                .width(420.dp)
+                .width(if (isAutoPlay) 370.dp else 420.dp)
+                .then(
+                    if (isAutoPlay) Modifier.playerVideoGlassSurface(
+                        shape = shape,
+                        scale = LocalPlayerGlassScale.current,
+                        shadowElevation = 18.dp,
+                        borderWidth = 1.dp,
+                        borderColor = Color.White.copy(alpha = 0.10f)
+                    ) else Modifier
+                )
                 .focusRequester(nextEpisodeFocusRequester)
+                .onFocusChanged { cardFocused = it.hasFocus }
                 .onPlaced {
                     if (isAutoPlay && !controlsVisible && !placedFocused) {
                         placedFocused = true
@@ -153,6 +166,7 @@ fun PostPlayOverlay(
                     is PostPlayMode.AutoPlay -> AutoPlayBody(
                         mode = current,
                         blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        focused = cardFocused,
                     )
                     is PostPlayMode.StillWatching -> StillWatchingBody(
                         mode = current,
@@ -171,77 +185,70 @@ fun PostPlayOverlay(
 private fun AutoPlayBody(
     mode: PostPlayMode.AutoPlay,
     blurUnwatchedEpisodes: Boolean,
+    focused: Boolean,
 ) {
     val nextEpisode = mode.nextEpisode
     val isPlayable = nextEpisode.hasAired
-    Row(
-        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val statusText = when {
+        !isPlayable && !nextEpisode.unairedMessage.isNullOrBlank() -> nextEpisode.unairedMessage
+        mode.searching -> stringResource(R.string.next_episode_finding_source)
+        !mode.sourceName.isNullOrBlank() && mode.countdownSec != null ->
+            stringResource(R.string.next_episode_playing_via, mode.sourceName, mode.countdownSec)
+        else -> null
+    }
+    Column(
+        modifier = Modifier.padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        NextEpisodeThumbnail(
-            thumbnail = nextEpisode.thumbnail,
-            contentDescription = stringResource(R.string.cd_next_episode_thumbnail),
-            blurred = blurUnwatchedEpisodes,
-        )
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(
-                text = stringResource(R.string.next_episode_label),
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
-            Text(
-                text = nextEpisodeDisplayLabel(nextEpisode),
-                color = Color.White,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.SemiBold,
-            )
-            val statusText = when {
-                !isPlayable && !nextEpisode.unairedMessage.isNullOrBlank() -> nextEpisode.unairedMessage
-                mode.searching -> stringResource(R.string.next_episode_finding_source)
-                !mode.sourceName.isNullOrBlank() && mode.countdownSec != null ->
-                    stringResource(R.string.next_episode_playing_via, mode.sourceName, mode.countdownSec)
-                else -> null
-            }
-            if (statusText != null) {
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
-                NextEpisodeStatusLine(text = statusText)
-            }
-        }
-
         Row(
-            modifier = Modifier
-                .padding(start = NuvioTheme.spacing.sm)
-                .clip(CircleShape)
-                .border(
-                    BorderStroke(NuvioTheme.spacing.hairline, Color.White.copy(alpha = 0.2f)),
-                    CircleShape,
-                )
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = null,
-                tint = if (isPlayable) Color.White else Color.White.copy(alpha = 0.65f),
-                modifier = Modifier.size(14.dp),
+            NextEpisodeThumbnail(
+                thumbnail = nextEpisode.thumbnail,
+                contentDescription = stringResource(R.string.cd_next_episode_thumbnail),
+                blurred = blurUnwatchedEpisodes,
             )
-            Text(
-                text = if (isPlayable) {
-                    stringResource(R.string.next_episode_play)
-                } else {
-                    stringResource(R.string.next_episode_unaired)
-                },
-                color = if (isPlayable) Color.White else Color.White.copy(alpha = 0.72f),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 3.dp),
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.next_episode_label),
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = nextEpisodeDisplayLabel(nextEpisode),
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (mode.searching) PlayerPlaybackSpinner(15.dp)
+            if (statusText != null) NextEpisodeStatusLine(statusText, Modifier.weight(1f))
+            else Spacer(Modifier.weight(1f))
+            if (!mode.searching) {
+                val pillFocused = focused && isPlayable
+                val ink = if (pillFocused) Color.Black else Color.White
+                Row(
+                    modifier = Modifier.clip(CircleShape)
+                        .background(if (pillFocused) Color.White else Color.White.copy(alpha = 0.12f))
+                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isPlayable) Icon(Icons.Default.PlayArrow, null, tint = ink, modifier = Modifier.size(14.dp))
+                    Text(
+                        stringResource(if (isPlayable) R.string.next_episode_play else R.string.next_episode_unaired),
+                        color = ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         }
     }
 }

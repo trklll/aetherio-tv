@@ -59,17 +59,21 @@ private const val GENRES_FADE_IN_MS = 450
 private const val SLIDE_HOLD_MS = 10_000L
 private const val GENRES_FADE_OUT_MS = 250
 private const val TITLE_FADE_OUT_MS = 350
-private const val BACKDROP_FADE_OUT_MS = 700
-private const val BLACK_HOLD_MS = 300L
 private const val ALL_FAILED_RETRY_MS = 15_000L
 private const val EMPTY_POLL_MS = 500L
 private const val MOTION_DURATION_MS = BACKDROP_FADE_IN_MS + TITLE_DELAY_MS.toInt() + TITLE_FADE_IN_MS +
-    SLIDE_HOLD_MS.toInt() + GENRES_FADE_OUT_MS + TITLE_FADE_OUT_MS + BACKDROP_FADE_OUT_MS
+    SLIDE_HOLD_MS.toInt() + GENRES_FADE_OUT_MS + TITLE_FADE_OUT_MS
 
 private class LoadedSlide(
     val slide: AmbientSlide,
     val backdrop: ImageBitmap,
     val logo: ImageBitmap?
+)
+
+private data class OutgoingAmbientSlide(
+    val backdrop: ImageBitmap,
+    val motion: AmbientMotion,
+    val progress: Float
 )
 
 @Composable
@@ -86,6 +90,7 @@ fun AmbientSlideshow(
     val genresOffsetPx = with(density) { 12.dp.toPx() }
 
     var current by remember { mutableStateOf<LoadedSlide?>(null) }
+    var outgoing by remember { mutableStateOf<OutgoingAmbientSlide?>(null) }
     val backdropAlpha = remember { Animatable(0f) }
     val titleAlpha = remember { Animatable(0f) }
     val genresAlpha = remember { Animatable(0f) }
@@ -125,6 +130,8 @@ fun AmbientSlideshow(
                     continue
                 }
                 misses = 0
+                outgoing = current?.let { OutgoingAmbientSlide(it.backdrop, motion, motionProgress.value) }
+                backdropAlpha.snapTo(0f)
                 current = loaded
                 motion = nextAmbientMotion(motion)
                 motionProgress.snapTo(0f)
@@ -132,6 +139,7 @@ fun AmbientSlideshow(
                     motionProgress.animateTo(1f, tween(MOTION_DURATION_MS, easing = LinearEasing))
                 }
                 backdropAlpha.animateTo(1f, tween(BACKDROP_FADE_IN_MS, easing = FastOutSlowInEasing))
+                outgoing = null
                 delay(TITLE_DELAY_MS)
                 val genresJob = launch {
                     delay(GENRES_DELAY_MS)
@@ -142,9 +150,7 @@ fun AmbientSlideshow(
                 genresJob.cancel()
                 genresAlpha.animateTo(0f, tween(GENRES_FADE_OUT_MS, easing = FastOutSlowInEasing))
                 titleAlpha.animateTo(0f, tween(TITLE_FADE_OUT_MS, easing = FastOutSlowInEasing))
-                backdropAlpha.animateTo(0f, tween(BACKDROP_FADE_OUT_MS, easing = FastOutSlowInEasing))
                 motionJob.cancel()
-                delay(BLACK_HOLD_MS)
             }
         }
     }
@@ -156,6 +162,16 @@ fun AmbientSlideshow(
             .background(Color.Black)
     ) {
         val loaded = current ?: return@Box
+        outgoing?.let { previous ->
+            Image(
+                bitmap = previous.backdrop,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    applyAmbientMotion(previous.motion, previous.progress)
+                }
+            )
+        }
         Image(
             bitmap = loaded.backdrop,
             contentDescription = null,
@@ -170,11 +186,11 @@ fun AmbientSlideshow(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = backdropAlpha.value }
                 .background(
                     Brush.verticalGradient(
-                        0.45f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.7f)
+                        0.44f to Color.Transparent,
+                        0.76f to Color.Black.copy(alpha = 0.20f),
+                        1f to Color.Black.copy(alpha = 0.76f)
                     )
                 )
         )
@@ -183,7 +199,7 @@ fun AmbientSlideshow(
                 .align(Alignment.BottomStart)
                 .padding(start = 72.dp, end = 72.dp, bottom = 64.dp)
                 .widthIn(max = 560.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.Start
         ) {
             val titleModifier = Modifier.graphicsLayer {
                 alpha = titleAlpha.value
@@ -194,7 +210,7 @@ fun AmbientSlideshow(
                     bitmap = loaded.logo,
                     contentDescription = loaded.slide.title,
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.BottomCenter,
+                    alignment = Alignment.BottomStart,
                     modifier = titleModifier
                         .heightIn(max = 150.dp)
                         .widthIn(max = 460.dp)
@@ -205,7 +221,7 @@ fun AmbientSlideshow(
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = titleModifier
@@ -217,7 +233,7 @@ fun AmbientSlideshow(
                     text = loaded.slide.genres.joinToString("  •  "),
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.graphicsLayer {

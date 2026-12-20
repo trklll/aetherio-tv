@@ -33,7 +33,7 @@ fun AmbientModeHost(
     val isShowing by controller.isShowing.collectAsStateWithLifecycle()
     val slides by viewModel.slides.collectAsStateWithLifecycle()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val active = settings.enabled && allowed && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val active = settings.enabled && allowed && slides.isNotEmpty() && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val timeoutMs = settings.timeoutMinutes * 60_000L
 
     LaunchedEffect(active, timeoutMs) {
@@ -54,11 +54,12 @@ fun AmbientModeHost(
         }
     }
 
-    if (isShowing) {
+    if (active || isShowing) {
         val view = LocalView.current
         DisposableEffect(view) {
+            val previousKeepScreenOn = view.keepScreenOn
             view.keepScreenOn = true
-            onDispose { view.keepScreenOn = false }
+            onDispose { view.keepScreenOn = previousKeepScreenOn }
         }
     }
 

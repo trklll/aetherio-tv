@@ -955,15 +955,10 @@ open class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
-                            LaunchedEffect(isTrailerPlaying) {
-                                if (!isTrailerPlaying) ambientIdleController.onInteraction()
-                            }
                             AmbientModeHost(
                                 controller = ambientIdleController,
                                 allowed = currentRoute?.startsWith("player/") != true &&
-                                    autoNextOverlay == null &&
-                                    !isTrailerPlaying,
+                                    autoNextOverlay == null,
                                 onShown = { trailerPlayerPool.stop() }
                             )
                         }
