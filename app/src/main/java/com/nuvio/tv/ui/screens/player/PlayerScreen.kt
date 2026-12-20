@@ -1123,7 +1123,8 @@ fun PlayerScreen(
             visible = pauseSummaryVisible || playerControlsVisible || streamInfoOverlayVisible ||
                 (postPlayOverlayMode is PostPlayMode.AutoPlay && nextEpisodePrompt == null)
         )
-        val playerHazeSourceActive = pauseSummaryVisible || playerControlsVisible
+        val playerHazeSourceActive = pauseSummaryVisible || playerControlsVisible ||
+            uiState.showSourcesPanel || showEpisodeStreamsPanel
         val latestPlayerControlsVisible by rememberUpdatedState(playerControlsVisible)
         LaunchedEffect(playerControlsVisible, uiState.contextMenu) {
             if (!playerControlsVisible && uiState.contextMenu != null) {
@@ -1675,7 +1676,8 @@ fun PlayerScreen(
                 slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
             exit = fadeOut(tween(190)) +
                 slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f)
+                .padding(bottom = 40.dp),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val episodeProgress by viewModel.episodeProgress.collectAsState(initial = emptyMap())
@@ -1691,7 +1693,7 @@ fun PlayerScreen(
                         focusTimelineAfterFloatingAction = true
                         viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
                     },
-                    modifier = Modifier.padding(bottom = 15.dp * episodeRowScale),
+                    modifier = Modifier,
                 )
             }
         }
@@ -1964,23 +1966,31 @@ fun PlayerScreen(
             modifier = playerControlsDim
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                StreamSourcesSidePanel(
-                    uiState = uiState,
-                    currentFilename = viewModel.playerStreamFilename(),
-                    streamsFocusRequester = sourceStreamsFocusRequester,
-                    onClose = {
-                        if (uiState.currentStreamUrl.isNullOrBlank()) {
-                            exitPlayer()
-                        } else {
-                            viewModel.onEvent(PlayerEvent.OnDismissSourcesPanel)
-                        }
-                    },
-                    onReload = { viewModel.onEvent(PlayerEvent.OnReloadSourceStreams) },
-                    onAddonFilterSelected = { viewModel.onEvent(PlayerEvent.OnSourceAddonFilterSelected(it)) },
-                    onStreamSelected = { viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(it)) },
-                    onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+                    CompositionLocalProvider(
+                        LocalPlayerHazeState provides playerHazeState.takeIf { canUsePlayerHaze },
+                        LocalPlayerGlassScale provides glassScale
+                    ) {
+                        StreamSourcesSidePanel(
+                            uiState = uiState,
+                            currentFilename = viewModel.playerStreamFilename(),
+                            streamsFocusRequester = sourceStreamsFocusRequester,
+                            onClose = {
+                                if (uiState.currentStreamUrl.isNullOrBlank()) {
+                                    exitPlayer()
+                                } else {
+                                    viewModel.onEvent(PlayerEvent.OnDismissSourcesPanel)
+                                }
+                            },
+                            onReload = { viewModel.onEvent(PlayerEvent.OnReloadSourceStreams) },
+                            onAddonFilterSelected = { viewModel.onEvent(PlayerEvent.OnSourceAddonFilterSelected(it)) },
+                            onStreamSelected = { viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(it)) },
+                            onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        )
+                    }
+                }
             }
         }
 

@@ -97,13 +97,14 @@ internal fun EpisodeRowOverlay(
     var horizontalScroll by remember { mutableStateOf<Job?>(null) }
     val inset = layout.mediaDp(80f)
 
-    LaunchedEffect(active) {
+    LaunchedEffect(active, initialIndex, ids) {
         if (!active) return@LaunchedEffect
+        if (initialIndex < 0) return@LaunchedEffect
+        listState.scrollToItem(initialIndex)
         withFrameNanos { }
-        runCatching { headerRequester.requestFocus() }
-    }
-    LaunchedEffect(ids, initialIndex) {
-        if (lastFocusedKey == null && initialIndex >= 0) listState.scrollToItem(initialIndex)
+        requesters[ids.getOrNull(initialIndex)]?.let { requester ->
+            runCatching { requester.requestFocus() }
+        }
     }
 
     fun focusEpisode(index: Int, fromIndex: Int = index) {
