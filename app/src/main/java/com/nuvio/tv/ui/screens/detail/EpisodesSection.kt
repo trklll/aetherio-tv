@@ -888,16 +888,22 @@ private fun EpisodeCard(
                     Brush.verticalGradient(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.58f))
                 )
             )
-            runtimeLabel?.let {
+            if (runtimeLabel != null || isWatched) {
                 val runtimeColor = Color.White.copy(alpha = if (isFocused) 1f else 0.64f)
                 Row(
                     Modifier.align(Alignment.BottomStart).padding(start = layout.dp(12), bottom = layout.dp(10)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(layout.dp(3))
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = runtimeColor,
-                        modifier = Modifier.size(layout.dp(16)))
-                    Text(it, style = detailTextStyle(16, 19, FontWeight.Medium), color = runtimeColor)
+                    Icon(
+                        if (isWatched) Icons.Default.Check else Icons.Default.PlayArrow,
+                        contentDescription = if (isWatched) stringResource(R.string.episodes_cd_watched) else null,
+                        tint = runtimeColor,
+                        modifier = Modifier.size(layout.dp(16))
+                    )
+                    if (runtimeLabel != null) {
+                        Text(runtimeLabel, style = detailTextStyle(16, 19, FontWeight.Medium), color = runtimeColor)
+                    }
                 }
             }
             if (showProgress) {
@@ -910,15 +916,6 @@ private fun EpisodeCard(
                             .fillMaxHeight().background(Color.White)
                     )
                 }
-            }
-            if (isWatched) {
-                Icon(
-                    Icons.Default.Check, contentDescription = stringResource(R.string.hero_mark_watched),
-                    tint = Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(layout.dp(8))
-                        .background(Color.Black.copy(alpha = 0.56f), CircleShape)
-                        .padding(layout.dp(5)).size(layout.dp(14))
-                )
             }
         }
     }

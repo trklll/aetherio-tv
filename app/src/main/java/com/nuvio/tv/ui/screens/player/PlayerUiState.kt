@@ -63,6 +63,8 @@ sealed interface PostPlayMode {
     }
 }
 
+data class PlayerSeekFeedback(val targetMs: Long, val forward: Boolean, val issuedAtMs: Long)
+
 data class PlayerUiState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = true,
@@ -90,6 +92,7 @@ data class PlayerUiState(
     val castMembers: List<MetaCastMember> = emptyList(),
     val showControls: Boolean = true,
     val pendingPreviewSeekPosition: Long? = null,
+    val seekFeedback: PlayerSeekFeedback? = null,
     val playbackSpeed: Float = 1f,
     val loadingOverlayEnabled: Boolean = true,
     val showPlayerLoadingStatus: Boolean = false,

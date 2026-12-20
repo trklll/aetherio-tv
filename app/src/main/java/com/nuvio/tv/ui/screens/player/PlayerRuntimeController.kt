@@ -406,9 +406,7 @@ class PlayerRuntimeController(
         mpvDurationGrowth = LivePlaybackUiPolicy.DurationGrowth()
         liveWatchClock.reset()
         pendingPreviewSeekPosition = null
-        if (_uiState.value.isLive) {
-            _uiState.update { it.copy(isLive = false) }
-        }
+        _uiState.update { it.copy(isLive = false, seekFeedback = null) }
         _playbackTimeline.value = PlaybackTimelineState()
     }
 

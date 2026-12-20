@@ -47,7 +47,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import androidx.compose.ui.platform.LocalContext
-import com.nuvio.tv.ui.components.LoadingIndicator
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -201,10 +200,13 @@ fun LoadingOverlay(
                             modifier = Modifier.size(180.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            LoadingIndicator()
+                            PlayerPlaybackSpinner(28.dp)
                         }
                     }
-
+                    if (showLogo && progress == null) {
+                        Spacer(Modifier.height(12.dp))
+                        PlayerPlaybackSpinner(28.dp)
+                    }
                 }
 
                 // The horizontal progress bar is suppressed when the show logo

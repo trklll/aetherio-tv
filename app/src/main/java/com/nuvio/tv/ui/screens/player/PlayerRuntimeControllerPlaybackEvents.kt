@@ -1488,6 +1488,9 @@ fun PlayerRuntimeController.onEvent(
             }
             seekPlaybackTo(target, seekParameters)
             updatePlaybackTimeline(currentPosition = target)
+            _uiState.update {
+                it.copy(seekFeedback = PlayerSeekFeedback(target, event.deltaMs > 0, android.os.SystemClock.uptimeMillis()))
+            }
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = target)
             showControlsTemporarily()
@@ -1501,6 +1504,9 @@ fun PlayerRuntimeController.onEvent(
                 .coerceAtMost(maxDuration)
             pendingPreviewSeekPosition = target
             updatePlaybackTimeline(currentPosition = target)
+            _uiState.update {
+                it.copy(seekFeedback = PlayerSeekFeedback(target, event.deltaMs > 0, android.os.SystemClock.uptimeMillis()))
+            }
             showControlsTemporarily()
         }
         PlayerEvent.OnCommitPreviewSeek -> {
@@ -1510,12 +1516,14 @@ fun PlayerRuntimeController.onEvent(
                 val target = if (isPartyControlLocked) ownSeekTarget(requested) else requested
                 if (target == null) {
                     pendingPreviewSeekPosition = null
+                    _uiState.update { it.copy(seekFeedback = null) }
                     updatePlaybackTimeline(currentPosition = currentPlaybackPositionMs() ?: 0L)
                     return
                 }
                 seekPlaybackTo(target, SeekParameters.CLOSEST_SYNC)
                 updatePlaybackTimeline(currentPosition = target)
                 pendingPreviewSeekPosition = null
+                _uiState.update { it.copy(seekFeedback = it.seekFeedback?.copy(targetMs = target)) }
                 scheduleProgressSyncAfterSeek()
                 publishPartyPlayback(positionMs = target)
                 showControlsTemporarily()
@@ -1524,6 +1532,7 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnSeekTo -> {
             if (_playbackTimeline.value.isLive) return
             pendingPreviewSeekPosition = null
+            _uiState.update { it.copy(seekFeedback = null) }
             val target = if (isPartyControlLocked) ownSeekTarget(event.position) ?: return else event.position
             seekPlaybackTo(target, SeekParameters.CLOSEST_SYNC)
             updatePlaybackTimeline(currentPosition = target)

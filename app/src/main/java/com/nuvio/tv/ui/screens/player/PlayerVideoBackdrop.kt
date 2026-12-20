@@ -116,7 +116,7 @@ internal fun rememberPlayerVideoBackdrop(
 }
 
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.N)
-private suspend fun copyPlayerFrame(surface: SurfaceView, bitmap: Bitmap, handler: Handler): Boolean =
+internal suspend fun copyPlayerFrame(surface: SurfaceView, bitmap: Bitmap, handler: Handler): Boolean =
     suspendCancellableCoroutine { continuation ->
         try {
             PixelCopy.request(surface, bitmap, { result ->

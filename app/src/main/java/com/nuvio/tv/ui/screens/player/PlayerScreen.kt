@@ -73,6 +73,8 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Replay10
@@ -872,7 +874,7 @@ fun PlayerScreen(
                     when (keyEvent.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            if (!uiState.showControls) {
+                            if (!uiState.showControls || uiState.pendingPreviewSeekPosition != null) {
                                 viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
                                 return@onKeyEvent true
                             }
@@ -1178,12 +1180,21 @@ fun PlayerScreen(
                 val prescannedSubtitleTexts by viewModel.controller.subtitleCueTracker.prescannedTexts.collectAsState()
                 val subtitleWidthKey = listOf(uiState.selectedSubtitleTrackIndex, uiState.selectedAddonSubtitle, subtitleTextMetrics)
                 var widestSubtitleBlockPx by remember(subtitleWidthKey) { mutableStateOf<Float?>(null) }
-                val subtitleMeasurePaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
+                val subtitleMeasureTypeface = remember(context, subtitleTextMetrics?.bold) {
+                    playerSubtitleTypeface(context, subtitleTextMetrics?.bold == true)
+                }
+                val subtitleMeasurePaint = remember(subtitleMeasureTypeface) {
+                    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        typeface = subtitleMeasureTypeface
+                    }
+                }
                 LaunchedEffect(subtitleWidthKey, prescannedSubtitleTexts) {
                     val metrics = subtitleTextMetrics ?: return@LaunchedEffect
                     val texts = prescannedSubtitleTexts
                     val widest = withContext(Dispatchers.Default) {
-                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            typeface = subtitleMeasureTypeface
+                        }
                         texts.maxOfOrNull { measureSubtitleBlockPx(paint, it, metrics) }
                     } ?: return@LaunchedEffect
                     widestSubtitleBlockPx = maxOf(widestSubtitleBlockPx ?: 0f, widest)
@@ -1491,8 +1502,9 @@ fun PlayerScreen(
         // isBuffering state changes only recompose this small subtree instead
         // of the entire PlayerScreen.
         PlayerBufferingIndicator(
-            isBuffering = uiState.isBuffering && !postPlayRecommendationState.isVisible,
+            isBuffering = uiState.isBuffering && uiState.error == null && !postPlayRecommendationState.isVisible,
             showLoadingOverlay = uiState.showLoadingOverlay,
+            controlsVisible = playerControlsVisible,
             isTorrentStream = uiState.isTorrentStream,
             torrentBufferingMessage = uiState.torrentBufferingMessage,
             torrentBufferingProgress = uiState.torrentBufferingProgress,
@@ -2567,11 +2579,7 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
         setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, scaledFontSize)
         setApplyEmbeddedFontSizes(false)
 
-        val typeface = if (subtitleStyle.bold) {
-            android.graphics.Typeface.DEFAULT_BOLD
-        } else {
-            android.graphics.Typeface.DEFAULT
-        }
+        val typeface = playerSubtitleTypeface(context, subtitleStyle.bold)
 
         val edgeType = if (subtitleStyle.outlineEnabled) {
             androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -2646,7 +2654,6 @@ private fun measureSubtitleBlockPx(
     metrics: SubtitleTextMetrics
 ): Float {
     paint.textSize = metrics.textSizePx
-    paint.typeface = if (metrics.bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
     return subtitleBlockWidthPx(text, metrics) { paint.measureText(it) }
 }
 
@@ -2816,6 +2823,34 @@ private fun PlayerControlsOverlay(
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
     val isLivePlayback = playbackTimeline.isLive
+    val pendingSeek = uiState.pendingPreviewSeekPosition != null
+    val latestSeek = uiState.seekFeedback
+    var visibleSeek by remember { mutableStateOf<PlayerSeekFeedback?>(null) }
+    var dismissedSeek by remember { mutableStateOf<PlayerSeekFeedback?>(null) }
+    LaunchedEffect(latestSeek, pendingSeek, uiState.isBuffering) {
+        if (latestSeek == null || (!pendingSeek && visibleSeek == null &&
+                android.os.SystemClock.uptimeMillis() - latestSeek.issuedAtMs > 1_400L)
+        ) return@LaunchedEffect
+        visibleSeek = latestSeek
+        if (!pendingSeek && !uiState.isBuffering) {
+            delay(1_150)
+            visibleSeek = null
+        }
+    }
+    val seekPreview = visibleSeek?.takeIf {
+        it == latestSeek && it != dismissedSeek && !isLivePlayback &&
+            playbackTimeline.duration > 0L && uiState.contextMenu == null &&
+            !uiState.showMoreDialog && !episodeRowVisible
+    }
+    val upperChromeAlpha by animateFloatAsState(
+        if (seekPreview == null) 1f else 0f,
+        tween(190),
+        label = "player-seek-chrome"
+    )
+    val onChromeActionFocused: () -> Unit = {
+        dismissedSeek = latestSeek
+        onResetHideTimer()
+    }
     val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
     val hasAudioControl = uiState.audioTracks.isNotEmpty() || uiState.serverAudioTracks.isNotEmpty()
     val hasSubtitleControl = uiState.subtitleTracks.isNotEmpty() ||
@@ -2933,7 +2968,7 @@ private fun PlayerControlsOverlay(
                     )
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = upperChromeAlpha },
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
@@ -3021,7 +3056,7 @@ private fun PlayerControlsOverlay(
                             enabled = true,
                             focusRequester = speedButtonFocusRequester,
                             onDown = focusTimeline,
-                            onFocused = onResetHideTimer,
+                            onFocused = onChromeActionFocused,
                             onEvent = viewModel::onEvent,
                             barVisible = subtitleReportingActive,
                             chromeScale = chromeScale
@@ -3047,7 +3082,7 @@ private fun PlayerControlsOverlay(
                             focusRequester = moreButtonFocusRequester,
                             alternateFocusRequester = if (isLivePlayback) playPauseFocusRequester else null,
                             onDownKey = focusTimeline,
-                            onFocused = onResetHideTimer,
+                            onFocused = onChromeActionFocused,
                             contentColor = Color.White.copy(alpha = 0.88f),
                             active = uiState.showMoreDialog,
                             legacyChrome = true,
@@ -3065,7 +3100,7 @@ private fun PlayerControlsOverlay(
                             enabled = hasSubtitleControl,
                             focusRequester = subtitleButtonFocusRequester,
                             onDown = focusTimeline,
-                            onFocused = onResetHideTimer,
+                            onFocused = onChromeActionFocused,
                             onEvent = viewModel::onEvent,
                             barVisible = subtitleReportingActive,
                             chromeScale = chromeScale
@@ -3080,7 +3115,7 @@ private fun PlayerControlsOverlay(
                             enabled = hasAudioControl,
                             focusRequester = audioButtonFocusRequester,
                             onDown = focusTimeline,
-                            onFocused = onResetHideTimer,
+                            onFocused = onChromeActionFocused,
                             onEvent = viewModel::onEvent,
                             barVisible = subtitleReportingActive,
                             chromeScale = chromeScale
@@ -3107,6 +3142,19 @@ private fun PlayerControlsOverlay(
                                     }
                                 }
                         ) {
+                            if (latestSeek != null && playbackTimeline.duration > 0L) {
+                                PlayerSeekPreview(
+                                    feedback = seekPreview ?: latestSeek,
+                                    visible = seekPreview != null,
+                                    progress = playbackTimeline.currentPosition.toFloat() / playbackTimeline.duration.toFloat(),
+                                    chromeScale = chromeScale,
+                                    seeking = pendingSeek,
+                                    buffering = uiState.isBuffering,
+                                    engine = uiState.internalPlayerEngine,
+                                    viewModel = viewModel,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             ProgressBar(
                                 currentPosition = playbackTimeline.currentPosition,
                                 duration = playbackTimeline.duration,
@@ -3123,9 +3171,13 @@ private fun PlayerControlsOverlay(
                                 onUpKey = onHideControls,
                                 onDownKey = onHideControls,
                                 onFocused = onResetHideTimer,
-                                onClick = onPlayPause,
+                                onClick = {
+                                    dismissedSeek = latestSeek
+                                    onPlayPause()
+                                },
                                 bufferedPosition = playbackTimeline.bufferedPosition,
-                                playbackChromeScale = chromeScale
+                                playbackChromeScale = chromeScale,
+                                showSeekNotch = seekPreview != null
                             )
 
                             BigPictureTimelineTimes(
@@ -3135,21 +3187,30 @@ private fun PlayerControlsOverlay(
                                 modifier = Modifier.padding(top = 5.dp * chromeScale),
                                 labelHeight = 30.dp * chromeScale,
                                 labelColor = Color.White.copy(alpha = 0.89f),
-                                pauseIndicatorSize = if (uiState.isPlaying) 0.dp else 28.dp * chromeScale
+                                statusSize = 28.dp * chromeScale,
+                                buffering = uiState.isBuffering,
+                                seekForward = seekPreview?.forward,
+                                paused = !uiState.isPlaying
                             )
                         }
                     }
                 } else {
-                    Text(
-                        text = stringResource(
-                            R.string.player_live_watched,
-                            formatTime(playbackTimeline.watchedDurationMs)
-                        ),
-                        style = timeStyle,
-                        color = Color.White.copy(alpha = 0.62f),
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 8.64.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(top = 8.64.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp * chromeScale)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.player_live_watched,
+                                formatTime(playbackTimeline.watchedDurationMs)
+                            ),
+                            style = timeStyle,
+                            color = Color.White.copy(alpha = 0.62f),
+                            maxLines = 1
+                        )
+                        if (uiState.isBuffering) PlayerPlaybackSpinner(28.dp * chromeScale)
+                    }
                 }
 
                 if (hasEpisodeContext) {
@@ -3415,7 +3476,10 @@ internal fun BigPictureTimelineTimes(
     modifier: Modifier = Modifier,
     labelHeight: Dp = 14.25.dp,
     labelColor: Color = Color.White.copy(alpha = 0.62f),
-    pauseIndicatorSize: Dp = 0.dp
+    statusSize: Dp = 0.dp,
+    buffering: Boolean = false,
+    seekForward: Boolean? = null,
+    paused: Boolean = false
 ) {
     val elapsedText = formatTime(currentPosition)
     val remainingText = "-" + formatTime((duration - currentPosition).coerceAtLeast(0L))
@@ -3437,20 +3501,27 @@ internal fun BigPictureTimelineTimes(
                     maxLines = 1,
                     softWrap = false
                 )
-                if (pauseIndicatorSize > 0.dp) {
-                    Spacer(Modifier.width(pauseIndicatorSize * 0.4f))
-                    Box(
-                        Modifier.size(pauseIndicatorSize).border(
-                            pauseIndicatorSize * 0.12f, labelColor, CircleShape
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Pause,
+                if (statusSize > 0.dp && (buffering || seekForward != null || paused)) {
+                    Spacer(Modifier.width(statusSize * 0.4f))
+                    when {
+                        buffering -> PlayerPlaybackSpinner(statusSize)
+                        seekForward != null -> Icon(
+                            if (seekForward) Icons.Default.FastForward else Icons.Default.FastRewind,
                             contentDescription = null,
                             tint = labelColor,
-                            modifier = Modifier.size(pauseIndicatorSize * 0.68f)
+                            modifier = Modifier.size(statusSize)
                         )
+                        paused -> Box(
+                            Modifier.size(statusSize).border(statusSize * 0.12f, labelColor, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Pause,
+                                contentDescription = null,
+                                tint = labelColor,
+                                modifier = Modifier.size(statusSize * 0.68f)
+                            )
+                        }
                     }
                 }
             }
@@ -3720,6 +3791,7 @@ private fun ProgressBar(
     chapters: List<PlayerChapter> = emptyList(),
     /** Scale of the fullscreen player's timeline; other layouts retain the compact track. */
     playbackChromeScale: Float? = null,
+    showSeekNotch: Boolean = false,
     /** Invoked on D-pad down when there is no explicit focus target below. */
     onDownKey: (() -> Unit)? = null
 ) {
@@ -3867,6 +3939,7 @@ private fun ProgressBar(
                 bufferedProgress = animatedBufferedProgress,
                 chromeScale = playbackChromeScale,
                 focused = isFocused,
+                showSeekNotch = showSeekNotch,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(18.dp * playbackChromeScale)
@@ -3913,7 +3986,8 @@ internal fun BigPictureTimelineTrack(
     bufferedProgress: Float,
     modifier: Modifier = Modifier,
     chromeScale: Float? = null,
-    focused: Boolean = false
+    focused: Boolean = false,
+    showSeekNotch: Boolean = false
 ) {
     Canvas(modifier) {
         val clampedProgress = progress.coerceIn(0f, 1f)
@@ -3954,6 +4028,14 @@ internal fun BigPictureTimelineTrack(
         }
         val centerX = (size.width * clampedProgress)
             .coerceIn(notchWidth / 2f, (size.width - notchWidth / 2f).coerceAtLeast(notchWidth / 2f))
+        if (showSeekNotch && chromeScale != null) {
+            drawLine(
+                color = Color.White.copy(alpha = 0.82f),
+                start = Offset(centerX, -12.dp.toPx() * chromeScale),
+                end = Offset(centerX, size.height / 2f),
+                strokeWidth = notchWidth
+            )
+        }
         drawRoundRect(
             color = Color.White.copy(alpha = if (chromeScale != null && !focused) 0.75f else 1f),
             topLeft = Offset(centerX - notchWidth / 2f, (size.height - notchHeight) / 2f),
@@ -4834,54 +4916,58 @@ private fun formatSubtitleDelay(delayMs: Int): String {
 private fun PlayerBufferingIndicator(
     isBuffering: Boolean,
     showLoadingOverlay: Boolean,
+    controlsVisible: Boolean,
     isTorrentStream: Boolean,
     torrentBufferingMessage: String?,
     torrentBufferingProgress: Float,
     modifier: Modifier = Modifier
 ) {
-    if (!isBuffering || showLoadingOverlay) return
-
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    val showTorrentStatus = isTorrentStream && torrentBufferingMessage != null
+    AnimatedVisibility(
+        visible = isBuffering && !showLoadingOverlay && (!controlsVisible || showTorrentStatus),
+        enter = fadeIn(tween(160)),
+        exit = fadeOut(tween(140)),
+        modifier = modifier.fillMaxSize()
     ) {
-        if (isTorrentStream && torrentBufferingMessage != null) {
-            // Torrent rebuffer: spinner + download stats + progress bar
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                LoadingIndicator()
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-                Text(
-                    text = torrentBufferingMessage,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-                if (torrentBufferingProgress > 0f) {
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
-                    Box(
-                        modifier = Modifier
-                            .width(200.dp)
-                            .height(3.dp)
-                            .background(
-                                color = Color.White.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(NuvioTheme.radii.xxs)
-                            )
-                    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (showTorrentStatus && torrentBufferingMessage != null) {
+                // Torrent rebuffer: spinner + download stats + progress bar
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    PlayerPlaybackSpinner(28.dp)
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                    Text(
+                        text = torrentBufferingMessage,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                    if (torrentBufferingProgress > 0f) {
+                        Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(torrentBufferingProgress.coerceIn(0f, 1f))
+                                .width(200.dp)
                                 .height(3.dp)
                                 .background(
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = Color.White.copy(alpha = 0.2f),
                                     shape = RoundedCornerShape(NuvioTheme.radii.xxs)
                                 )
-                        )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(torrentBufferingProgress.coerceIn(0f, 1f))
+                                    .height(3.dp)
+                                    .background(
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        shape = RoundedCornerShape(NuvioTheme.radii.xxs)
+                                    )
+                            )
+                        }
                     }
                 }
+            } else {
+                PlayerPlaybackSpinner(28.dp)
             }
-        } else {
-            LoadingIndicator()
         }
     }
 }
