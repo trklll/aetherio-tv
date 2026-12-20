@@ -2420,7 +2420,7 @@ private fun PlayerView.syncExoSurfaceLayout(
     syncLibassOverlayGeometry()
     val appliedSubtitleConfig = getTag(R.id.player_view_subtitle_style_tag) as? SubtitleAppliedConfig
     if (appliedSubtitleConfig != null) {
-        updateSubtitleViewport(appliedSubtitleConfig)
+        updateSubtitlePosition(appliedSubtitleConfig)
     }
     reportSubtitleTextMetrics()
 }
@@ -2589,20 +2589,22 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
             (0.06f + (subtitleStyle.verticalOffset / 250f)).coerceIn(0f, 0.4f)
         setBottomPaddingFraction(bottomPaddingFraction)
     }
-    updateSubtitleViewport(config)
+    updateSubtitlePosition(config)
     if (subView.width > 0) reportSubtitleTextMetrics() else post { reportSubtitleTextMetrics() }
 }
 
-private fun PlayerView.updateSubtitleViewport(config: SubtitleAppliedConfig) {
+private fun PlayerView.updateSubtitlePosition(config: SubtitleAppliedConfig) {
     val subView = subtitleView ?: return
     if (subView.height <= 0) return
     val configuredPadding = (subView.height * (config.style.verticalOffset / 400f)).toInt().coerceAtLeast(0)
-    // Media3 ignores bottomPaddingFraction for cues with their own line position and bitmap cues.
-    // Move the bottom edge of their drawing area above the controls too.
-    val bottomPadding = maxOf(configuredPadding, subtitleViewportBottomInset(subView, config.liftPx))
-    if (subView.paddingBottom != bottomPadding) {
-        subView.setPadding(subView.paddingLeft, subView.paddingTop, subView.paddingRight, bottomPadding)
+    if (subView.paddingBottom != configuredPadding) {
+        subView.setPadding(subView.paddingLeft, subView.paddingTop, subView.paddingRight, configuredPadding)
     }
+    // Bitmap cues use the viewport height for their own height. Translate the view
+    // instead of adding padding that would compress the bitmap vertically.
+    val translationPx = (subtitleViewportBottomInset(subView, config.liftPx) - configuredPadding)
+        .coerceAtLeast(0)
+    subView.translationY = -translationPx.toFloat()
 }
 
 private fun PlayerView.subtitleViewportBottomInset(viewport: View, liftPx: Float): Int {
@@ -2611,7 +2613,7 @@ private fun PlayerView.subtitleViewportBottomInset(viewport: View, liftPx: Float
     getLocationInWindow(location)
     val playerBottom = location[1] + height
     viewport.getLocationInWindow(location)
-    val viewportBottom = location[1] + viewport.height
+    val viewportBottom = location[1] + viewport.height - viewport.translationY
     return (viewportBottom - playerBottom + liftPx).roundToInt().coerceIn(0, viewport.height / 2)
 }
 
