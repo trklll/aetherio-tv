@@ -858,27 +858,32 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             processedKeys.clear()
                         }
 
-                        for (seed in seeds) {
-                            val remapped = if (seed.source == WatchProgress.SOURCE_LOCAL) seed
-                                else watchProgressRepository.prepareNextUpSeed(seed)
-                            val item = buildNextUpItem(remapped, showUnairedNextUp)
-                            val metaResolved = synchronized(cwMetaCache) {
-                                cwMetaCache["${remapped.contentType}:${remapped.contentId}"] != null
-                            }
-                            if (item != null) {
-                                resolved += item
-                                if (item.info.hasAired) {
-                                    clearStaleFullyWatchedForAiredNextUp(seed.contentId, item.info.season, item.info.episode)
+                        for (batch in seeds.chunked(CW_MAX_NEXT_UP_CONCURRENCY)) {
+                            val results = batch.map { seed ->
+                                async {
+                                    val remapped = if (seed.source == WatchProgress.SOURCE_LOCAL) seed
+                                        else watchProgressRepository.prepareNextUpSeed(seed)
+                                    remapped to buildNextUpItem(remapped, showUnairedNextUp)
                                 }
                             }
-                            if (item != null || metaResolved) {
-                                processed += seed.contentId
-                                processedKeys += buildNextUpSeedCacheKey(seed, showUnairedNextUp)
+                            for ((seed, result) in batch.zip(results)) {
+                                val (remapped, item) = result.await()
+                                val metaResolved = synchronized(cwMetaCache) {
+                                    cwMetaCache["${remapped.contentType}:${remapped.contentId}"] != null
+                                }
+                                if (item != null) {
+                                    resolved += item
+                                    if (item.info.hasAired) {
+                                        clearStaleFullyWatchedForAiredNextUp(seed.contentId, item.info.season, item.info.episode)
+                                    }
+                                }
+                                if (item != null || metaResolved) {
+                                    processed += seed.contentId
+                                    processedKeys += buildNextUpSeedCacheKey(seed, showUnairedNextUp)
+                                }
                             }
-                            if (processed.size >= 8) publishBatch()
-                            kotlinx.coroutines.yield()
+                            publishBatch()
                         }
-                        publishBatch()
                     }
                 }
 
@@ -2092,22 +2097,11 @@ private suspend fun HomeViewModel.findNextUpEpisodeFromMetaSeed(
         return null
     }
 
-    val meta = resolveMetaForProgress(progress, cwMetaCache, debug) ?: run {
-        debug?.recordNextUpResult(
-            progress = progress,
-            reason = "no-meta-for-seed",
-            elapsedMs = SystemClock.elapsedRealtime() - startedAtMs,
-            resolved = false
-        )
-        logNextUpDecision("drop contentId=$contentId name=${progress.name} reason=no-meta-for-seed")
-        synchronized(cwNextUpResolutionCache) {
-            cwNextUpResolutionCache[cacheKey] = null
-            cwNextUpNegativeCacheTimestamps[cacheKey] = SystemClock.elapsedRealtime()
-        }
-        return null
-    }
-    val addonNextVideo = resolveNextUpVideoFromMeta(progress, meta, showUnairedNextUp)
-    val detailedCatalog = if (addonNextVideo == null || (addonNextVideo.season != season && addonNextVideo.released == null)) {
+    val meta = resolveMetaForProgress(progress, cwMetaCache, debug)
+    val addonNextVideo = meta?.let { resolveNextUpVideoFromMeta(progress, it, showUnairedNextUp) }
+    val detailedCatalog = if (addonNextVideo == null ||
+        addonNextVideo.season != season || addonNextVideo.episode != episode + 1
+    ) {
         fillNextUpCatalogFromTmdb(progress, meta)
     } else {
         null
@@ -2176,23 +2170,19 @@ private fun resolveNextUpVideoFromMeta(
 
 private suspend fun HomeViewModel.fillNextUpCatalogFromTmdb(
     progress: WatchProgress,
-    meta: CwMetaSummary
+    meta: CwMetaSummary?
 ): CwMetaSummary? {
     val season = progress.season ?: return null
-    val episode = progress.episode ?: return null
-    if (!currentTmdbSettings.enabled || !progress.contentId.startsWith("tt") &&
-        !progress.contentId.startsWith("tmdb:")
-    ) return null
-
-    // Respect a known upcoming episode even when the user's countdown settings hide it.
-    val knownNext = meta.videos.filter { it.season !in progress.excludedNextUpSeasons &&
-        ((it.season ?: 0) > season || (it.season == season && (it.episode ?: 0) > episode))
-    }.minWithOrNull(compareBy({ it.season }, { it.episode }))
-    if (knownNext?.released != null && meta.videos.any { it.season == season && it.episode == episode }) {
-        return null
-    }
-
-    val tmdbId = resolveTmdbIdForNextUp(progress, meta) ?: return null
+    val id = progress.contentId
+    // Episode discovery also works when optional TMDB artwork enrichment is disabled.
+    val tmdbId = when {
+        id.startsWith("tmdb:", ignoreCase = true) ->
+            id.substringAfter(':').removePrefix("tv:").removePrefix("series:")
+                .substringBefore(':').toIntOrNull()?.toString()
+        id.startsWith("tt") || id.startsWith("imdb:") ->
+            extractImdbIdFromContentId(id)?.let { tmdbService.ensureTmdbId(it, progress.contentType) }
+        else -> id.toIntOrNull()?.toString()
+    } ?: return null
     val language = currentTmdbSettings.language
     val show = tmdbMetadataService.fetchEnrichment(tmdbId, ContentType.SERIES, language) ?: return null
     val nextSeason = show.seasonEpisodeCounts.keys
@@ -2202,7 +2192,7 @@ private suspend fun HomeViewModel.fillNextUpCatalogFromTmdb(
     val details = tmdbMetadataService.fetchEpisodeEnrichment(tmdbId, seasons, language)
     if (details.isEmpty()) return null
     val scheduled = buildTmdbFallbackVideos(progress.contentId, emptyMap(), details, "Episode")
-    val keyedVideos = meta.videos.associateByTo(linkedMapOf()) { it.season to it.episode }
+    val keyedVideos = meta?.videos.orEmpty().associateByTo(linkedMapOf()) { it.season to it.episode }
     scheduled.forEach { video ->
         val key = video.season to video.episode
         val existing = keyedVideos[key]
@@ -2217,9 +2207,25 @@ private suspend fun HomeViewModel.fillNextUpCatalogFromTmdb(
                 overview = video.overview
             )
     }
-    val merged = meta.copy(videos = keyedVideos.values.toList())
+    val videos = keyedVideos.values.toList()
+    val merged = meta?.copy(videos = videos) ?: CwMetaSummary(
+        id = id,
+        name = show.localizedTitle ?: show.originalTitle ?: progress.name,
+        poster = show.poster,
+        backdropUrl = show.detailBackdrop,
+        logo = show.logo,
+        description = show.description,
+        genres = show.genres,
+        releaseInfo = show.releaseInfo,
+        imdbRating = show.rating?.toFloat(),
+        language = show.language,
+        country = show.countries?.firstOrNull(),
+        videos = videos
+    )
+    val cacheKey = "${progress.contentType}:${progress.contentId}"
     synchronized(cwMetaCache) {
-        cwMetaCache["${progress.contentType}:${progress.contentId}"] = merged
+        cwMetaCache[cacheKey] = merged
+        cwMetaNegativeCacheTimestamps.remove(cacheKey)
     }
     return merged
 }
@@ -2243,6 +2249,7 @@ internal fun resolveNextUpVideoFromMeta(
             season != null && episode != null && season != 0
         }
         .sortedWith(compareBy<CwVideoSummary>({ it.season ?: Int.MAX_VALUE }, { it.episode ?: Int.MAX_VALUE }))
+        .distinctBy { it.season to it.episode }
 
     if (episodes.isEmpty()) return null
 
@@ -2261,7 +2268,8 @@ internal fun resolveNextUpVideoFromMeta(
         if (watchedIndex < 0) {
             // Index-based fallback: treat the seed as the Nth episode overall
             val addonSeasons = episodes.mapTo(mutableSetOf()) { it.season }
-            if (seedSeason == 1 && addonSeasons.size > 1 && seedEpisode > 0) {
+            val hasSameSeasonSuccessor = episodes.any { it.season == seedSeason && (it.episode ?: 0) > seedEpisode }
+            if (seedSeason == 1 && addonSeasons.size > 1 && seedEpisode > 0 && !hasSameSeasonSuccessor) {
                 val globalIndex = seedEpisode - 1 // 0-based
                 if (globalIndex in episodes.indices) {
                     watchedIndex = globalIndex
@@ -2274,16 +2282,17 @@ internal fun resolveNextUpVideoFromMeta(
         }
     }
 
-    if (watchedIndex < 0) {
-        logNextUpDecision(
-            "drop contentId=${progress.contentId} name=${progress.name} reason=seed-not-found-in-meta seed=${seedSeason}x${seedEpisode}"
-        )
-        return null
-    }
-
     val todayLocal = LocalDate.now(clock)
-    val watchedEpisodeSeason = episodes[watchedIndex].season
-    val nextVideo = episodes.drop(watchedIndex + 1).firstOrNull { video ->
+    val watchedEpisodeSeason = episodes.getOrNull(watchedIndex)?.season ?: seedSeason
+    val successors = if (watchedIndex >= 0) {
+        episodes.drop(watchedIndex + 1)
+    } else {
+        episodes.filter { video ->
+            (video.season ?: 0) > seedSeason ||
+                (video.season == seedSeason && (video.episode ?: 0) > seedEpisode)
+        }
+    }
+    val nextVideo = successors.firstOrNull { video ->
         video.season !in progress.excludedNextUpSeasons &&
             (video.available != false || parseEpisodeReleaseDate(video.released) != null)
     }
@@ -2649,7 +2658,8 @@ private fun NextUpInfo.toProgressSeed(): WatchProgress {
 }
 
 private fun isSeriesTypeCW(type: String?): Boolean {
-    return type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
+    return type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true) ||
+        type.equals("anime", ignoreCase = true)
 }
 
 private fun extractImdbIdFromContentId(contentId: String): String? {

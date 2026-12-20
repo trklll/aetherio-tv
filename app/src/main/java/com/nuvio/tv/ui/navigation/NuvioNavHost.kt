@@ -380,6 +380,7 @@ private fun PlaybackNavHost(
                     childNav.navigateNestedDetail(itemId, itemType, addonBaseUrl)
                 },
                 onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                    savedState["detailPlaybackContentId"] = contentId
                     navController.navigate(
                         Screen.Stream.createRoute(
                             videoId = videoId,
@@ -403,6 +404,7 @@ private fun PlaybackNavHost(
                     )
                 },
                 onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                    savedState["detailPlaybackContentId"] = contentId
                     navController.navigate(
                         Screen.Stream.createRoute(
                             videoId = videoId,
@@ -427,6 +429,7 @@ private fun PlaybackNavHost(
                     )
                 },
                 onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                    savedState["detailPlaybackContentId"] = contentId
                     navController.navigate(
                         Screen.Stream.createRoute(
                             videoId = videoId,
@@ -935,8 +938,9 @@ private fun PlaybackNavHost(
                                 val itemId = it.arguments?.getString("itemId").orEmpty()
                                 val itemType = it.arguments?.getString("itemType").orEmpty()
                                 it.destination.route?.startsWith("detail/") == true &&
-                                    itemId == contentId &&
-                                    (itemType.isBlank() || contentType.isBlank() || itemType.equals(contentType, ignoreCase = true))
+                                    (it.savedStateHandle.get<String>("detailPlaybackContentId") == contentId ||
+                                        itemId == contentId && (itemType.isBlank() || contentType.isBlank() ||
+                                            itemType.equals(contentType, ignoreCase = true)))
                             }
                         if (detailEntry != null) {
                             detailEntry.savedStateHandle["returnFocusSeason"] = focusSeason
@@ -1107,8 +1111,9 @@ private fun PlaybackNavHost(
                                         val itemId = it.arguments?.getString("itemId").orEmpty()
                                         val itemType = it.arguments?.getString("itemType").orEmpty()
                                         it.destination.route?.startsWith("detail/") == true &&
-                                            itemId == contentId &&
-                                            (itemType.isBlank() || contentType.isBlank() || itemType.equals(contentType, ignoreCase = true))
+                                            (it.savedStateHandle.get<String>("detailPlaybackContentId") == contentId ||
+                                                itemId == contentId && (itemType.isBlank() || contentType.isBlank() ||
+                                                    itemType.equals(contentType, ignoreCase = true)))
                                     }
                                 if (detailEntry != null) {
                                     detailEntry.savedStateHandle["returnFocusSeason"] = focusSeason

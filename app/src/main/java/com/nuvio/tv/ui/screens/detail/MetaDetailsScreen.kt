@@ -454,6 +454,8 @@ fun MetaDetailsScreen(
     val playbackAvailability = LocalPlaybackAvailability.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customization by viewModel.detailCustomization.collectAsStateWithLifecycle()
+    val customBackdropUrl = customization.backdrop?.takeIf { it.isNotBlank() }
+    val entryBackdropUrl = customBackdropUrl ?: heroBackdropUrl
     val posterCardCornerRadiusDp by viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle()
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsStateWithLifecycle(
         initialValue = false
@@ -506,7 +508,7 @@ fun MetaDetailsScreen(
     LaunchedEffect(playOnLoad, uiState.isLoading, uiState.meta != null, detailEntryBackdropStarted) {
         if (!playOnLoad && !detailEntryRevealStarted && !uiState.isLoading && uiState.meta != null) {
             if (!detailEntryBackdropStarted &&
-                (!heroBackdropUrl.isNullOrBlank() || uiState.meta?.backdropUrl != null || customization.backdrop != null)
+                (!entryBackdropUrl.isNullOrBlank() || uiState.meta?.backdropUrl != null)
             ) delay(DETAIL_ENTRY_ARTWORK_TIMEOUT_MS)
             delay(DETAIL_ENTRY_CONTENT_DELAY_MS)
             detailEntryRevealStarted = true
@@ -673,9 +675,9 @@ fun MetaDetailsScreen(
         when {
             uiState.isLoading -> {
                 if (playOnLoad && !playOnLoadReturnContentRevealed) {
-                    PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl)
+                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl)
                 } else {
-                    if (!heroBackdropUrl.isNullOrBlank()) {
+                    if (!entryBackdropUrl.isNullOrBlank()) {
                         val localContext = LocalContext.current
                         val localDensity = LocalDensity.current
                         val configuration = LocalConfiguration.current
@@ -685,9 +687,9 @@ fun MetaDetailsScreen(
                         val loadingBackdropHeightPx = remember(configuration, localDensity) {
                             with(localDensity) { configuration.screenHeightDp.dp.roundToPx() }
                         }
-                        val loadingBackdropRequest = remember(localContext, heroBackdropUrl, loadingBackdropWidthPx, loadingBackdropHeightPx) {
+                        val loadingBackdropRequest = remember(localContext, entryBackdropUrl, loadingBackdropWidthPx, loadingBackdropHeightPx) {
                             ImageRequest.Builder(localContext)
-                                .data(heroBackdropUrl)
+                                .data(entryBackdropUrl)
                                 .crossfade(false)
                                 .size(width = loadingBackdropWidthPx, height = loadingBackdropHeightPx)
                                 .build()
@@ -713,9 +715,9 @@ fun MetaDetailsScreen(
             }
             uiState.meta != null -> {
                 val baseMeta = uiState.meta!!
-                val meta = remember(baseMeta, customization.backdrop, customization.logo) {
+                val meta = remember(baseMeta, customBackdropUrl, customization.logo) {
                     baseMeta.copy(
-                        background = customization.backdrop ?: baseMeta.background,
+                        background = customBackdropUrl ?: baseMeta.background,
                         logo = when (customization.logo) {
                             "" -> null
                             null -> baseMeta.logo
@@ -878,11 +880,11 @@ fun MetaDetailsScreen(
                 }
 
                 if (suppressInitialPlayOnLoadContent) {
-                    PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl ?: meta.backdropUrl)
+                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl ?: meta.backdropUrl)
                     return@Box
                 }
                 if (playOnLoad && !playOnLoadReturnContentRevealed) {
-                    PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl ?: meta.backdropUrl)
+                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl ?: meta.backdropUrl)
                 }
                 val featuredAward by produceState<FeaturedDetailAward?>(null, baseMeta.id, baseMeta.apiType) {
                     value = try {
@@ -900,7 +902,7 @@ fun MetaDetailsScreen(
                     contentRevealAlpha = detailEntryContentAlpha,
                     backdropRevealAlpha = detailEntryBackdropAlpha,
                     onBackdropReady = { detailEntryBackdropStarted = true },
-                    heroBackdropUrl = heroBackdropUrl,
+                    heroBackdropUrl = entryBackdropUrl,
                     meta = meta,
                     animeCast = uiState.animeCast,
                     personalRating = customization.rating,

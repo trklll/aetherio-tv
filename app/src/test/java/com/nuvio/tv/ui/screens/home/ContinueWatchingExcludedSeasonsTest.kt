@@ -33,6 +33,17 @@ class ContinueWatchingExcludedSeasonsTest {
     }
 
     @Test
+    fun `synced history advances when the catalog omits the watched episode`() {
+        val watched = seed().copy(videoId = "tt1", season = 6, episode = 12)
+        val meta = metadata().copy(videos = listOf(
+            CwVideoSummary("tt1:6:11", "Earlier", null, null, 6, 11, null),
+            CwVideoSummary("tt1:6:13", "Next", null, null, 6, 13, null)
+        ))
+
+        assertEquals("tt1:6:13", resolveNextUpVideoFromMeta(watched, meta, false)?.id)
+    }
+
+    @Test
     fun `a future season stays in order and becomes eligible the day before it airs`() {
         val meta = metadata()
         val upcoming = meta.copy(videos = meta.videos.map { episode ->

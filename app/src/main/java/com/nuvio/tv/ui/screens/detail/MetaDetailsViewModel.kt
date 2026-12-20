@@ -146,7 +146,7 @@ class MetaDetailsViewModel @Inject constructor(
 
     private val customizationKey = detailCustomizationStore.mediaKey(itemType, itemId)
     internal val detailCustomization = detailCustomizationStore.observe(customizationKey)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailCustomization())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DetailCustomization())
 
     internal fun rateDetail(steps: Int) {
         val profileId = profileManager.activeProfileId.value
