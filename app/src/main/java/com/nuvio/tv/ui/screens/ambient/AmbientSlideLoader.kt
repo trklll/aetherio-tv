@@ -1,14 +1,19 @@
 package com.nuvio.tv.ui.screens.ambient
 
 import android.content.Context
+import android.util.Log
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.MetaPreviewEnricher
 import com.nuvio.tv.core.tmdb.HomeTmdbCatalogRepository
+import com.nuvio.tv.core.tmdb.TmdbMetadataService
+import com.nuvio.tv.core.tmdb.TmdbService
+import com.nuvio.tv.core.tmdb.tmdbContentTypeFromApiType
 import com.nuvio.tv.core.util.filterReleasedItems
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.AmbientModeSettings
+import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.model.isPlaceholder
@@ -19,17 +24,24 @@ import com.nuvio.tv.domain.repository.CatalogRepository
 import com.nuvio.tv.ui.screens.home.shouldShowOnHome
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val TAG = "AmbientSlideLoader"
 private const val ITEMS_PER_CATALOG = 10
 private const val MAX_SLIDES = 30
 private const val MAX_GENRES = 3
+private const val LOGO_LOOKUP_CONCURRENCY = 4
 
 @Singleton
 class AmbientSlideLoader @Inject constructor(
@@ -40,7 +52,9 @@ class AmbientSlideLoader @Inject constructor(
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
     private val metaPreviewEnricher: MetaPreviewEnricher,
-    private val homeTmdbCatalogRepository: HomeTmdbCatalogRepository
+    private val homeTmdbCatalogRepository: HomeTmdbCatalogRepository,
+    private val tmdbService: TmdbService,
+    private val tmdbMetadataService: TmdbMetadataService
 ) {
     suspend fun load(selectedKeys: List<String>): List<AmbientSlide> = coroutineScope {
         val addons = addonRepository.getInstalledAddons().first().enabledAddons() +
@@ -61,15 +75,57 @@ class AmbientSlideLoader @Inject constructor(
             (tmdbSettings.useArtwork || tmdbSettings.useBasicInfo || tmdbSettings.useDetails)
         val enriched = if (useTmdb) metaPreviewEnricher.enrich(items, tmdbSettings) else items
 
-        val slides = enriched.mapNotNull { it.toSlide() }
+        val slides = withLogos(enriched.filter { it.hasAmbientArtwork() }, tmdbSettings.language)
+            .mapNotNull { it.toSlide() }
         if (slides.isNotEmpty()) return@coroutineScope slides.shuffled()
-        homeTmdbCatalogRepository.loadStarterRows()
+        val fallback = homeTmdbCatalogRepository.loadStarterRows()
             .map { row -> if (hideUnreleased) row.filterReleasedItems(LocalDate.now()).items else row.items }
             .interleave()
+        val candidates = fallback.filter { it.hasAmbientArtwork() }.distinctBy { it.apiType to it.id }.take(MAX_SLIDES)
+        withLogos(candidates, tmdbSettings.language)
             .mapNotNull { it.toSlide() }
             .distinctBy(AmbientSlide::id)
             .take(MAX_SLIDES)
             .shuffled()
+    }
+
+    private fun MetaPreview.hasAmbientArtwork(): Boolean =
+        listOf(background, landscapePoster).any { !it.isNullOrBlank() && !it.isPlaceholder() }
+
+    private suspend fun withLogos(items: List<MetaPreview>, language: String): List<MetaPreview> =
+        coroutineScope {
+            if (items.isEmpty()) return@coroutineScope items
+            val semaphore = Semaphore(LOGO_LOOKUP_CONCURRENCY)
+            items.map { item ->
+                if (!item.logo.isNullOrBlank() && !item.logo.isPlaceholder()) {
+                    async { item }
+                } else {
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            withTimeoutOrNull(3_500L) { item.withResolvedLogo(language) } ?: item
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+
+    private suspend fun MetaPreview.withResolvedLogo(language: String): MetaPreview {
+        val contentType = tmdbContentTypeFromApiType(apiType)
+            ?: type.takeIf { it in setOf(ContentType.MOVIE, ContentType.SERIES, ContentType.TV) }
+            ?: return this
+        return try {
+            val tmdbId = tmdbService.ensureTmdbId(id, contentType.toApiString(), fallbackImdbId = imdbId)
+                ?: return this
+            val resolved = tmdbMetadataService.fetchLogo(tmdbId, contentType, language)
+                ?.takeIf { it.isNotBlank() && !it.isPlaceholder() }
+                ?: return this
+            copy(logo = resolved)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to resolve ambient logo for $id: ${error.message}")
+            this
+        }
     }
 
     private suspend fun fetchItems(entry: AmbientCatalog, hideUnreleased: Boolean): List<MetaPreview> {
@@ -103,7 +159,7 @@ class AmbientSlideLoader @Inject constructor(
             id = "$apiType:$id",
             title = name,
             backdropUrl = backdrop,
-            logoUrl = logo?.takeIf { it.isNotBlank() },
+            logoUrl = logo?.takeIf { it.isNotBlank() && !it.isPlaceholder() },
             genres = genres.take(MAX_GENRES).map { localizedGenreLabel(context, it) }
         )
     }

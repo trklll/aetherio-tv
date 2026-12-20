@@ -217,7 +217,7 @@ internal fun EpisodeRowOverlay(
                                     val forward = (key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != isRtl
                                     focusEpisode(index + if (forward) 1 else -1, index)
                                 },
-                                focusRequester = requesters.getValue(episode.id),
+                                focusRequester = requesters.getValue(episode.shelfKey()),
                                 isCurrentEpisode = current,
                                 isFocusEnabled = active,
                                 onFocusChanged = {
