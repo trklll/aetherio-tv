@@ -2386,6 +2386,7 @@ private fun ExoPlayerSurface(
 
     LaunchedEffect(playerView, subtitleStyle, subtitleLiftPx) {
         playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx)
+        playerView.syncLibassOverlayGeometry()
     }
 }
 
@@ -2426,6 +2427,10 @@ private fun PlayerView.syncExoSurfaceLayout(
         )
     )
     syncLibassOverlayGeometry()
+    val appliedSubtitleConfig = getTag(R.id.player_view_subtitle_style_tag) as? SubtitleAppliedConfig
+    if (appliedSubtitleConfig != null) {
+        updateSubtitleViewport(appliedSubtitleConfig)
+    }
     reportSubtitleTextMetrics()
 }
 
@@ -2451,7 +2456,7 @@ private fun PlayerView.syncLibassOverlayGeometry() {
     val videoBounds = contentFrame?.let(::transformedChildBoundsInParent)
     val margins = videoBounds?.let { libassOverlayMargins(overlayWidth, overlayHeight, it) }
 
-    if (assOverlayView == null || assHandler == null || margins == null) {
+    if (overlay == null || assOverlayView == null || assHandler == null || margins == null) {
         logLibassOverlayGeometry(
             "event=skip overlay=${overlayWidth}x${overlayHeight} hasOverlay=${assOverlayView != null} " +
                 "handler=${assHandler != null} videoBounds=$videoBounds"
@@ -2459,7 +2464,10 @@ private fun PlayerView.syncLibassOverlayGeometry() {
         return
     }
 
-    assHandler.setMargins(margins.top, margins.bottom, margins.left, margins.right)
+    val subtitleConfig = getTag(R.id.player_view_subtitle_style_tag) as? SubtitleAppliedConfig
+    val liftPx = subtitleConfig?.liftPx ?: 0f
+    val bottomMargin = maxOf(margins.bottom, subtitleViewportBottomInset(overlay, liftPx))
+    assHandler.setMargins(margins.top, bottomMargin, margins.left, margins.right)
     assHandler.setUseMargins(false)
     assOverlayView.invalidateSubtitles()
     logLibassOverlayGeometry(
@@ -2467,7 +2475,7 @@ private fun PlayerView.syncLibassOverlayGeometry() {
             "tunneling=${context?.tunnelingEnabled} tunneledFill=${context?.tunneledSurfaceFill} " +
             "overlay=${overlayWidth}x${overlayHeight} video=${videoSize?.width}x${videoSize?.height} " +
             "par=${videoSize?.pixelWidthHeightRatio} content=${describeRect(videoBounds)} " +
-            "margins=top:${margins.top},bottom:${margins.bottom},left:${margins.left},right:${margins.right}"
+            "margins=top:${margins.top},bottom:$bottomMargin,left:${margins.left},right:${margins.right}"
     )
 }
 
@@ -2585,21 +2593,32 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
 
         val bottomPaddingFraction =
             (0.06f + (subtitleStyle.verticalOffset / 250f)).coerceIn(0f, 0.4f)
-        val applyPosition = {
-            val extraPadding = (height * (subtitleStyle.verticalOffset / 400f)).toInt().coerceAtLeast(0)
-            setPadding(paddingLeft, paddingTop, paddingRight, extraPadding)
-            val availableHeight = height - extraPadding
-            setBottomPaddingFraction(
-                if (liftPx > 0f && availableHeight > 0) {
-                    maxOf(bottomPaddingFraction, (liftPx - extraPadding) / availableHeight).coerceIn(0f, 0.5f)
-                } else {
-                    bottomPaddingFraction
-                }
-            )
-        }
-        if (height > 0) applyPosition() else post { applyPosition() }
+        setBottomPaddingFraction(bottomPaddingFraction)
     }
+    updateSubtitleViewport(config)
     if (subView.width > 0) reportSubtitleTextMetrics() else post { reportSubtitleTextMetrics() }
+}
+
+private fun PlayerView.updateSubtitleViewport(config: SubtitleAppliedConfig) {
+    val subView = subtitleView ?: return
+    if (subView.height <= 0) return
+    val configuredPadding = (subView.height * (config.style.verticalOffset / 400f)).toInt().coerceAtLeast(0)
+    // Media3 ignores bottomPaddingFraction for cues with their own line position and bitmap cues.
+    // Move the bottom edge of their drawing area above the controls too.
+    val bottomPadding = maxOf(configuredPadding, subtitleViewportBottomInset(subView, config.liftPx))
+    if (subView.paddingBottom != bottomPadding) {
+        subView.setPadding(subView.paddingLeft, subView.paddingTop, subView.paddingRight, bottomPadding)
+    }
+}
+
+private fun PlayerView.subtitleViewportBottomInset(viewport: View, liftPx: Float): Int {
+    if (liftPx <= 0f || viewport.height <= 0) return 0
+    val location = IntArray(2)
+    getLocationInWindow(location)
+    val playerBottom = location[1] + height
+    viewport.getLocationInWindow(location)
+    val viewportBottom = location[1] + viewport.height
+    return (viewportBottom - playerBottom + liftPx).roundToInt().coerceIn(0, viewport.height / 2)
 }
 
 private fun PlayerView.reportSubtitleTextMetrics() {
