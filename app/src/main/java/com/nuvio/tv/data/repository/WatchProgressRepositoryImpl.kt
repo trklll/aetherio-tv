@@ -658,9 +658,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
             }
             .distinctUntilChanged()
     }
-            }
-            .distinctUntilChanged()
-    }
 
     private fun isMalformedNextUpSeedContentId(contentId: String?): Boolean {
         val trimmed = contentId?.trim().orEmpty()
