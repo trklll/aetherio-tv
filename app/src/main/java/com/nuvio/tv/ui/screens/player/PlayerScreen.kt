@@ -107,6 +107,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -1691,7 +1692,7 @@ fun PlayerScreen(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val episodeProgress by viewModel.episodeProgress.collectAsState(initialValue = emptyMap())
+                val episodeProgress by viewModel.episodeProgress.collectAsState(initial = emptyMap())
                 val episodeRowScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
                 EpisodeRowOverlay(
                     uiState = uiState,
@@ -3673,7 +3674,9 @@ internal fun ControlButton(
     active: Boolean = false,
     legacyChrome: Boolean = false,
     buttonSize: Dp = NuvioTheme.spacing.xxxl,
-    iconSize: Dp = NuvioTheme.spacing.xl
+    iconSize: Dp = NuvioTheme.spacing.xl,
+    modifier: Modifier = Modifier,
+    brightFocus: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val glassScale = LocalPlayerGlassScale.current

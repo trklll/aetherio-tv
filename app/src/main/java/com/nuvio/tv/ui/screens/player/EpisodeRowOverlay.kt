@@ -95,7 +95,7 @@ internal fun EpisodeRowOverlay(
 
     LaunchedEffect(Unit) { headerRequester.requestFocus() }
     LaunchedEffect(ids, initialIndex) {
-        if (lastFocusedId == null && initialIndex >= 0) listState.scrollToItem(initialIndex)
+        if (lastFocusedKey == null && initialIndex >= 0) listState.scrollToItem(initialIndex)
     }
 
     fun focusEpisode(index: Int, fromIndex: Int = index) {
@@ -130,7 +130,7 @@ internal fun EpisodeRowOverlay(
                             KeyEvent.KEYCODE_DPAD_UP -> if (key.repeatCount == 0) onClose()
                             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER,
                             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (key.repeatCount == 0) {
-                                val previous = episodes.indexOfFirst { it.id == lastFocusedId }
+                                val previous = episodes.indexOfFirst { it.shelfKey() == lastFocusedKey }
                                 focusEpisode(previous.takeIf { it >= 0 } ?: initialIndex)
                             }
                             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> Unit
@@ -220,7 +220,7 @@ internal fun EpisodeRowOverlay(
                                 isCurrentEpisode = current,
                                 onFocusChanged = {
                                     focused = it
-                                    if (it) lastFocusedId = episode.id
+                                    if (it) lastFocusedKey = episode.shelfKey()
                                 },
                             )
                             AnimatedVisibility(
