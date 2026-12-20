@@ -3,8 +3,17 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.view.KeyEvent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,12 +40,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -77,6 +86,17 @@ private data class PlayerMenuItem(
 
 private val bigPictureSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
+internal val playerMenuEnter = fadeIn(tween(155)) + scaleIn(
+    animationSpec = tween(235, easing = LinearOutSlowInEasing),
+    initialScale = 0.68f,
+    transformOrigin = TransformOrigin(0.93f, 1f)
+)
+internal val playerMenuExit = fadeOut(tween(140)) + scaleOut(
+    animationSpec = tween(185, easing = FastOutSlowInEasing),
+    targetScale = 0.68f,
+    transformOrigin = TransformOrigin(0.93f, 1f)
+)
+
 @Composable
 internal fun PlayerContextMenuButton(
     kind: PlayerContextMenuKind,
@@ -89,15 +109,19 @@ internal fun PlayerContextMenuButton(
     onDown: () -> Unit,
     onFocused: () -> Unit,
     onEvent: (PlayerEvent) -> Unit,
-    barVisible: Boolean
+    barVisible: Boolean,
+    chromeScale: Float
 ) {
     val isOpen = barVisible && uiState.contextMenu == kind
     val dismiss = { onEvent(PlayerEvent.OnDismissContextMenu) }
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = isOpen
     var wasOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(isOpen) {
-        if (!isOpen && wasOpen && barVisible) {
-            focusRequester.requestFocus()
+        if (!isOpen && wasOpen && barVisible && uiState.contextMenu == null) {
+            withFrameNanos { }
+            runCatching { focusRequester.requestFocus() }
         }
         wasOpen = isOpen
     }
@@ -115,11 +139,12 @@ internal fun PlayerContextMenuButton(
             contentColor = Color.White.copy(alpha = 0.88f),
             active = isOpen,
             legacyChrome = true,
-            buttonSize = 29.dp,
-            iconSize = 11.dp
+            buttonSize = 68.dp * chromeScale,
+            iconSize = 28.dp * chromeScale,
+            brightFocus = true
         )
 
-        if (isOpen) {
+        if (isOpen || visibility.currentState || !visibility.isIdle) {
             val title = stringResource(when (kind) {
                 PlayerContextMenuKind.Audio -> R.string.audio_dialog_title
                 PlayerContextMenuKind.Subtitles -> R.string.subtitle_dialog_title
@@ -137,6 +162,8 @@ internal fun PlayerContextMenuButton(
                 emptyList()
             }
             PlayerContextMenu(
+                visibility = visibility,
+                isOpen = isOpen,
                 header = title,
                 headerDetail = selectedAudioCodec.takeIf { audioHeaderBadges.isEmpty() },
                 headerBadges = audioHeaderBadges,
@@ -153,7 +180,8 @@ internal fun PlayerContextMenuButton(
                     }
                 },
                 loading = kind == PlayerContextMenuKind.Subtitles && uiState.isLoadingAddonSubtitles,
-                maxHeight = if (kind == PlayerContextMenuKind.Subtitles) 230.dp else 210.dp,
+                maxHeight = (if (kind == PlayerContextMenuKind.Subtitles) 436 else 468).dp * chromeScale,
+                chromeScale = chromeScale,
                 brightness = uiState.playerControlsBrightness,
                 onEvent = onEvent,
                 onDismiss = dismiss
@@ -227,116 +255,131 @@ private fun subtitleMenuItems(state: PlayerUiState): List<PlayerMenuItem> {
 
 @Composable
 private fun PlayerContextMenu(
+    visibility: MutableTransitionState<Boolean>,
+    isOpen: Boolean,
     header: String,
     headerDetail: String?,
     headerBadges: List<StreamBadge>,
     items: List<PlayerMenuItem>,
     loading: Boolean,
     maxHeight: Dp,
+    chromeScale: Float,
     brightness: Float,
     onEvent: (PlayerEvent) -> Unit,
     onDismiss: () -> Unit
 ) {
     val density = LocalDensity.current
     val glassScale = LocalPlayerGlassScale.current
-    val position = remember(density) {
-        with(density) { AbovePlayerButtonPosition(5.dp.roundToPx(), 5.dp.roundToPx()) }
+    val position = remember(density, chromeScale) {
+        with(density) {
+            AbovePlayerButtonPosition(
+                gap = (22.dp * chromeScale).roundToPx(),
+                margin = (20.dp * chromeScale).roundToPx(),
+                trailingOverhang = (5.dp * chromeScale).roundToPx()
+            )
+        }
     }
     val initialKey = remember { items.firstOrNull { it.selected }?.key ?: items.first().key }
     val initialIndex = items.indexOfFirst { it.key == initialKey }.coerceAtLeast(0)
     val listState = rememberLazyListState()
     val initialFocus = remember { FocusRequester() }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(54.dp * chromeScale)
 
     Popup(
         popupPositionProvider = position,
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
+        properties = PopupProperties(focusable = isOpen, dismissOnClickOutside = isOpen)
     ) {
-        LaunchedEffect(Unit) {
-            if (initialIndex > 4) listState.scrollToItem(initialIndex - 2)
-            withFrameNanos { }
-            initialFocus.requestFocus()
-        }
-
-        Column(
-            modifier = Modifier
-                .width(170.dp)
-                .heightIn(max = maxHeight)
-                .playerControlsBrightness(brightness)
-                .playerVideoGlassSurface(
-                    shape = shape,
-                    scale = glassScale,
-                    shadowElevation = 10.dp,
-                    borderWidth = 0.5.dp,
-                    borderColor = Color(0xFFE1E6EE).copy(alpha = 0.09f)
-                )
-                .requireFreshSelectPress()
-                .onPreviewKeyEvent { key ->
-                    if (key.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_ESCAPE) return@onPreviewKeyEvent false
-                    if (key.nativeKeyEvent.action == KeyEvent.ACTION_UP) onDismiss()
-                    true
-                }
-                .padding(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = header,
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontFamily = InterFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.5.sp,
-                    lineHeight = 13.sp,
-                    letterSpacing = (-0.05).sp,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (headerBadges.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        headerBadges.forEach { badge ->
-                            StreamImportedBadgeChip(badge = badge, compact = true)
-                        }
-                    }
-                } else if (headerDetail != null) {
-                    Text(
-                        text = headerDetail.uppercase(Locale.ROOT),
-                        color = Color.White.copy(alpha = 0.86f),
-                        fontFamily = InterFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 8.5.sp,
-                        maxLines = 1
-                    )
-                }
+        AnimatedVisibility(visibleState = visibility, enter = playerMenuEnter, exit = playerMenuExit) {
+            LaunchedEffect(isOpen) {
+                if (!isOpen) return@LaunchedEffect
+                if (initialIndex > 4) listState.scrollToItem(initialIndex - 2)
+                withFrameNanos { }
+                runCatching { initialFocus.requestFocus() }
             }
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
-                    PlayerContextMenuRow(
-                        item = item,
-                        onClick = { onEvent(item.event) },
-                        modifier = Modifier
-                            .then(if (index == initialIndex) Modifier.focusRequester(initialFocus) else Modifier)
-                            .focusProperties {
-                                left = FocusRequester.Cancel
-                                right = FocusRequester.Cancel
-                                if (index == 0) up = FocusRequester.Cancel
-                                if (index == items.lastIndex) down = FocusRequester.Cancel
-                            }
+
+            Column(
+                modifier = Modifier
+                    .width(452.dp * chromeScale)
+                    .heightIn(max = maxHeight)
+                    .playerControlsBrightness(brightness)
+                    .playerVideoGlassSurface(
+                        shape = shape,
+                        scale = glassScale,
+                        shadowElevation = 20.dp * chromeScale,
+                        borderWidth = 1.dp * chromeScale,
+                        borderColor = Color.White.copy(alpha = 0.07f)
                     )
-                }
-                if (loading) {
-                    item {
+                    .requireFreshSelectPress()
+                    .onPreviewKeyEvent { key ->
+                        if (key.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_ESCAPE) return@onPreviewKeyEvent false
+                        if (key.nativeKeyEvent.action == KeyEvent.ACTION_UP) onDismiss()
+                        true
+                    }
+                    .padding(horizontal = 16.dp * chromeScale, vertical = 12.dp * chromeScale)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(start = 28.dp * chromeScale, end = 22.dp * chromeScale, top = 10.dp * chromeScale, bottom = 8.dp * chromeScale),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp * chromeScale),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = header,
+                        color = Color.White.copy(alpha = 0.54f),
+                        fontFamily = InterFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = (22 * chromeScale).sp,
+                        lineHeight = (28 * chromeScale).sp,
+                        letterSpacing = (-0.05).sp,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (headerBadges.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp * chromeScale)) {
+                            headerBadges.forEach { badge ->
+                                StreamImportedBadgeChip(badge = badge, compact = true)
+                            }
+                        }
+                    } else if (headerDetail != null) {
                         Text(
-                            text = stringResource(R.string.subtitle_loading_addon),
-                            color = Color.White.copy(alpha = 0.62f),
+                            text = headerDetail.uppercase(Locale.ROOT),
+                            color = Color.White.copy(alpha = 0.86f),
                             fontFamily = InterFamily,
-                            fontSize = 7.5.sp,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                            fontWeight = FontWeight.Bold,
+                            fontSize = (19 * chromeScale).sp,
+                            maxLines = 1
                         )
+                    }
+                }
+                LazyColumn(state = listState) {
+                    itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+                        PlayerContextMenuRow(
+                            item = item,
+                            chromeScale = chromeScale,
+                            enabled = isOpen,
+                            onClick = { onEvent(item.event) },
+                            modifier = Modifier
+                                .then(if (index == initialIndex) Modifier.focusRequester(initialFocus) else Modifier)
+                                .focusProperties {
+                                    left = FocusRequester.Cancel
+                                    right = FocusRequester.Cancel
+                                    if (index == 0) up = FocusRequester.Cancel
+                                    if (index == items.lastIndex) down = FocusRequester.Cancel
+                                }
+                        )
+                    }
+                    if (loading) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.subtitle_loading_addon),
+                                color = Color.White.copy(alpha = 0.62f),
+                                fontFamily = InterFamily,
+                                fontSize = (19 * chromeScale).sp,
+                                modifier = Modifier.padding(horizontal = 26.dp * chromeScale, vertical = 10.dp * chromeScale)
+                            )
+                        }
                     }
                 }
             }
@@ -345,38 +388,55 @@ private fun PlayerContextMenu(
 }
 
 @Composable
-private fun PlayerContextMenuRow(item: PlayerMenuItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlayerContextMenuRow(
+    item: PlayerMenuItem,
+    chromeScale: Float,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(7.dp)
-    val foreground = if (item.selected) Color(0xFF0B0B0D) else Color.White.copy(alpha = 0.88f)
-    val background = when {
-        item.selected -> Color.White.copy(alpha = 0.94f)
-        focused -> Color.White.copy(alpha = 0.18f)
-        else -> Color.Transparent
-    }
+    val shape = RoundedCornerShape(percent = 50)
+    val foreground by animateColorAsState(
+        if (focused) Color(0xFF141414) else Color.White.copy(alpha = 0.93f),
+        tween(125), label = "player-menu-text"
+    )
+    val background by animateColorAsState(
+        if (focused) Color(0xFFF0F0F0) else Color.Transparent,
+        tween(125), label = "player-menu-focus"
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 22.dp)
+            .heightIn(min = 70.dp * chromeScale)
             .clip(shape)
             .background(background)
-            .then(if (focused && !item.selected) Modifier.border(0.5.dp, Color.White.copy(alpha = 0.42f), shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .semantics { selected = item.selected }
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .clickable(interactionSource = null, indication = null, enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp * chromeScale, vertical = 8.dp * chromeScale),
+        horizontalArrangement = Arrangement.spacedBy(16.dp * chromeScale),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(Modifier.size(28.dp * chromeScale), contentAlignment = Alignment.Center) {
+            if (item.selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = foreground,
+                    modifier = Modifier.size(28.dp * chromeScale)
+                )
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.label,
                 color = foreground,
                 fontFamily = InterFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 8.5.sp,
-                lineHeight = 12.sp,
+                fontSize = (24 * chromeScale).sp,
+                lineHeight = (30 * chromeScale).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -385,27 +445,20 @@ private fun PlayerContextMenuRow(item: PlayerMenuItem, onClick: () -> Unit, modi
                     text = item.description,
                     color = foreground.copy(alpha = 0.68f),
                     fontFamily = InterFamily,
-                    fontSize = 6.5.sp,
-                    lineHeight = 9.sp,
+                    fontSize = (19 * chromeScale).sp,
+                    lineHeight = (23 * chromeScale).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-        if (item.selected) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = foreground,
-                modifier = Modifier.size(8.5.dp)
-            )
         }
     }
 }
 
 private class AbovePlayerButtonPosition(
     private val gap: Int,
-    private val margin: Int
+    private val margin: Int,
+    private val trailingOverhang: Int
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -415,7 +468,7 @@ private class AbovePlayerButtonPosition(
     ): IntOffset {
         val maximumX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
         return IntOffset(
-            x = (anchorBounds.right - popupContentSize.width).coerceIn(margin, maximumX),
+            x = (anchorBounds.right + trailingOverhang - popupContentSize.width).coerceIn(margin, maximumX),
             y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(margin)
         )
     }

@@ -23,6 +23,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -1682,8 +1684,10 @@ fun PlayerScreen(
         // Controls overlay
         AnimatedVisibility(
             visible = playerControlsVisible,
-            enter = fadeIn(animationSpec = tween(PLAYER_CONTROLS_FADE_DURATION_MS)),
-            exit = fadeOut(animationSpec = tween(PLAYER_CONTROLS_FADE_DURATION_MS)),
+            enter = fadeIn(tween(PLAYER_CONTROLS_FADE_DURATION_MS)) +
+                slideInVertically(tween(250, easing = LinearOutSlowInEasing)) { it / 42 },
+            exit = fadeOut(tween(PLAYER_CONTROLS_FADE_DURATION_MS)) +
+                slideOutVertically(tween(PLAYER_CONTROLS_FADE_DURATION_MS, easing = FastOutSlowInEasing)) { it / 42 },
             modifier = playerControlsDim
         ) {
             val context = LocalContext.current
@@ -2775,37 +2779,7 @@ private fun PlayerControlsOverlay(
     onActionRowInsetsChanged: (Offset) -> Unit,
 ) {
     val density = LocalDensity.current
-    // Derive from the app's shared Material typography (Inter, as on Home and Detail);
-    // only override the measured legacy sizes, weights, tracking, and line heights.
     val appPlayerTextStyle = MaterialTheme.typography.bodyMedium
-    val legacyEyebrowStyle = remember(appPlayerTextStyle) {
-        appPlayerTextStyle.copy(
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            letterSpacing = 0.sp,
-            platformStyle = PlatformTextStyle(includeFontPadding = false)
-        )
-    }
-    val legacyTitleStyle = remember(appPlayerTextStyle) {
-        appPlayerTextStyle.copy(
-            fontWeight = FontWeight.Bold,
-            fontSize = 26.4.sp,
-            lineHeight = 30.1.sp,
-            letterSpacing = (-0.5808).sp,
-            platformStyle = PlatformTextStyle(includeFontPadding = false)
-        )
-    }
-    val legacyTimeStyle = remember(appPlayerTextStyle) {
-        appPlayerTextStyle.copy(
-            fontWeight = FontWeight.Medium,
-            fontSize = 9.5.sp,
-            lineHeight = 14.25.sp,
-            letterSpacing = 0.sp,
-            fontFeatureSettings = "tnum",
-            platformStyle = PlatformTextStyle(includeFontPadding = false)
-        )
-    }
     val legacyEpisodeLabelStyle = remember(appPlayerTextStyle) {
         appPlayerTextStyle.copy(
             fontWeight = FontWeight.SemiBold,
@@ -2830,14 +2804,14 @@ private fun PlayerControlsOverlay(
         if (subtitleReportingActive) latestTitleBoundsCallback(progressBarClearancePx, titleRightPx)
     }
 
-    val customPlayPainter = rememberRawSvgPainter(R.raw.ic_player_play, targetSize = 11.dp)
-    val customPausePainter = rememberRawSvgPainter(R.raw.ic_player_pause, targetSize = 11.dp)
-    val captionsPainter = rememberRawSvgPainter(R.raw.ic_player_captions, targetSize = 11.dp)
-    val audioLinesPainter = rememberRawSvgPainter(R.raw.ic_player_audio_lines, targetSize = 11.dp)
-    val timerResetPainter = rememberRawSvgPainter(R.raw.ic_player_timer_reset, targetSize = 11.dp)
-    val customSourcePainter = rememberRawSvgPainter(R.raw.ic_player_source, targetSize = 11.dp)
-    val customAspectPainter = rememberRawSvgPainter(R.raw.ic_player_aspect_ratio, targetSize = 11.dp)
-    val customEpisodesPainter = rememberRawSvgPainter(R.raw.ic_player_episodes, targetSize = 11.dp)
+    val customPlayPainter = rememberRawSvgPainter(R.raw.ic_player_play, targetSize = 24.dp)
+    val customPausePainter = rememberRawSvgPainter(R.raw.ic_player_pause, targetSize = 24.dp)
+    val captionsPainter = rememberRawSvgPainter(R.raw.ic_player_captions, targetSize = 24.dp)
+    val audioLinesPainter = rememberRawSvgPainter(R.raw.ic_player_audio_lines, targetSize = 24.dp)
+    val timerResetPainter = rememberRawSvgPainter(R.raw.ic_player_timer_reset, targetSize = 24.dp)
+    val customSourcePainter = rememberRawSvgPainter(R.raw.ic_player_source, targetSize = 24.dp)
+    val customAspectPainter = rememberRawSvgPainter(R.raw.ic_player_aspect_ratio, targetSize = 24.dp)
+    val customEpisodesPainter = rememberRawSvgPainter(R.raw.ic_player_episodes, targetSize = 24.dp)
 
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
@@ -2865,6 +2839,8 @@ private fun PlayerControlsOverlay(
     val moreButtonFocusRequester = remember { FocusRequester() }
     val menuPlayPauseFocusRequester = remember { FocusRequester() }
     var barHeightPx by remember { mutableFloatStateOf(0f) }
+    var actionRowTopInsetPx by remember { mutableFloatStateOf(0f) }
+    var moreButtonEndInsetPx by remember { mutableFloatStateOf(0f) }
     var episodeLabelFocused by remember { mutableStateOf(false) }
     val focusTimeline: () -> Unit = {
         val target = if (isLivePlayback) moreButtonFocusRequester else progressBarFocusRequester
@@ -2885,6 +2861,29 @@ private fun PlayerControlsOverlay(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Normalize the captured 1920-wide player's geometry to the current viewport.
+        val chromeScale = maxWidth / 1920.dp
+        val gutter = 80.dp * chromeScale
+        val chromeButtonSize = 68.dp * chromeScale
+        val chromeIconSize = 28.dp * chromeScale
+        val buttonGap = 22.dp * chromeScale
+        val eyebrowStyle = appPlayerTextStyle.copy(
+            fontWeight = FontWeight.Medium,
+            fontSize = (24 * chromeScale).sp,
+            lineHeight = (30 * chromeScale).sp,
+            letterSpacing = 0.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = false)
+        )
+        val titleStyle = eyebrowStyle.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = (56 * chromeScale).sp,
+            lineHeight = (64 * chromeScale).sp,
+            letterSpacing = (-1 * chromeScale).sp
+        )
+        val timeStyle = eyebrowStyle.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum"
+        )
         val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
         val episodeRowLift by animateDpAsState(
             targetValue = if (episodeRowVisible) 580.dp * glassScale else 0.dp,
@@ -2898,8 +2897,6 @@ private fun PlayerControlsOverlay(
             LocalLayoutDirection provides LayoutDirection.Ltr,
             LocalPlayerGlassScale provides glassScale
         ) {
-            // Big Picture legacy shadow: one gradient that fades to transparent
-            // well above the bar. There is no top gradient in the reference.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2929,10 +2926,10 @@ private fun PlayerControlsOverlay(
                         }
                     }
                     .padding(
-                        start = 61.44.dp,
-                        end = 61.44.dp,
+                        start = gutter,
+                        end = gutter,
                         top = 37.8.dp,
-                        bottom = 19.44.dp + episodeRowLift
+                        bottom = (if (hasEpisodeContext) 86 else 126).dp * chromeScale + episodeRowLift
                     )
             ) {
                 Row(
@@ -2957,14 +2954,18 @@ private fun PlayerControlsOverlay(
                                 }
 
                                 if (hasEpisodeContext) {
+                                    val episodeNumber = stringResource(
+                                        R.string.player_pause_season_episode_format,
+                                        uiState.currentSeason ?: 0,
+                                        uiState.currentEpisode ?: 0
+                                    )
                                     Text(
-                                        text = stringResource(
-                                            R.string.season_episode_format,
-                                            uiState.currentSeason ?: 0,
-                                            uiState.currentEpisode ?: 0
-                                        ),
-                                        style = legacyEyebrowStyle,
-                                        color = Color.White.copy(alpha = 0.72f),
+                                        text = listOfNotNull(
+                                            episodeNumber,
+                                            uiState.currentEpisodeTitle?.takeIf { it.isNotBlank() }
+                                        ).joinToString(" · "),
+                                        style = eyebrowStyle,
+                                        color = Color.White.copy(alpha = 0.83f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2973,9 +2974,9 @@ private fun PlayerControlsOverlay(
                                 Text(
                                     text = uiState.contentName ?: uiState.title,
                                     modifier = Modifier
-                                        .padding(top = if (playerBadges.isEmpty()) 7.92.dp else 0.dp)
+                                        .padding(top = if (hasEpisodeContext) 10.dp * chromeScale else 0.dp)
                                         .reportRightEdge("name", titleRights),
-                                    style = legacyTitleStyle,
+                                    style = titleStyle,
                                     color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -2989,14 +2990,14 @@ private fun PlayerControlsOverlay(
                             .onGloballyPositioned { coordinates ->
                                 val rootSize = coordinates.findRootCoordinates().size
                                 val bounds = coordinates.boundsInRoot()
+                                actionRowTopInsetPx = (rootSize.height - bounds.top).coerceAtLeast(0f)
                                 onActionRowInsetsChanged(
                                     Offset(
                                         x = (rootSize.width - bounds.right).coerceAtLeast(0f),
-                                        y = (rootSize.height - bounds.top).coerceAtLeast(0f),
+                                        y = actionRowTopInsetPx,
                                     )
                                 )
                             }
-                            .padding(bottom = 2.8.dp)
                             .onPreviewKeyEvent { event ->
                                 val key = event.nativeKeyEvent
                                 if (key.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
@@ -3008,37 +3009,9 @@ private fun PlayerControlsOverlay(
                                     false
                                 }
                             },
-                        horizontalArrangement = Arrangement.spacedBy(5.28.dp),
+                        horizontalArrangement = Arrangement.spacedBy(buttonGap),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PlayerContextMenuButton(
-                            kind = PlayerContextMenuKind.Subtitles,
-                            uiState = uiState,
-                            icon = Icons.Default.ClosedCaption,
-                            iconPainter = captionsPainter,
-                            contentDescription = stringResource(R.string.cd_subtitles),
-                            enabled = hasSubtitleControl,
-                            focusRequester = subtitleButtonFocusRequester,
-                            onDown = focusTimeline,
-                            onFocused = onResetHideTimer,
-                            onEvent = viewModel::onEvent,
-                            barVisible = subtitleReportingActive
-                        )
-
-                        PlayerContextMenuButton(
-                            kind = PlayerContextMenuKind.Audio,
-                            uiState = uiState,
-                            icon = Icons.AutoMirrored.Filled.VolumeUp,
-                            iconPainter = audioLinesPainter,
-                            contentDescription = stringResource(R.string.cd_audio_tracks),
-                            enabled = hasAudioControl,
-                            focusRequester = audioButtonFocusRequester,
-                            onDown = focusTimeline,
-                            onFocused = onResetHideTimer,
-                            onEvent = viewModel::onEvent,
-                            barVisible = subtitleReportingActive
-                        )
-
                         PlayerContextMenuButton(
                             kind = PlayerContextMenuKind.Speed,
                             uiState = uiState,
@@ -3050,11 +3023,17 @@ private fun PlayerControlsOverlay(
                             onDown = focusTimeline,
                             onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
-                            barVisible = subtitleReportingActive
+                            barVisible = subtitleReportingActive,
+                            chromeScale = chromeScale
                         )
 
                         ControlButton(
                             icon = Icons.Default.MoreHoriz,
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                moreButtonEndInsetPx = (
+                                    coordinates.findRootCoordinates().size.width - coordinates.boundsInRoot().right
+                                ).coerceAtLeast(0f)
+                            },
                             contentDescription = if (uiState.showMoreDialog) {
                                 stringResource(R.string.cd_close_more_actions)
                             } else {
@@ -3072,13 +3051,44 @@ private fun PlayerControlsOverlay(
                             contentColor = Color.White.copy(alpha = 0.88f),
                             active = uiState.showMoreDialog,
                             legacyChrome = true,
-                            buttonSize = 29.dp,
-                            iconSize = 11.dp
+                            buttonSize = chromeButtonSize,
+                            iconSize = chromeIconSize,
+                            brightFocus = true
+                        )
+
+                        PlayerContextMenuButton(
+                            kind = PlayerContextMenuKind.Subtitles,
+                            uiState = uiState,
+                            icon = Icons.Default.ClosedCaption,
+                            iconPainter = captionsPainter,
+                            contentDescription = stringResource(R.string.cd_subtitles),
+                            enabled = hasSubtitleControl,
+                            focusRequester = subtitleButtonFocusRequester,
+                            onDown = focusTimeline,
+                            onFocused = onResetHideTimer,
+                            onEvent = viewModel::onEvent,
+                            barVisible = subtitleReportingActive,
+                            chromeScale = chromeScale
+                        )
+
+                        PlayerContextMenuButton(
+                            kind = PlayerContextMenuKind.Audio,
+                            uiState = uiState,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            iconPainter = audioLinesPainter,
+                            contentDescription = stringResource(R.string.cd_audio_tracks),
+                            enabled = hasAudioControl,
+                            focusRequester = audioButtonFocusRequester,
+                            onDown = focusTimeline,
+                            onFocused = onResetHideTimer,
+                            onEvent = viewModel::onEvent,
+                            barVisible = subtitleReportingActive,
+                            chromeScale = chromeScale
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(16.dp * chromeScale))
 
                 if (!isLivePlayback) {
                     DisposableEffect(Unit) {
@@ -3115,14 +3125,17 @@ private fun PlayerControlsOverlay(
                                 onFocused = onResetHideTimer,
                                 onClick = onPlayPause,
                                 bufferedPosition = playbackTimeline.bufferedPosition,
-                                legacyBigPicture = true
+                                playbackChromeScale = chromeScale
                             )
 
                             BigPictureTimelineTimes(
                                 currentPosition = playbackTimeline.currentPosition,
                                 duration = playbackTimeline.duration,
-                                textStyle = legacyTimeStyle,
-                                modifier = Modifier.padding(top = 8.64.dp)
+                                textStyle = timeStyle,
+                                modifier = Modifier.padding(top = 5.dp * chromeScale),
+                                labelHeight = 30.dp * chromeScale,
+                                labelColor = Color.White.copy(alpha = 0.89f),
+                                pauseIndicatorSize = if (uiState.isPlaying) 0.dp else 28.dp * chromeScale
                             )
                         }
                     }
@@ -3132,7 +3145,7 @@ private fun PlayerControlsOverlay(
                             R.string.player_live_watched,
                             formatTime(playbackTimeline.watchedDurationMs)
                         ),
-                        style = legacyTimeStyle,
+                        style = timeStyle,
                         color = Color.White.copy(alpha = 0.62f),
                         maxLines = 1,
                         modifier = Modifier.padding(top = 8.64.dp)
@@ -3186,16 +3199,14 @@ private fun PlayerControlsOverlay(
 
             AnimatedVisibility(
                 visible = uiState.showMoreDialog,
-                enter = fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)) +
-                    slideInVertically(
-                        animationSpec = tween(NuvioMotion.tokens.durations.fast),
-                        initialOffsetY = { it / 2 }
-                    ),
-                exit = fadeOut(animationSpec = tween(160)) +
-                    slideOutVertically(animationSpec = tween(160), targetOffsetY = { it / 2 }),
+                enter = playerMenuEnter,
+                exit = playerMenuExit,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 61.44.dp, bottom = barHeightDp + 10.dp)
+                    .padding(
+                        end = with(density) { moreButtonEndInsetPx.toDp() }.coerceAtLeast(gutter),
+                        bottom = with(density) { actionRowTopInsetPx.toDp() } + 22.dp * chromeScale
+                    )
             ) {
                 val menuShape = RoundedCornerShape(percent = 50)
                 Row(
@@ -3208,8 +3219,8 @@ private fun PlayerControlsOverlay(
                             borderWidth = 1.dp,
                             borderColor = Color.White.copy(alpha = 0.10f)
                         )
-                        .padding(horizontal = 5.28.dp, vertical = 5.28.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.28.dp),
+                        .padding(16.dp * chromeScale),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp * chromeScale),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ControlButton(
@@ -3225,8 +3236,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     ControlButton(
@@ -3237,8 +3248,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     ControlButton(
@@ -3249,8 +3260,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     if (showNextEpisodeButton) {
@@ -3261,8 +3272,8 @@ private fun PlayerControlsOverlay(
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
-                            buttonSize = 29.dp,
-                            iconSize = 11.dp
+                            buttonSize = chromeButtonSize,
+                            iconSize = chromeIconSize
                         )
                     }
 
@@ -3274,8 +3285,8 @@ private fun PlayerControlsOverlay(
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
-                            buttonSize = 29.dp,
-                            iconSize = 11.dp
+                            buttonSize = chromeButtonSize,
+                            iconSize = chromeIconSize
                         )
                     }
 
@@ -3288,8 +3299,8 @@ private fun PlayerControlsOverlay(
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
-                            buttonSize = 29.dp,
-                            iconSize = 11.dp
+                            buttonSize = chromeButtonSize,
+                            iconSize = chromeIconSize
                         )
                     }
 
@@ -3301,8 +3312,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     ControlButton(
@@ -3313,8 +3324,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     ControlButton(
@@ -3324,8 +3335,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     ControlButton(
@@ -3336,8 +3347,8 @@ private fun PlayerControlsOverlay(
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
-                        buttonSize = 29.dp,
-                        iconSize = 11.dp
+                        buttonSize = chromeButtonSize,
+                        iconSize = chromeIconSize
                     )
 
                     if (uiState.playbackIssueReportsEnabled) {
@@ -3351,8 +3362,8 @@ private fun PlayerControlsOverlay(
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
-                            buttonSize = 29.dp,
-                            iconSize = 11.dp
+                            buttonSize = chromeButtonSize,
+                            iconSize = chromeIconSize
                         )
                     }
 
@@ -3364,8 +3375,8 @@ private fun PlayerControlsOverlay(
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
-                            buttonSize = 29.dp,
-                            iconSize = 11.dp
+                            buttonSize = chromeButtonSize,
+                            iconSize = chromeIconSize
                         )
                     }
                 }
@@ -3401,7 +3412,10 @@ internal fun BigPictureTimelineTimes(
     currentPosition: Long,
     duration: Long,
     textStyle: TextStyle,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelHeight: Dp = 14.25.dp,
+    labelColor: Color = Color.White.copy(alpha = 0.62f),
+    pauseIndicatorSize: Dp = 0.dp
 ) {
     val elapsedText = formatTime(currentPosition)
     val remainingText = "-" + formatTime((duration - currentPosition).coerceAtLeast(0L))
@@ -3415,24 +3429,42 @@ internal fun BigPictureTimelineTimes(
 
     Layout(
         content = {
-            Text(
-                text = elapsedText,
-                style = textStyle,
-                color = Color.White.copy(alpha = 0.62f),
-                maxLines = 1,
-                softWrap = false
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = elapsedText,
+                    style = textStyle,
+                    color = labelColor,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (pauseIndicatorSize > 0.dp) {
+                    Spacer(Modifier.width(pauseIndicatorSize * 0.4f))
+                    Box(
+                        Modifier.size(pauseIndicatorSize).border(
+                            pauseIndicatorSize * 0.12f, labelColor, CircleShape
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Pause,
+                            contentDescription = null,
+                            tint = labelColor,
+                            modifier = Modifier.size(pauseIndicatorSize * 0.68f)
+                        )
+                    }
+                }
+            }
             Text(
                 text = remainingText,
                 style = textStyle,
-                color = Color.White.copy(alpha = 0.62f),
+                color = labelColor,
                 maxLines = 1,
                 softWrap = false
             )
         },
         modifier = modifier
             .fillMaxWidth()
-            .height(14.25.dp)
+            .height(labelHeight)
     ) { measurables, constraints ->
         val elapsed = measurables[0].measure(Constraints())
         val remaining = measurables[1].measure(Constraints())
@@ -3445,11 +3477,14 @@ internal fun BigPictureTimelineTimes(
         val minCenter = 3f * chWidthPx
         val maxCenter = (width.toFloat() - 12f * chWidthPx).coerceAtLeast(minCenter)
         val center = (progress * width.toFloat()).coerceIn(minCenter, maxCenter)
-        val elapsedX = (center - elapsed.width / 2f)
-            .coerceIn(0f, (width - elapsed.width).coerceAtLeast(0).toFloat())
+        val maxElapsedX = (width - remaining.width - elapsed.width - chWidthPx).coerceAtLeast(0f)
+        val elapsedX = (center - elapsed.width / 2f).coerceIn(0f, maxElapsedX)
         layout(width, constraints.maxHeight) {
-            elapsed.place(elapsedX.roundToInt(), 0)
-            remaining.place((width - remaining.width).coerceAtLeast(0), 0)
+            elapsed.place(elapsedX.roundToInt(), (constraints.maxHeight - elapsed.height).coerceAtLeast(0) / 2)
+            remaining.place(
+                (width - remaining.width).coerceAtLeast(0),
+                (constraints.maxHeight - remaining.height).coerceAtLeast(0) / 2
+            )
         }
     }
 }
@@ -3515,7 +3550,9 @@ private fun ReportControlButton(
     onFocused: () -> Unit,
     legacyChrome: Boolean = false,
     buttonSize: Dp = NuvioTheme.spacing.xxxl,
-    iconSize: Dp = NuvioTheme.spacing.xl
+    iconSize: Dp = NuvioTheme.spacing.xl,
+    brightFocus: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     Box(contentAlignment = Alignment.Center) {
         ControlButton(
@@ -3575,7 +3612,7 @@ internal fun ControlButton(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
+        modifier = modifier
             .size(buttonSize)
             .then(
                 if (legacyChrome) {
@@ -3640,11 +3677,13 @@ internal fun ControlButton(
                 active -> Color.White
                 else -> Color.Transparent
             },
-            focusedContainerColor = if (legacyChrome) Color.White.copy(alpha = 0.18f) else Color.White,
+            focusedContainerColor = if (legacyChrome && !brightFocus) Color.White.copy(alpha = 0.18f) else Color.White,
             contentColor = if (active && !legacyChrome) Color.Black else contentColor,
-            focusedContentColor = if (legacyChrome) contentColor else Color.Black
+            focusedContentColor = if (legacyChrome && !brightFocus) contentColor else Color.Black
         ),
-        shape = IconButtonDefaults.shape(shape = CircleShape)
+        shape = IconButtonDefaults.shape(shape = CircleShape),
+        scale = if (brightFocus) IconButtonDefaults.scale(focusedScale = 1.06f)
+            else IconButtonDefaults.scale()
     ) {
         if (iconPainter != null) {
             Icon(
@@ -3679,8 +3718,8 @@ private fun ProgressBar(
     bufferedPosition: Long = 0L,
     /** Each chapter after the first gets a mark where it starts. */
     chapters: List<PlayerChapter> = emptyList(),
-    /** Big Picture legacy timeline: thin white track with a notch, no chapter marks. */
-    legacyBigPicture: Boolean = false,
+    /** Scale of the fullscreen player's timeline; other layouts retain the compact track. */
+    playbackChromeScale: Float? = null,
     /** Invoked on D-pad down when there is no explicit focus target below. */
     onDownKey: (() -> Unit)? = null
 ) {
@@ -3709,7 +3748,7 @@ private fun ProgressBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (legacyBigPicture) 10.dp else NuvioTheme.spacing.md)
+            .height(playbackChromeScale?.let { 18.dp * it } ?: NuvioTheme.spacing.md)
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier
@@ -3822,13 +3861,15 @@ private fun ProgressBar(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (legacyBigPicture) {
+        if (playbackChromeScale != null) {
             BigPictureTimelineTrack(
                 progress = animatedProgress,
                 bufferedProgress = animatedBufferedProgress,
+                chromeScale = playbackChromeScale,
+                focused = isFocused,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(10.dp)
+                    .height(18.dp * playbackChromeScale)
             )
         } else {
             Box(
@@ -3866,22 +3907,20 @@ private fun ProgressBar(
     }
 }
 
-/**
- * Big Picture legacy timeline: an 8 px white track (4 dp) with a 3 x 20 px notch
- * (1.5 x 10 dp). No chapter marks, no focus ring; the notch is the only handle.
- */
 @Composable
 internal fun BigPictureTimelineTrack(
     progress: Float,
     bufferedProgress: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    chromeScale: Float? = null,
+    focused: Boolean = false
 ) {
     Canvas(modifier) {
         val clampedProgress = progress.coerceIn(0f, 1f)
         val clampedBuffered = bufferedProgress.coerceIn(clampedProgress, 1f)
-        val trackHeight = 4.dp.toPx()
-        val notchWidth = 1.5.dp.toPx()
-        val notchHeight = 10.dp.toPx()
+        val trackHeight = (chromeScale?.let { 14.dp * it } ?: 4.dp).toPx()
+        val notchWidth = (chromeScale?.let { 3.dp * it } ?: 1.5.dp).toPx()
+        val notchHeight = (chromeScale?.let { 16.dp * it } ?: 10.dp).toPx()
         val top = (size.height - trackHeight) / 2f
         val radius = trackHeight / 2f
         val trackPath = Path().apply {
@@ -3898,17 +3937,17 @@ internal fun BigPictureTimelineTrack(
         }
         clipPath(trackPath) {
             drawRect(
-                color = Color.White.copy(alpha = 0.24f),
+                color = Color.White.copy(alpha = if (chromeScale != null) 0.28f else 0.24f),
                 topLeft = Offset(0f, top),
                 size = Size(size.width, trackHeight)
             )
             drawRect(
-                color = Color.White.copy(alpha = 0.58f),
+                color = Color.White.copy(alpha = if (chromeScale != null) 0.36f else 0.58f),
                 topLeft = Offset(0f, top),
                 size = Size(size.width * clampedBuffered, trackHeight)
             )
             drawRect(
-                color = Color.White.copy(alpha = 0.94f),
+                color = Color.White.copy(alpha = if (chromeScale == null) 0.94f else if (focused) 0.71f else 0.59f),
                 topLeft = Offset(0f, top),
                 size = Size(size.width * clampedProgress, trackHeight)
             )
@@ -3916,7 +3955,7 @@ internal fun BigPictureTimelineTrack(
         val centerX = (size.width * clampedProgress)
             .coerceIn(notchWidth / 2f, (size.width - notchWidth / 2f).coerceAtLeast(notchWidth / 2f))
         drawRoundRect(
-            color = Color.White,
+            color = Color.White.copy(alpha = if (chromeScale != null && !focused) 0.75f else 1f),
             topLeft = Offset(centerX - notchWidth / 2f, (size.height - notchHeight) / 2f),
             size = Size(notchWidth, notchHeight),
             cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
