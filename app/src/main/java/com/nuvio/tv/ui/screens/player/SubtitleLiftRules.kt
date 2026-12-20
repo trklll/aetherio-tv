@@ -17,6 +17,7 @@ internal fun computeSubtitleLiftPx(
     postPlayClearancePx: Float,
     seekVisible: Boolean,
     seekClearancePx: Float,
+    episodeShelfClearancePx: Float = 0f,
 ): Float {
     if (previewConfiguredPosition) return 0f
     return maxOf(
@@ -28,6 +29,7 @@ internal fun computeSubtitleLiftPx(
         if (skipVisible) skipClearancePx else 0f,
         if (postPlayVisible) postPlayClearancePx else 0f,
         if (seekVisible) seekClearancePx else 0f,
+        episodeShelfClearancePx,
     )
 }
 

@@ -111,6 +111,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1071,6 +1072,7 @@ fun PlayerScreen(
             postPlayRecommendationPlayerWidth >= 0.999f
         var subtitleControlsClearancePx by remember { mutableFloatStateOf(0f) }
         var progressBarSubtitleClearancePx by remember { mutableFloatStateOf(0f) }
+        var episodeShelfHeightPx by remember { mutableFloatStateOf(0f) }
         var controlsTitleRightPx by remember { mutableFloatStateOf(0f) }
         var subtitleTextMetrics by remember { mutableStateOf<SubtitleTextMetrics?>(null) }
         var skipClearancePx by remember { mutableFloatStateOf(0f) }
@@ -1241,7 +1243,12 @@ fun PlayerScreen(
                     postPlayVisible = postPlayOverlayMode != null,
                     postPlayClearancePx = postPlayClearancePx,
                     seekVisible = false,
-                    seekClearancePx = 0f
+                    seekClearancePx = 0f,
+                    episodeShelfClearancePx = if (episodeRowVisible) {
+                        maxOf(fallbackSubtitleLiftPx, episodeShelfHeightPx + subtitleClearanceGapPx)
+                    } else {
+                        0f
+                    }
                 )
                 var subtitleLiftPx by remember { mutableFloatStateOf(0f) }
                 var pendingDropCueVersion by remember { mutableStateOf<Long?>(null) }
@@ -1682,6 +1689,7 @@ fun PlayerScreen(
                         focusTimelineAfterFloatingAction = true
                         viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
                     },
+                    modifier = Modifier.onSizeChanged { episodeShelfHeightPx = it.height.toFloat() },
                 )
             }
         }
@@ -2194,7 +2202,7 @@ private fun MpvPlayerSurface(
     LaunchedEffect(mpvView, subtitleStyle, subtitleLiftPx) {
         val height = mpvView.height
         mpvView.subtitleLiftFraction = if (subtitleLiftPx > 0f && height > 0) {
-            (subtitleLiftPx / height).toDouble()
+            (subtitleLiftPx / height).coerceAtMost(MAX_SUBTITLE_LIFT_FRACTION).toDouble()
         } else {
             0.0
         }
@@ -2490,6 +2498,7 @@ private data class SubtitleAppliedConfig(
 )
 
 private val SUBTITLE_CONTROLS_LIFT = 130.dp
+private const val MAX_SUBTITLE_LIFT_FRACTION = 0.70f
 private val SUBTITLE_CONTROLS_GAP = 8.dp
 private val SUBTITLE_TITLE_MARGIN = 16.dp
 private const val EXO_SUBTITLE_BASE_SP = 24f
@@ -2614,7 +2623,8 @@ private fun PlayerView.subtitleViewportBottomInset(viewport: View, liftPx: Float
     val playerBottom = location[1] + height
     viewport.getLocationInWindow(location)
     val viewportBottom = location[1] + viewport.height - viewport.translationY
-    return (viewportBottom - playerBottom + liftPx).roundToInt().coerceIn(0, viewport.height / 2)
+    val maxLiftPx = (viewport.height * MAX_SUBTITLE_LIFT_FRACTION).roundToInt()
+    return (viewportBottom - playerBottom + liftPx).roundToInt().coerceIn(0, maxLiftPx)
 }
 
 private fun PlayerView.reportSubtitleTextMetrics() {
