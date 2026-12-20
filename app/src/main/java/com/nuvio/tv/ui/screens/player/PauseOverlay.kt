@@ -62,6 +62,7 @@ fun PauseOverlay(
     episodeThumbnailUrl: String?,
     posterUrl: String?,
     description: String?,
+    ageRating: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -121,7 +122,7 @@ fun PauseOverlay(
                 null
             }
             val duration = formatPauseDurationMinutes(durationMinutes)
-            val hasMetadata = genre != null || seasonEpisode != null || duration != null || badges.isNotEmpty()
+            val hasMetadata = ageRating != null || genre != null || seasonEpisode != null || duration != null || badges.isNotEmpty()
 
             Row(
                 modifier = Modifier
@@ -208,6 +209,7 @@ fun PauseOverlay(
                             duration?.let {
                                 PauseMetadataPill(text = it, fontSize = metadataFontSize)
                             }
+                            ageRating?.let { PauseMetadataPill(text = it, fontSize = metadataFontSize) }
                             if (badges.isNotEmpty()) {
                                 PlayerBadges(
                                     badges = badges,

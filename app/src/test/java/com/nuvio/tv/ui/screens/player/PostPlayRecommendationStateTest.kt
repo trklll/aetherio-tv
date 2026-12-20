@@ -211,8 +211,8 @@ class PostPlayRecommendationStateTest {
     }
 
     @Test
-    fun `series use recommendations after an unaired next episode is resolved`() {
-        assertTrue(
+    fun `series hold recommendations when a future episode is listed`() {
+        assertFalse(
             shouldUsePostPlayRecommendation(
                 contentType = "series",
                 isNextEpisodeMetadataResolved = true,

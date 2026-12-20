@@ -840,11 +840,12 @@ class TmdbMetadataService(
         tmdbId: String,
         contentType: ContentType,
         language: String = "en",
-        maxItems: Int = 12
+        maxItems: Int = 12,
+        lightweight: Boolean = false
     ): List<MetaPreview> = withContext(ioDispatcher) {
         val normalizedLanguage = normalizeTmdbLanguage(language)
         val itemLimit = maxItems.coerceAtLeast(1)
-        val cacheKey = "$tmdbId:${contentType.name}:$normalizedLanguage:more_like:$itemLimit"
+        val cacheKey = "$tmdbId:${contentType.name}:$normalizedLanguage:more_like:$itemLimit:$lightweight"
         moreLikeThisCache[cacheKey]?.let { return@withContext it }
 
         val numericId = tmdbId.toIntOrNull() ?: return@withContext emptyList()
@@ -926,7 +927,7 @@ class TmdbMetadataService(
                             ?: return@async null
                         val poster = buildImageUrl(rec.posterPath, size = "w780") ?: return@async null
 
-                        val localizedBackdropPath = runCatching {
+                        val localizedBackdropPath = if (lightweight) null else runCatching {
                             when (recTmdbType) {
                                 "tv" -> tmdbApi.getTvImages(rec.id, TMDB_API_KEY, includeImageLanguage).body()
                                 else -> tmdbApi.getMovieImages(rec.id, TMDB_API_KEY, includeImageLanguage).body()
@@ -942,7 +943,7 @@ class TmdbMetadataService(
 
                         val releaseInfo = if (recTmdbType == "tv") {
                             val startYear = rec.firstAirDate.yearPart()
-                            if (startYear != null) {
+                            if (lightweight) startYear else if (startYear != null) {
                                 val tvDetails = runCatching {
                                     tmdbApi.getTvDetails(rec.id, TMDB_API_KEY, normalizedLanguage).body()
                                 }.getOrNull()
@@ -964,6 +965,7 @@ class TmdbMetadataService(
                             logo = null,
                             description = rec.overview?.takeIf { it.isNotBlank() },
                             releaseInfo = releaseInfo,
+                            released = if (recTmdbType == "tv") rec.firstAirDate else rec.releaseDate,
                             imdbRating = rec.voteAverage?.toFloat(),
                             genres = emptyList(),
                             landscapePoster = backdrop,
@@ -975,6 +977,8 @@ class TmdbMetadataService(
 
             moreLikeThisCache[cacheKey] = items
             items
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.w(TAG, "Failed to fetch recommendations for $tmdbId: ${e.message}")
             emptyList()

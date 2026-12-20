@@ -458,6 +458,23 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private var lastCwEpisodeRefreshMs: Long? = null
+
+    internal fun refreshContinueWatchingEpisodesIfStale() {
+        val now = SystemClock.elapsedRealtime()
+        if (lastCwEpisodeRefreshMs?.let { now - it < 5 * 60_000L } == true) return
+        lastCwEpisodeRefreshMs = now
+        synchronized(cwMetaCache) {
+            cwMetaCache.keys.removeAll { it.startsWith("series:") || it.startsWith("tv:") || it.startsWith("anime:") }
+        }
+        synchronized(cwNextUpResolutionCache) {
+            cwNextUpResolutionCache.clear()
+            cwNextUpNegativeCacheTimestamps.clear()
+        }
+        cwProcessedOlderSeedContentIds.clear()
+        cwPipelineRefreshTrigger.update { it + 1 }
+    }
+
     private fun clearAllCwInMemoryCaches() {
         cwMetaCache.clear()
         cwMetaNegativeCacheTimestamps.clear()

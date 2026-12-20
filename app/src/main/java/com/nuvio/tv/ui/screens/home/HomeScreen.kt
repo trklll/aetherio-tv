@@ -97,6 +97,7 @@ fun HomeScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.beginShuffleHomeVisit()
                 viewModel.refreshHomeCatalogsIfStale()
+                viewModel.refreshContinueWatchingEpisodesIfStale()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

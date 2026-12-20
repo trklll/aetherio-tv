@@ -820,8 +820,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     }
                     val olderSeedContentIds = allSeedContentIds - processedContentIds - cwProcessedOlderSeedContentIds
                     val uncachedOlderSeedIds = olderSeedContentIds.filter { contentId ->
-                        // Skip series validated recently — no new episodes expected within TTL.
-                        if (fullyWatchedSeriesIds.isSeriesValidationFresh(contentId)) return@filter false
                         // Allow series in disk cache to be re-resolved when their
                         // validation TTL has expired — otherwise stale badge flags
                         // (isNewSeasonRelease, isReleaseAlert) never get refreshed and
@@ -1460,7 +1458,8 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
                 }
                 if (cachedValue != null) return@filter true // positive hit — has next-up
                 // Negative hit (no next-up) — skip if TTL is fresh
-                !fullyWatchedSeriesIds.isSeriesValidationFresh(progress.contentId)
+                val cachedAt = cwNextUpNegativeCacheTimestamps[cacheKey]
+                cachedAt == null || SystemClock.elapsedRealtime() - cachedAt >= CW_META_NEGATIVE_CACHE_TTL_MS
             }
             .take(CW_MAX_NEXT_UP_LOOKUPS)
 

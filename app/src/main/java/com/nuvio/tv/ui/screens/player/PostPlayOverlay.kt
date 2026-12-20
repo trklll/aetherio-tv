@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.theme.NuvioMotion
 
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -227,7 +228,7 @@ private fun AutoPlayBody(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (mode.searching) PlayerPlaybackSpinner(15.dp)
+            if (mode.searching) LoadingIndicator(indicatorSize = 15.dp)
             if (statusText != null) NextEpisodeStatusLine(statusText, Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
             if (!mode.searching) {

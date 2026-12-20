@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -24,15 +25,16 @@ private val AppleSpinnerPetalOpacities = floatArrayOf(1f, 0.88f, 0.76f, 0.63f, 0
 @Composable
 fun LoadingIndicator(
     modifier: Modifier = Modifier,
-    color: Color = Color.White
+    color: Color = Color.White,
+    indicatorSize: Dp = NuvioTheme.spacing.xxxl
 ) {
-    val rotation = rememberInfiniteTransition(label = "apple_spinner").animateFloat(
+    val phase = rememberInfiniteTransition(label = "apple_spinner").animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
+        targetValue = AppleSpinnerPetalOpacities.size.toFloat(),
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1050, easing = LinearEasing)
         ),
-        label = "apple_spinner_rotation"
+        label = "apple_spinner_phase"
     )
     Box(
         modifier = modifier,
@@ -40,7 +42,7 @@ fun LoadingIndicator(
     ) {
         Spacer(
             modifier = Modifier
-                .size(NuvioTheme.spacing.xxxl)
+                .size(indicatorSize)
                 .drawWithCache {
                     val spinnerSize = size.minDimension
                     val center = Offset(size.width / 2f, size.height / 2f)
@@ -56,16 +58,17 @@ fun LoadingIndicator(
 
                     onDrawBehind {
                         val spinnerColor = color.takeUnless { it == Color.Unspecified } ?: Color.White
-                        rotate(degrees = rotation.value, pivot = center) {
-                            AppleSpinnerPetalOpacities.forEachIndexed { index, opacity ->
-                                rotate(degrees = 90f - index * 45f, pivot = center) {
-                                    drawRoundRect(
-                                        color = spinnerColor.copy(alpha = opacity),
-                                        topLeft = petalTopLeft,
-                                        size = petalSize,
-                                        cornerRadius = petalCornerRadius
-                                    )
-                                }
+                        val petals = AppleSpinnerPetalOpacities.size
+                        val head = phase.value.toInt() % petals
+                        repeat(petals) { index ->
+                            val opacity = AppleSpinnerPetalOpacities[(head - index + petals) % petals]
+                            rotate(degrees = index * 360f / petals, pivot = center) {
+                                drawRoundRect(
+                                    color = spinnerColor.copy(alpha = opacity),
+                                    topLeft = petalTopLeft,
+                                    size = petalSize,
+                                    cornerRadius = petalCornerRadius
+                                )
                             }
                         }
                     }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +43,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
@@ -67,6 +70,7 @@ internal val EpisodeShelfEasing = CubicBezierEasing(0.22f, 0.72f, 0.23f, 1f)
 internal fun EpisodeRowOverlay(
     uiState: PlayerUiState,
     scale: Float,
+    active: Boolean,
     progressByEpisode: Map<Pair<Int, Int>, WatchProgress>,
     listState: LazyListState,
     onEpisodeSelected: (Video) -> Unit,
@@ -79,7 +83,7 @@ internal fun EpisodeRowOverlay(
         PlayerEpisodeRowPolicy.episodesForSeason(
             PlayerEpisodeRowPolicy.mergeTmdbMetadata(uiState.episodes, uiState.tmdbEpisodeEnrichments),
             selectedSeason,
-        )
+        ).distinctBy(Video::shelfKey)
     }
     val initialEpisode = uiState.currentEpisode.takeIf { selectedSeason == uiState.currentSeason }
     val initialIndex = PlayerEpisodeRowPolicy.initialFocusIndex(episodes, selectedSeason, initialEpisode)
@@ -93,7 +97,11 @@ internal fun EpisodeRowOverlay(
     var horizontalScroll by remember { mutableStateOf<Job?>(null) }
     val inset = layout.mediaDp(80f)
 
-    LaunchedEffect(Unit) { headerRequester.requestFocus() }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { headerRequester.requestFocus() }
+    }
     LaunchedEffect(ids, initialIndex) {
         if (lastFocusedKey == null && initialIndex >= 0) listState.scrollToItem(initialIndex)
     }
@@ -120,7 +128,7 @@ internal fun EpisodeRowOverlay(
             ).padding(top = layout.dp(34)),
         ) {
             Row(
-                modifier = Modifier.padding(start = inset - layout.dp(16), end = inset)
+                modifier = Modifier.padding(start = inset - 16.dp * scale, end = inset)
                     .focusRequester(headerRequester)
                     .onFocusChanged { headerFocused = it.isFocused }
                     .onPreviewKeyEvent { event ->
@@ -138,19 +146,12 @@ internal fun EpisodeRowOverlay(
                         }
                         true
                     }
+                    .focusProperties { canFocus = active }
                     .focusable(),
                 horizontalArrangement = Arrangement.spacedBy(layout.dp(14)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.episodes_panel_title),
-                    style = detailTextStyle(28, 34, FontWeight.SemiBold),
-                    color = if (headerFocused) Color.Black else Color.White,
-                    modifier = Modifier.background(
-                        Color.White.copy(alpha = if (headerFocused) 1f else 0.14f),
-                        CircleShape,
-                    ).padding(horizontal = layout.dp(16), vertical = layout.dp(3)),
-                )
+                EpisodeShelfTitle(scale = scale, focused = headerFocused)
                 if (selectedSeason != null) {
                     Text(
                         stringResource(R.string.episodes_season, selectedSeason),
@@ -202,7 +203,7 @@ internal fun EpisodeRowOverlay(
                                     when (key.keyCode) {
                                         KeyEvent.KEYCODE_DPAD_UP -> {
                                             horizontalScroll?.cancel()
-                                            headerRequester.requestFocus()
+                                            runCatching { headerRequester.requestFocus() }
                                             true
                                         }
                                         KeyEvent.KEYCODE_DPAD_DOWN -> true
@@ -218,6 +219,7 @@ internal fun EpisodeRowOverlay(
                                 },
                                 focusRequester = requesters.getValue(episode.id),
                                 isCurrentEpisode = current,
+                                isFocusEnabled = active,
                                 onFocusChanged = {
                                     focused = it
                                     if (it) lastFocusedKey = episode.shelfKey()
@@ -233,7 +235,7 @@ internal fun EpisodeRowOverlay(
                             ) {
                                 EpisodeDescriptionContent(
                                     episode = episode,
-                                    ageRating = uiState.playbackAgeRating,
+                                    ageRating = uiState.playbackAgeRating ?: "NR",
                                     modifier = Modifier.background(
                                         Color.White.copy(alpha = 0.10f), RoundedCornerShape(layout.dp(16))
                                     ),
@@ -246,4 +248,19 @@ internal fun EpisodeRowOverlay(
             }
         }
     }
+}
+
+@Composable
+internal fun EpisodeShelfTitle(scale: Float, focused: Boolean, modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.episodes_panel_title),
+        style = androidx.tv.material3.MaterialTheme.typography.titleMedium.copy(
+            fontSize = (28 * scale).sp,
+            lineHeight = (34 * scale).sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        color = if (focused) Color.Black else Color.White,
+        modifier = modifier.background(Color.White.copy(alpha = if (focused) 1f else 0.14f), CircleShape)
+            .padding(horizontal = 16.dp * scale, vertical = 3.dp * scale),
+    )
 }

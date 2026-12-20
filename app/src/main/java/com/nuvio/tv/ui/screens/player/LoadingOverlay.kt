@@ -197,17 +197,6 @@ fun LoadingOverlay(
                                 )
                             }
                         }
-                    } else {
-                        Box(
-                            modifier = Modifier.size(180.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PlayerPlaybackSpinner(28.dp)
-                        }
-                    }
-                    if (showLogo && progress == null) {
-                        Spacer(Modifier.height(12.dp))
-                        PlayerPlaybackSpinner(28.dp)
                     }
                 }
 

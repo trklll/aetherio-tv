@@ -86,6 +86,9 @@ internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
     _uiState.update { state ->
         state.copy(
             description = description ?: state.description,
+            playbackAgeRating = state.playbackAgeRating?.takeUnless { it == "NR" }
+                ?: meta.ageRating?.takeIf { it.isNotBlank() }
+                ?: state.playbackAgeRating,
             episodeThumbnailUrl = resolvePlayerLoadingBackdropUrl(currentEpisodeMetadata?.thumbnail, state.episodeThumbnailUrl),
             pauseGenres = state.pauseGenres.ifEmpty {
                 meta.genres.filter(String::isNotBlank)
@@ -93,7 +96,7 @@ internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
             pauseRuntimeMinutes = state.pauseRuntimeMinutes
                 ?: currentEpisodeMetadata?.runtime?.takeIf { it > 0 },
             castMembers = if (meta.castMembers.isNotEmpty()) meta.castMembers else state.castMembers,
-            isNextEpisodeMetadataResolved = true
+            isNextEpisodeMetadataResolved = currentEpisodeMetadata != null
         )
     }
 }
@@ -654,7 +657,7 @@ internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: Strin
         val ageRating = async {
             val settings = tmdbSettingsDataStore.settings.first()
             val sourceRating = cachedMeta?.ageRating?.takeIf { it.isNotBlank() }
-            if (!settings.enabled || !settings.useDetails) return@async sourceRating
+            if (sourceRating != null && (!settings.enabled || !settings.useDetails)) return@async sourceRating
             try {
                 tmdbId.await()?.let { tmdbMetadataService.fetchPlaybackAgeRating(it, type, settings.language) }
                     ?: sourceRating
@@ -704,7 +707,7 @@ internal fun PlayerRuntimeController.fetchParentalGuide(id: String?, type: Strin
         val resolvedAge = ageRating.await()
         ensureActive()
         if (id == contentId && type == contentType && season == currentSeason && episode == currentEpisode) {
-            _uiState.update { it.copy(playbackAgeRating = resolvedAge, parentalWarnings = warnings) }
+            _uiState.update { it.copy(playbackAgeRating = resolvedAge ?: it.playbackAgeRating ?: "NR", parentalWarnings = warnings) }
         }
     }
 }

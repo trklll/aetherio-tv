@@ -274,7 +274,6 @@ fun PlayerScreen(
     var subtitleTimingConsumeNextConfirmKeyUp by remember { mutableStateOf(false) }
     var reportCodeVisible by remember { mutableStateOf(false) }
     var exitDispatched by remember { mutableStateOf(false) }
-    var externalHandoffInProgress by remember { mutableStateOf(false) }
     val autoPlayEnabledForBack = playerBackTreatsSkipAsAutoPlay(
         streamAutoPlayMode = uiState.streamAutoPlayMode,
         preferBingeGroupForNextEpisode = uiState.streamAutoPlayPreferBingeGroupForNextEpisode
@@ -377,7 +376,6 @@ fun PlayerScreen(
     }
 
     val handleBackPress = handleBackPress@{
-        if (externalHandoffInProgress) return@handleBackPress
         if (postPlayRecommendationState.canReturnToPlayer && !uiState.playbackEnded) {
             returnToPlayerFromPostPlay()
             viewModel.hideControls()
@@ -1450,6 +1448,7 @@ fun PlayerScreen(
                 episodeThumbnailUrl = uiState.tmdbEpisodeThumbnailUrl ?: uiState.episodeThumbnailUrl,
                 posterUrl = uiState.tmdbPosterUrl,
                 description = uiState.tmdbDescription ?: uiState.description,
+                ageRating = uiState.playbackAgeRating ?: "NR",
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(2.5f)
@@ -1513,19 +1512,6 @@ fun PlayerScreen(
             torrentBufferingProgress = uiState.torrentBufferingProgress,
             modifier = playerControlsDim
         )
-        if (uiState.playbackEnded && uiState.error == null &&
-            postPlayRecommendationState.isLoadingRecommendation && !postPlayRecommendationState.isVisible
-        ) {
-            Row(
-                modifier = Modifier.align(Alignment.BottomStart).padding(32.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PlayerPlaybackSpinner(18.dp)
-                Text(stringResource(R.string.player_post_play_recommended), color = Color.White)
-            }
-        }
-
         // Error state
         if (uiState.error != null) {
             ErrorOverlay(
@@ -1686,9 +1672,9 @@ fun PlayerScreen(
         AnimatedVisibility(
             visible = episodeRowVisible,
             enter = fadeIn(tween(190)) +
-                slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)),
+                slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
             exit = fadeOut(tween(190)) +
-                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)),
+                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it * 2 / 3 },
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1697,6 +1683,7 @@ fun PlayerScreen(
                 EpisodeRowOverlay(
                     uiState = uiState,
                     scale = episodeRowScale,
+                    active = episodeRowVisible,
                     progressByEpisode = episodeProgress,
                     listState = episodesRowListState,
                     onEpisodeSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it)) },
@@ -1722,7 +1709,6 @@ fun PlayerScreen(
                 },
             modifier = playerControlsDim
         ) {
-            val context = LocalContext.current
             CompositionLocalProvider(
                 LocalPlayerVideoBackdrop provides playerVideoBackdrop
             ) {
@@ -1747,8 +1733,6 @@ fun PlayerScreen(
                     reportCodeVisible = reportCodeVisible,
                     onPlayPause = { viewModel.onEvent(PlayerEvent.OnPlayPause) },
                     onPlayNextEpisode = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
-                    onSeekForward = { viewModel.onEvent(PlayerEvent.OnSeekForward) },
-                    onSeekBackward = { viewModel.onEvent(PlayerEvent.OnSeekBackward) },
                     onSeekTo = { viewModel.onEvent(PlayerEvent.OnSeekTo(it)) },
                     onShowChaptersPanel = { viewModel.onEvent(PlayerEvent.OnShowChaptersPanel) },
                     onShowEpisodesPanel = { viewModel.onEvent(PlayerEvent.OnShowEpisodesPanel) },
@@ -1766,29 +1750,6 @@ fun PlayerScreen(
                             viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
                         }
                     },
-                    onOpenInExternalPlayer = {
-                        if (!externalHandoffInProgress) {
-                            externalHandoffInProgress = true
-                            val timeline = viewModel.playbackTimeline.value
-                            val completed = !timeline.isLive &&
-                                timeline.duration > 0L &&
-                                (timeline.currentPosition.toFloat() / timeline.duration.toFloat()) >= WatchProgress.COMPLETED_THRESHOLD
-                            viewModel.launchInExternalPlayer(context, timeline.currentPosition) { launched ->
-                                externalHandoffInProgress = false
-                                if (launched && !exitDispatched) {
-                                    exitDispatched = true
-                                    val (focusSeason, focusEpisode) = uiState.returnFocusSeasonEpisode(completed)
-                                    currentOnBackPress(
-                                        uiState.currentVideoId,
-                                        focusSeason,
-                                        focusEpisode,
-                                        autoPlayEnabledForBack,
-                                        completed
-                                    )
-                                }
-                            }
-                        }
-                    }.takeUnless { uiState.isServerStream },
                     onShowStreamInfo = {
                         restoreStreamInfoFocus = true
                         viewModel.onEvent(PlayerEvent.OnShowStreamInfo)
@@ -2779,8 +2740,6 @@ private fun PlayerControlsOverlay(
     streamInfoFocusRequester: FocusRequester,
     onPlayPause: () -> Unit,
     onPlayNextEpisode: () -> Unit,
-    onSeekForward: () -> Unit,
-    onSeekBackward: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onShowChaptersPanel: () -> Unit,
     onShowEpisodesPanel: () -> Unit,
@@ -2789,7 +2748,6 @@ private fun PlayerControlsOverlay(
     onSwitchPlayerEngine: () -> Unit,
     onReportPlaybackIssue: () -> Unit,
     onToggleMoreActions: () -> Unit,
-    onOpenInExternalPlayer: (() -> Unit)?,
     onShowStreamInfo: () -> Unit,
     onResetHideTimer: () -> Unit,
     onHideControls: () -> Unit,
@@ -2825,7 +2783,6 @@ private fun PlayerControlsOverlay(
     val timerResetPainter = rememberRawSvgPainter(R.raw.ic_player_timer_reset, targetSize = 24.dp)
     val customSourcePainter = rememberRawSvgPainter(R.raw.ic_player_source, targetSize = 24.dp)
     val customAspectPainter = rememberRawSvgPainter(R.raw.ic_player_aspect_ratio, targetSize = 24.dp)
-    val customEpisodesPainter = rememberRawSvgPainter(R.raw.ic_player_episodes, targetSize = 24.dp)
 
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
@@ -2879,7 +2836,7 @@ private fun PlayerControlsOverlay(
     }
     val episodesLabelFocusRequester = remember { FocusRequester() }
     val moreButtonFocusRequester = remember { FocusRequester() }
-    val menuPlayPauseFocusRequester = remember { FocusRequester() }
+    val menuFirstFocusRequester = remember { FocusRequester() }
     var barHeightPx by remember { mutableFloatStateOf(0f) }
     var actionRowTopInsetPx by remember { mutableFloatStateOf(0f) }
     var moreButtonEndInsetPx by remember { mutableFloatStateOf(0f) }
@@ -2898,7 +2855,7 @@ private fun PlayerControlsOverlay(
     LaunchedEffect(uiState.showMoreDialog) {
         if (uiState.showMoreDialog) {
             delay(120)
-            runCatching { menuPlayPauseFocusRequester.requestFocus() }
+            runCatching { menuFirstFocusRequester.requestFocus() }
         }
     }
 
@@ -3050,6 +3007,36 @@ private fun PlayerControlsOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PlayerContextMenuButton(
+                            kind = PlayerContextMenuKind.Subtitles,
+                            uiState = uiState,
+                            icon = Icons.Default.ClosedCaption,
+                            iconPainter = captionsPainter,
+                            contentDescription = stringResource(R.string.cd_subtitles),
+                            enabled = hasSubtitleControl,
+                            focusRequester = subtitleButtonFocusRequester,
+                            onDown = focusTimeline,
+                            onFocused = onChromeActionFocused,
+                            onEvent = viewModel::onEvent,
+                            barVisible = subtitleReportingActive,
+                            chromeScale = chromeScale
+                        )
+
+                        PlayerContextMenuButton(
+                            kind = PlayerContextMenuKind.Audio,
+                            uiState = uiState,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            iconPainter = audioLinesPainter,
+                            contentDescription = stringResource(R.string.cd_audio_tracks),
+                            enabled = hasAudioControl,
+                            focusRequester = audioButtonFocusRequester,
+                            onDown = focusTimeline,
+                            onFocused = onChromeActionFocused,
+                            onEvent = viewModel::onEvent,
+                            barVisible = subtitleReportingActive,
+                            chromeScale = chromeScale
+                        )
+
+                        PlayerContextMenuButton(
                             kind = PlayerContextMenuKind.Speed,
                             uiState = uiState,
                             icon = Icons.Default.Speed,
@@ -3091,36 +3078,6 @@ private fun PlayerControlsOverlay(
                             buttonSize = chromeButtonSize,
                             iconSize = chromeIconSize,
                             brightFocus = true
-                        )
-
-                        PlayerContextMenuButton(
-                            kind = PlayerContextMenuKind.Subtitles,
-                            uiState = uiState,
-                            icon = Icons.Default.ClosedCaption,
-                            iconPainter = captionsPainter,
-                            contentDescription = stringResource(R.string.cd_subtitles),
-                            enabled = hasSubtitleControl,
-                            focusRequester = subtitleButtonFocusRequester,
-                            onDown = focusTimeline,
-                            onFocused = onChromeActionFocused,
-                            onEvent = viewModel::onEvent,
-                            barVisible = subtitleReportingActive,
-                            chromeScale = chromeScale
-                        )
-
-                        PlayerContextMenuButton(
-                            kind = PlayerContextMenuKind.Audio,
-                            uiState = uiState,
-                            icon = Icons.AutoMirrored.Filled.VolumeUp,
-                            iconPainter = audioLinesPainter,
-                            contentDescription = stringResource(R.string.cd_audio_tracks),
-                            enabled = hasAudioControl,
-                            focusRequester = audioButtonFocusRequester,
-                            onDown = focusTimeline,
-                            onFocused = onChromeActionFocused,
-                            onEvent = viewModel::onEvent,
-                            barVisible = subtitleReportingActive,
-                            chromeScale = chromeScale
                         )
                     }
                 }
@@ -3211,16 +3168,14 @@ private fun PlayerControlsOverlay(
                             color = Color.White.copy(alpha = 0.62f),
                             maxLines = 1
                         )
-                        if (uiState.isBuffering) PlayerPlaybackSpinner(28.dp * chromeScale)
+                        if (uiState.isBuffering) LoadingIndicator(indicatorSize = 28.dp * chromeScale)
                     }
                 }
 
                 if (hasEpisodeContext) {
-                    Text(
-                        text = stringResource(R.string.cd_episodes),
-                        style = eyebrowStyle.copy(fontSize = (27 * chromeScale).sp, fontWeight = FontWeight.SemiBold),
-                        color = if (episodeLabelFocused) Color.White else Color.White.copy(alpha = 0.72f),
-                        maxLines = 1,
+                    EpisodeShelfTitle(
+                        scale = glassScale,
+                        focused = episodeLabelFocused,
                         modifier = Modifier
                             .padding(top = 8.8.dp, bottom = 4.dp)
                             .focusRequester(episodesLabelFocusRequester)
@@ -3283,52 +3238,12 @@ private fun PlayerControlsOverlay(
                     horizontalArrangement = Arrangement.spacedBy(12.dp * chromeScale),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ControlButton(
-                        icon = if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        iconPainter = if (uiState.isPlaying) customPausePainter else customPlayPainter,
-                        contentDescription = if (uiState.isPlaying) {
-                            stringResource(R.string.cd_pause)
-                        } else {
-                            stringResource(R.string.cd_play)
-                        },
-                        onClick = onPlayPause,
-                        focusRequester = menuPlayPauseFocusRequester,
-                        onDownKey = focusMoreButton,
-                        onFocused = onResetHideTimer,
-                        legacyChrome = true,
-                        buttonSize = chromeButtonSize,
-                        iconSize = chromeIconSize
-                    )
-
-                    ControlButton(
-                        icon = Icons.Default.Replay10,
-                        contentDescription = stringResource(R.string.cd_seek_back_10),
-                        onClick = onSeekBackward,
-                        enabled = !isLivePlayback,
-                        onDownKey = focusMoreButton,
-                        onFocused = onResetHideTimer,
-                        legacyChrome = true,
-                        buttonSize = chromeButtonSize,
-                        iconSize = chromeIconSize
-                    )
-
-                    ControlButton(
-                        icon = Icons.Default.Forward10,
-                        contentDescription = stringResource(R.string.cd_seek_forward_10),
-                        onClick = onSeekForward,
-                        enabled = !isLivePlayback,
-                        onDownKey = focusMoreButton,
-                        onFocused = onResetHideTimer,
-                        legacyChrome = true,
-                        buttonSize = chromeButtonSize,
-                        iconSize = chromeIconSize
-                    )
-
                     if (showNextEpisodeButton) {
                         ControlButton(
                             icon = Icons.Default.SkipNext,
                             contentDescription = stringResource(R.string.next_episode_label),
                             onClick = onPlayNextEpisode,
+                            focusRequester = menuFirstFocusRequester,
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
@@ -3342,20 +3257,7 @@ private fun PlayerControlsOverlay(
                             icon = Icons.AutoMirrored.Filled.Toc,
                             contentDescription = stringResource(R.string.player_chapters),
                             onClick = onShowChaptersPanel,
-                            onDownKey = focusMoreButton,
-                            onFocused = onResetHideTimer,
-                            legacyChrome = true,
-                            buttonSize = chromeButtonSize,
-                            iconSize = chromeIconSize
-                        )
-                    }
-
-                    if (hasEpisodeContext) {
-                        ControlButton(
-                            icon = Icons.AutoMirrored.Filled.List,
-                            iconPainter = customEpisodesPainter,
-                            contentDescription = stringResource(R.string.cd_episodes),
-                            onClick = onShowEpisodesPanel,
+                            focusRequester = menuFirstFocusRequester.takeUnless { showNextEpisodeButton },
                             onDownKey = focusMoreButton,
                             onFocused = onResetHideTimer,
                             legacyChrome = true,
@@ -3369,6 +3271,9 @@ private fun PlayerControlsOverlay(
                         iconPainter = customSourcePainter,
                         contentDescription = stringResource(R.string.cd_sources),
                         onClick = onShowSourcesPanel,
+                        focusRequester = menuFirstFocusRequester.takeUnless {
+                            showNextEpisodeButton || uiState.chapters.isNotEmpty() && !isLivePlayback
+                        },
                         onDownKey = focusMoreButton,
                         onFocused = onResetHideTimer,
                         legacyChrome = true,
@@ -3427,18 +3332,6 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    onOpenInExternalPlayer?.let { openInExternalPlayer ->
-                        ControlButton(
-                            icon = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = stringResource(R.string.cd_open_external_player),
-                            onClick = openInExternalPlayer,
-                            onDownKey = focusMoreButton,
-                            onFocused = onResetHideTimer,
-                            legacyChrome = true,
-                            buttonSize = chromeButtonSize,
-                            iconSize = chromeIconSize
-                        )
-                    }
                 }
             }
         }
@@ -3503,7 +3396,7 @@ internal fun BigPictureTimelineTimes(
                 if (statusSize > 0.dp && (buffering || seekForward != null || paused)) {
                     Spacer(Modifier.width(statusSize * 0.4f))
                     when {
-                        buffering -> PlayerPlaybackSpinner(statusSize)
+                        buffering -> LoadingIndicator(indicatorSize = statusSize)
                         seekForward != null -> Icon(
                             if (seekForward) Icons.Default.FastForward else Icons.Default.FastRewind,
                             contentDescription = null,
@@ -4936,7 +4829,7 @@ private fun PlayerBufferingIndicator(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    PlayerPlaybackSpinner(28.dp)
+                    LoadingIndicator(indicatorSize = 28.dp)
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
                     Text(
                         text = torrentBufferingMessage,
@@ -4967,7 +4860,7 @@ private fun PlayerBufferingIndicator(
                     }
                 }
             } else {
-                PlayerPlaybackSpinner(28.dp)
+                LoadingIndicator(indicatorSize = 28.dp)
             }
         }
     }
