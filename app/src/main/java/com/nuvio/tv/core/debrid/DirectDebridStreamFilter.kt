@@ -282,7 +282,7 @@ object DirectDebridStreamFilter {
         )
     }
 
-    private fun streamResolution(vararg values: String?): DebridStreamResolution {
+    internal fun streamResolution(vararg values: String?): DebridStreamResolution {
         return values.firstNotNullOfOrNull { resolutionValue(it) } ?: DebridStreamResolution.UNKNOWN
     }
 
@@ -291,7 +291,7 @@ object DirectDebridStreamFilter {
         return resolutionTokens.firstOrNull { (regex, _) -> regex.containsMatchIn(normalized) }?.second
     }
 
-    private fun streamQuality(parsedQuality: String?, searchText: String): DebridStreamQuality {
+    internal fun streamQuality(parsedQuality: String?, searchText: String): DebridStreamQuality {
         val text = listOfNotNull(parsedQuality, searchText).joinToString(" ").lowercase()
         return when {
             text.contains("remux") -> DebridStreamQuality.BLURAY_REMUX

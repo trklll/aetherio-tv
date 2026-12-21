@@ -522,7 +522,8 @@ class PlayerRuntimeController(
     internal var metaFetchJob: Job? = null
     internal var nextEpisodeVideo: Video? = null
     internal var nextEpisodePreloadJob: Job? = null
-    internal var nextEpisodePreloadTriggered: Boolean = false
+    internal var nextEpisodePreloadKey: String? = null
+    internal var nextEpisodePreloadStartedAtMs = 0L
     internal var userPausedManually = false
     internal var episodePanelPauseOwned = false
 

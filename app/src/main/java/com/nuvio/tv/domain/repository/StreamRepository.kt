@@ -26,7 +26,8 @@ interface StreamRepository {
         forceRefresh: Boolean = false,
         priorityBingeGroup: String? = null,
         preferredPluginOnly: Boolean = false,
-        continuePluginOnly: Boolean = false
+        continuePluginOnly: Boolean = false,
+        allowPluginSearchDuringPlayback: Boolean = false
     ): Flow<NetworkResult<List<AddonStreams>>>
 
     /**

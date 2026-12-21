@@ -470,6 +470,9 @@ internal fun PlayerRuntimeController.resetPostPlayOverlayState(clearEpisode: Boo
 internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionMs: Long, durationMs: Long) {
     if (_playbackTimeline.value.isLive) return
     if (!hasRenderedFirstFrame) return
+    if (preloadNextEpisodeSourcesSetting) {
+        preloadNextEpisodeSources(refreshIfStale = false)
+    }
     // Match Big Picture's minimum duration; transient player readings can drop.
     val effectiveDurationEarly = maxOf(durationMs, lastKnownDuration)
     if (effectiveDurationEarly < 60_000L || positionMs <= 0L) return
@@ -503,8 +506,7 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
 
     val effectiveDuration = effectiveDurationEarly
 
-    // Preload: start fetching sources for next episode before the button appears.
-    if (preloadNextEpisodeSourcesSetting && !nextEpisodePreloadTriggered && state.nextEpisode != null) {
+    if (preloadNextEpisodeSourcesSetting) {
         val preloadLeadMs = maxOf(streamAutoPlayTimeoutSecondsSetting.toLong() * 1_000L, 10_000L)
             .coerceAtMost(30_000L)
         val shouldPreloadByCard = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
@@ -518,7 +520,7 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         val shouldPreloadByEnd = effectiveDuration > 0L &&
             (effectiveDuration - positionMs) <= preloadLeadMs
         if (shouldPreloadByCard || shouldPreloadByEnd) {
-            preloadNextEpisodeSources()
+            preloadNextEpisodeSources(refreshIfStale = true)
         }
     }
 

@@ -435,6 +435,53 @@ class StreamAutoPlaySelectorTest {
     }
 
     @Test
+    fun `early binge match prefers the current audio when the group has several streams`() {
+        val english = stream(addonName = "Own addon", name = "English", bingeGroup = "group")
+            .copy(languages = listOf("en"))
+        val spanish = english.copy(name = "Español", languages = listOf("es-419"))
+
+        assertEquals(
+            spanish,
+            StreamAutoPlaySelector.selectEarlyBingeGroupMatch(listOf(english, spanish), "group", listOf("es-419"))
+        )
+    }
+
+    @Test
+    fun `next episode prefers matching audio quality and release across addons`() {
+        val low = stream("Own addon", name = "720p WEB-DL", url = "https://example.com/low.mkv", languages = listOf("es-419"))
+        val english = stream("Own addon", name = "1080p WEB-DL", url = "https://example.com/en.mkv", languages = listOf("en"))
+        val otherRelease = stream("Other addon", name = "1080p WEB-DL", url = "https://example.com/other.mkv", languages = listOf("es-419"))
+        val matchingRelease = stream(
+            "Third addon",
+            url = "https://example.com/match.mkv",
+            filename = "Show.S01E02.1080p.WEB-DL-Team.mkv",
+            languages = listOf("es-419")
+        )
+        val preference = StreamAutoPlaySelector.NextEpisodePreference(
+            expectedNames = listOf("Show.S01E02.1080p.WEB-DL-Team.mkv"),
+            previousStreamLabel = "Show.S01E01.1080p.WEB-DL-Team.mkv",
+            videoWidth = 1920,
+            selectedAudioLanguage = "es-419",
+            bingeGroup = null
+        )
+
+        val ranked = StreamAutoPlaySelector.rankNextEpisodeStreams(
+            streams = listOf(low, english, otherRelease, matchingRelease),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("Own addon", "Other addon", "Third addon"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredLanguages = StreamAutoPlaySelector.PreferredLanguages(emptyList(), emptyList()),
+            preference = preference,
+            bingeGroupOnly = false
+        )
+
+        assertEquals(listOf(matchingRelease, otherRelease, low), ranked)
+    }
+
+    @Test
     fun `first stream skips checking and not cached local debrid streams`() {
         val checking = stream(
             addonName = "AddonA",

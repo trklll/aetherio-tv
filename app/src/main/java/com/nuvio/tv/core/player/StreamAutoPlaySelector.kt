@@ -9,13 +9,24 @@ import com.nuvio.tv.data.local.StreamAutoPlaySource
 import com.nuvio.tv.data.local.SUBTITLE_LANGUAGE_FORCED
 import com.nuvio.tv.domain.model.AddonStreams
 import com.nuvio.tv.domain.model.DebridSettings
+import com.nuvio.tv.domain.model.DebridStreamQuality
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamDebridCacheState
 import java.util.Locale
+import kotlin.math.abs
 import com.nuvio.tv.domain.model.indexOfPluginBingeMatch
 import com.nuvio.tv.domain.model.scraperIdFromPluginBingeGroup
 
 object StreamAutoPlaySelector {
+    internal data class NextEpisodePreference(
+        val expectedNames: List<String>,
+        val nextEpisodeTitle: String? = null,
+        val previousStreamLabel: String,
+        val videoWidth: Int?,
+        val selectedAudioLanguage: String?,
+        val bingeGroup: String?
+    )
+
     data class PreferredLanguages(
         val audio: List<String>,
         val subtitles: List<String>
@@ -149,9 +160,14 @@ object StreamAutoPlaySelector {
      * required to be playable yet. Plugin groups fall back to identity tokens, and
      * that fallback only considers streams that are already playable.
      */
-    fun selectEarlyBingeGroupMatch(streams: List<Stream>, targetBingeGroup: String): Stream? {
+    fun selectEarlyBingeGroupMatch(
+        streams: List<Stream>,
+        targetBingeGroup: String,
+        preferredAudioLanguages: List<String> = emptyList()
+    ): Stream? {
         if (targetBingeGroup.isBlank()) return null
         val visible = streams.filter { !it.isExternal() }
+            .preferredLanguageFirst(preferredAudioLanguages, emptyList())
         val exact = visible.firstOrNull { it.behaviorHints?.bingeGroup == targetBingeGroup }
         if (exact != null) return exact
         if (scraperIdFromPluginBingeGroup(targetBingeGroup) == null) return null
@@ -174,6 +190,46 @@ object StreamAutoPlaySelector {
     ): Stream? {
         if (streams.isEmpty()) return null
 
+        val targetBingeGroup = preferredBingeGroup?.trim().orEmpty()
+        if (preferBingeGroupInSelection && targetBingeGroup.isNotEmpty()) {
+            val bingeGroupMatch = selectBingeGroupMatch(
+                streams.preferredLanguageFirst(preferredAudioLanguages, preferredSubtitleLanguages),
+                targetBingeGroup
+            )
+            if (bingeGroupMatch != null) return bingeGroupMatch
+        }
+        if (bingeGroupOnly) return null
+
+        return autoPlayCandidates(streams, mode, regexPattern, source, installedAddonNames, selectedAddons, selectedPlugins)
+            .preferredLanguageFirst(preferredAudioLanguages, preferredSubtitleLanguages)
+            .firstOrNull()
+    }
+
+    private fun autoPlayCandidates(
+        streams: List<Stream>,
+        mode: StreamAutoPlayMode,
+        regexPattern: String,
+        source: StreamAutoPlaySource,
+        installedAddonNames: Set<String>,
+        selectedAddons: Set<String>,
+        selectedPlugins: Set<String>
+    ): List<Stream> {
+        if (mode == StreamAutoPlayMode.MANUAL) return emptyList()
+        val candidates = allowedStreams(streams, source, installedAddonNames, selectedAddons, selectedPlugins)
+        return when (mode) {
+            StreamAutoPlayMode.MANUAL -> emptyList()
+            StreamAutoPlayMode.FIRST_STREAM -> candidates.filter(::isPlayable)
+            StreamAutoPlayMode.REGEX_MATCH -> regexCandidates(candidates, regexPattern)
+        }
+    }
+
+    private fun allowedStreams(
+        streams: List<Stream>,
+        source: StreamAutoPlaySource,
+        installedAddonNames: Set<String>,
+        selectedAddons: Set<String>,
+        selectedPlugins: Set<String>
+    ): List<Stream> {
         val effectiveSource = if (!AppFeaturePolicy.pluginsEnabled && source == StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
             StreamAutoPlaySource.INSTALLED_ADDONS_ONLY
         } else {
@@ -185,7 +241,7 @@ object StreamAutoPlaySelector {
             StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> streams.filter { it.serverTarget != null || it.addonName in installedAddonNames }
             StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> streams.filter { it.addonName !in installedAddonNames }
         }
-        val candidateStreams = sourceScopedStreams.filter { stream ->
+        return sourceScopedStreams.filter { stream ->
             val isAddonStream = stream.addonName in installedAddonNames
             if (stream.serverTarget != null) {
                 true
@@ -195,83 +251,163 @@ object StreamAutoPlaySelector {
                 selectedPlugins.isEmpty() || stream.addonName in selectedPlugins
             }
         }
-        // Binge group matching takes priority over mode and source filters — even in MANUAL mode,
-        // a persisted binge group should auto-play without showing the picker.
-        // Search ALL streams, not just candidateStreams, since binge group reuse should
-        // not be limited by autoplay source/addon selection filters. An installed-addons-only
-        // filter would otherwise drop a plugin result set and open the sidebar.
-        val targetBingeGroup = preferredBingeGroup?.trim().orEmpty()
-        if (preferBingeGroupInSelection && targetBingeGroup.isNotEmpty()) {
-            val bingeGroupMatch = selectBingeGroupMatch(streams, targetBingeGroup)
-            if (bingeGroupMatch != null) return bingeGroupMatch
-            // When bingeGroupOnly is set (MANUAL mode with only binge-group
-            // preference enabled), don't fall back to a non-matching stream —
-            // return null so the caller shows the stream picker instead.
-            if (bingeGroupOnly) return null
-        }
+    }
 
-        if (bingeGroupOnly) return null
+    private fun regexCandidates(streams: List<Stream>, regexPattern: String): List<Stream> {
+        val pattern = regexPattern.trim()
 
-        if (candidateStreams.isEmpty()) return null
+        // Try to compile the user regex
+        val userRegex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull()
+        if (userRegex == null) return emptyList()
 
-        if (mode == StreamAutoPlayMode.MANUAL) return null
+        // Auto-extract exclusion patterns from negative lookaheads
+        val exclusionMatches = Regex("\\(\\?![^)]*?\\(([^)]+)\\)").findAll(pattern)
 
-        return when (mode) {
-            StreamAutoPlayMode.MANUAL -> null
-            StreamAutoPlayMode.FIRST_STREAM -> candidateStreams
-                .filter(::isPlayable)
-                .preferredLanguageFirst(preferredAudioLanguages, preferredSubtitleLanguages)
-                .firstOrNull()
-            StreamAutoPlayMode.REGEX_MATCH -> {
-                val pattern = regexPattern.trim()
+        val exclusionWords = exclusionMatches
+            .flatMap { match -> match.groupValues[1].split("|") }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .toList()
 
-                // Try to compile the user regex
-                val userRegex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull()
-                if (userRegex == null) return null
+        val excludeRegex = if (exclusionWords.isNotEmpty()) {
+            Regex("\\b(${exclusionWords.joinToString("|")})\\b", RegexOption.IGNORE_CASE)
+        } else null
 
-                // Auto-extract exclusion patterns from negative lookaheads
-                val exclusionMatches = Regex("\\(\\?![^)]*?\\(([^)]+)\\)").findAll(pattern)
+        return streams.filter { stream ->
+            if (!isPlayable(stream)) return@filter false
 
-                val exclusionWords = exclusionMatches
-                    .flatMap { match -> match.groupValues[1].split("|") }
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .toList()
-
-                val excludeRegex = if (exclusionWords.isNotEmpty()) {
-                    Regex("\\b(${exclusionWords.joinToString("|")})\\b", RegexOption.IGNORE_CASE)
-                } else null
-
-                // 1. Build list of ALL regex‑matching streams
-                val matchingStreams = candidateStreams.filter { stream ->
-                    if (!isPlayable(stream)) return@filter false
-
-                    val searchableText = buildString {
-                        append(stream.addonName).append(' ')
-                        append(stream.name.orEmpty()).append(' ')
-                        append(stream.title.orEmpty()).append(' ')
-                        append(stream.description.orEmpty()).append(' ')
-                        append(stream.getStreamUrl().orEmpty())
-                        if (stream.isTorrent()) append(' ').append(stream.infoHash.orEmpty())
-                    }
-
-                    // Must match include pattern
-                    if (!userRegex.containsMatchIn(searchableText)) return@filter false
-
-                    // Must NOT match exclusion pattern
-                    if (excludeRegex != null && excludeRegex.containsMatchIn(searchableText)) {
-                        return@filter false
-                    }
-
-                    true
-                }
-
-                if (matchingStreams.isEmpty()) return null
-                matchingStreams.preferredLanguageFirst(preferredAudioLanguages, preferredSubtitleLanguages)
-                    .firstOrNull()
+            val searchableText = buildString {
+                append(stream.addonName).append(' ')
+                append(stream.name.orEmpty()).append(' ')
+                append(stream.title.orEmpty()).append(' ')
+                append(stream.description.orEmpty()).append(' ')
+                append(stream.getStreamUrl().orEmpty())
+                if (stream.isTorrent()) append(' ').append(stream.infoHash.orEmpty())
             }
 
+            // Must match include pattern
+            if (!userRegex.containsMatchIn(searchableText)) return@filter false
+
+            // Must NOT match exclusion pattern
+            if (excludeRegex != null && excludeRegex.containsMatchIn(searchableText)) {
+                return@filter false
+            }
+
+            true
         }
+    }
+
+    internal fun rankNextEpisodeStreams(
+        streams: List<Stream>,
+        mode: StreamAutoPlayMode,
+        regexPattern: String,
+        source: StreamAutoPlaySource,
+        installedAddonNames: Set<String>,
+        selectedAddons: Set<String>,
+        selectedPlugins: Set<String>,
+        preferredLanguages: PreferredLanguages,
+        preference: NextEpisodePreference,
+        bingeGroupOnly: Boolean
+    ): List<Stream> {
+        val candidates = autoPlayCandidates(streams, mode, regexPattern, source, installedAddonNames, selectedAddons, selectedPlugins)
+        val group = preference.bingeGroup.orEmpty()
+        val groupMatch = selectBingeGroupMatch(candidates, group)
+        val selectedAudio = normalizeLanguageCode(preference.selectedAudioLanguage)
+            ?.takeUnless { it in setOf("und", "mul", "zxx", "unknown") }
+        val preferredAudio = selectedAudio ?: preferredLanguages.audio.firstOrNull()
+        val targetResolution = DirectDebridStreamFilter.streamResolution(preference.previousStreamLabel).value
+            .takeIf { it > 0 } ?: resolutionForWidth(preference.videoWidth)
+        val targetQuality = DirectDebridStreamFilter.streamQuality(null, preference.previousStreamLabel)
+        val expectedNames = preference.expectedNames.mapTo(mutableSetOf(), ::releaseNameKey)
+        val nextTitle = preference.nextEpisodeTitle?.let(::releaseNameKey)?.takeIf { it.length >= 6 }
+        val debridSettings = DebridSettings()
+
+        return candidates.mapNotNull { stream ->
+            val matchesGroup = group.isNotBlank() &&
+                (stream.behaviorHints?.bingeGroup == group || stream == groupMatch)
+            if (bingeGroupOnly && !matchesGroup) return@mapNotNull null
+            val facts = DirectDebridStreamFilter.facts(stream, debridSettings)
+            val declaredAudio = declaredAudioLanguages(stream)
+            val audio = declaredAudio.ifEmpty { facts.languages.mapNotNull { normalizeLanguageCode(it.code) } }
+            val audioRank = audioContinuityRank(audio, preferredAudio)
+            if (selectedAudio != null && audioRank == 3) return@mapNotNull null
+
+            val candidateNames = listOfNotNull(
+                stream.behaviorHints?.filename, stream.clientResolve?.stream?.raw?.filename,
+                stream.title, stream.name
+            )
+            val matchesName = candidateNames.any { releaseNameKey(it) in expectedNames }
+            if (selectedAudio != null && audioRank == 2 && !matchesName && !matchesGroup) return@mapNotNull null
+            val resolution = facts.resolution.value.takeIf { it > 0 }
+                ?: DirectDebridStreamFilter.streamResolution(*candidateNames.toTypedArray()).value
+            val quality = facts.quality.takeUnless { it == DebridStreamQuality.UNKNOWN }
+                ?: DirectDebridStreamFilter.streamQuality(null, candidateNames.joinToString(" "))
+            RankedNextEpisodeStream(
+                stream = stream,
+                audioRank = audioRank,
+                languageScore = preferredLanguageScore(stream, preferredLanguages.audio, preferredLanguages.subtitles, audio),
+                matchesName = matchesName,
+                matchesTitle = nextTitle != null && candidateNames.any { releaseNameKey(it).contains(nextTitle) },
+                resolutionDistance = when {
+                    targetResolution == 0 -> -resolution
+                    resolution == 0 -> Int.MAX_VALUE
+                    else -> abs(resolution - targetResolution)
+                },
+                exceedsResolution = targetResolution > 0 && resolution > targetResolution,
+                matchesQuality = targetQuality != DebridStreamQuality.UNKNOWN && quality == targetQuality,
+                qualityRank = quality.ordinal,
+                matchesGroup = matchesGroup
+            )
+        }.sortedWith(
+            compareBy<RankedNextEpisodeStream> { it.audioRank }
+                .thenBy { it.languageScore }
+                .thenBy { it.resolutionDistance }
+                .thenBy { it.exceedsResolution }
+                .thenByDescending { it.matchesQuality }
+                .thenByDescending { it.matchesName }
+                .thenByDescending { it.matchesTitle }
+                .thenBy { it.qualityRank }
+                .thenByDescending { it.matchesGroup }
+        ).map { it.stream }
+    }
+
+    private data class RankedNextEpisodeStream(
+        val stream: Stream,
+        val audioRank: Int,
+        val languageScore: LanguageScore,
+        val matchesName: Boolean,
+        val matchesTitle: Boolean,
+        val resolutionDistance: Int,
+        val exceedsResolution: Boolean,
+        val matchesQuality: Boolean,
+        val qualityRank: Int,
+        val matchesGroup: Boolean
+    )
+
+    private val releaseNameSeparators = Regex("[^\\p{L}\\p{N}]+")
+    private val videoExtension = Regex("\\.(mkv|mp4|avi|webm|ts|mov)$", RegexOption.IGNORE_CASE)
+
+    private fun releaseNameKey(value: String): String = value.lineSequence().firstOrNull().orEmpty()
+        .substringAfterLast('/').substringAfterLast('\\').trim()
+        .replace(videoExtension, "").replace(releaseNameSeparators, "").lowercase(Locale.ROOT)
+
+    private fun audioContinuityRank(languages: List<String>, preferred: String?): Int = when {
+        preferred == null || preferred in languages -> 0
+        languages.any { available ->
+            available.substringBefore('-') == preferred.substringBefore('-') &&
+                ('-' !in available || '-' !in preferred || !preferred.startsWith("es-"))
+        } -> 1
+        languages.isEmpty() -> 2
+        else -> 3
+    }
+
+    private fun resolutionForWidth(width: Int?): Int = when {
+        width == null || width <= 0 -> 0
+        width >= 3600 -> 2160
+        width >= 2400 -> 1440
+        width >= 1700 -> 1080
+        width >= 1100 -> 720
+        else -> 480
     }
 
     private fun List<Stream>.preferredLanguageFirst(
@@ -300,18 +436,13 @@ object StreamAutoPlaySelector {
     private fun preferredLanguageScore(
         stream: Stream,
         preferredAudioLanguages: List<String>,
-        preferredSubtitleLanguages: List<String>
+        preferredSubtitleLanguages: List<String>,
+        knownAudioLanguages: List<String>? = null
     ): LanguageScore {
-        val parsedLanguages = stream.clientResolve?.stream?.raw?.parsed?.languages.orEmpty()
-        val declaredAudioLanguages = (stream.languages.orEmpty() + parsedLanguages)
-            .mapNotNull(::normalizeLanguageCode)
-            .distinct()
         // Structured language metadata may preserve a region (e.g. es-419). The release-name
         // classifier intentionally reduces that to a base language, so only use it when the
         // stream has no usable structured language metadata.
-        val audioLanguages = if (declaredAudioLanguages.isNotEmpty()) {
-            declaredAudioLanguages
-        } else {
+        val audioLanguages = knownAudioLanguages ?: declaredAudioLanguages(stream).ifEmpty {
             DirectDebridStreamFilter.facts(stream, DebridSettings()).languages
                 .mapNotNull { normalizeLanguageCode(it.code) }
                 .distinct()
@@ -327,6 +458,12 @@ object StreamAutoPlaySelector {
             mediaTypeOrder = Int.MAX_VALUE
         )
     }
+
+    private fun declaredAudioLanguages(stream: Stream): List<String> =
+        (stream.languages.orEmpty() + stream.clientResolve?.stream?.raw?.parsed?.languages.orEmpty())
+            .mapNotNull(::normalizeLanguageCode)
+            .filterNot { it in setOf("und", "mul", "zxx", "unknown") }
+            .distinct()
 
     private fun MutableList<LanguageScore>.addLanguageScores(
         availableLanguages: List<String>,

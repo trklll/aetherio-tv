@@ -114,7 +114,8 @@ class StreamRepositoryImpl @Inject constructor(
         forceRefresh: Boolean,
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
-        continuePluginOnly: Boolean
+        continuePluginOnly: Boolean,
+        allowPluginSearchDuringPlayback: Boolean
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
         val sourceConfiguration = captureSourceConfiguration()
         val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
@@ -151,7 +152,8 @@ class StreamRepositoryImpl @Inject constructor(
                     },
                     priorityBingeGroup = priorityBingeGroup,
                     preferredPluginOnly = preferredPluginOnly,
-                    continuePluginOnly = continuePluginOnly
+                    continuePluginOnly = continuePluginOnly,
+                    allowPluginSearchDuringPlayback = allowPluginSearchDuringPlayback
                 )
             }
         )
@@ -248,11 +250,15 @@ class StreamRepositoryImpl @Inject constructor(
         serverSources: List<ServerStreamSource>,
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
-        continuePluginOnly: Boolean
+        continuePluginOnly: Boolean,
+        allowPluginSearchDuringPlayback: Boolean
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
         emit(NetworkResult.Loading)
 
         try {
+            val pluginSearchPaused = if (allowPluginSearchDuringPlayback) {
+                kotlinx.coroutines.flow.flowOf(false)
+            } else localPluginSearchPaused
             // A series started from a plugin keeps the next episode on that plugin.
             // Addon and server results are what the prefetch was selecting instead.
             val streamAddons = if (continuePluginOnly) {
@@ -347,7 +353,7 @@ class StreamRepositoryImpl @Inject constructor(
                             videoId, season ?: episodeIdParts?.get(1)?.toIntOrNull(),
                             episode ?: episodeIdParts?.get(2)?.toIntOrNull()
                         )
-                        localPluginSearchPaused.transformLatest { paused ->
+                        pluginSearchPaused.transformLatest { paused ->
                             if (!paused) {
                                 providerHubScripts.search(
                                     type, videoId, scriptSeason, scriptEpisode,
@@ -425,7 +431,7 @@ class StreamRepositoryImpl @Inject constructor(
                             // plugin work. The next-episode scraper has to keep running.
                             runPlugins()
                         } else {
-                            localPluginSearchPaused
+                            pluginSearchPaused
                                 .transformLatest { paused ->
                                     if (!paused) {
                                         runPlugins()
