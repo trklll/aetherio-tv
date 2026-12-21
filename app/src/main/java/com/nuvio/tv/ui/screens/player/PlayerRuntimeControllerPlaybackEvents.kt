@@ -1951,14 +1951,6 @@ fun PlayerRuntimeController.onEvent(
         PlayerEvent.OnPlayNextEpisode -> {
             playNextEpisode(userInitiated = true)
         }
-        PlayerEvent.OnAutoPlayNextEpisodePrompt -> {
-            val prompt = _uiState.value.postPlayMode as? PostPlayMode.AutoPlay
-            if (streamAutoPlayNextEpisodeEnabledSetting && prompt != null &&
-                !prompt.searching && prompt.countdownSec == null
-            ) {
-                playNextEpisode()
-            }
-        }
         PlayerEvent.OnDismissNextEpisodeCard -> {
             nextEpisodeAutoPlayJob?.cancel()
             nextEpisodeAutoPlayJob = null

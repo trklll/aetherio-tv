@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import android.view.KeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -35,11 +37,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -116,20 +120,21 @@ internal fun NextEpisodePrompt(
     scale: Float,
     focusRequester: FocusRequester,
     onPlay: () -> Unit,
-    onAutoPlay: () -> Unit,
     onCancel: () -> Unit,
     onControls: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cancelRequester = remember { FocusRequester() }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val latestOnAutoPlay by rememberUpdatedState(onAutoPlay)
+    val latestOnPlay by rememberUpdatedState(onPlay)
     var elapsed by remember { mutableLongStateOf(0L) }
+    var initiallyFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(controlsVisible) {
-        if (!controlsVisible) {
+        if (!initiallyFocused || !controlsVisible) {
             withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+            initiallyFocused = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
         }
     }
     LaunchedEffect(autoPlay, running, lifecycleState) {
@@ -140,31 +145,26 @@ internal fun NextEpisodePrompt(
             elapsed += ((frame - lastFrame) / 1_000_000).coerceIn(0L, 250L)
             lastFrame = frame
         }
-        latestOnAutoPlay()
+        latestOnPlay()
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.onPreviewKeyEvent { event ->
+            val key = event.nativeKeyEvent
+            val towardEnd = when (key.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> isRtl
+                KeyEvent.KEYCODE_DPAD_RIGHT -> !isRtl
+                else -> return@onPreviewKeyEvent false
+            }
+            if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                val target = if (towardEnd) cancelRequester else focusRequester
+                target.requestFocus()
+            }
+            true
+        },
         horizontalArrangement = Arrangement.spacedBy(32.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val cancelLabel = stringResource(R.string.player_cancel_next_episode)
-        FloatingPlaybackButton(
-            onClick = onCancel,
-            height = height,
-            shape = CircleShape,
-            scale = scale,
-            color = Color(0xE0404044),
-            focusedColor = Color(0xFFF6F6F7),
-            width = height,
-            modifier = Modifier
-                .focusRequester(cancelRequester)
-                .focusProperties { right = focusRequester }
-                .semantics { contentDescription = cancelLabel }
-                .floatingActionControls(onControls)
-        ) {
-            Icon(Icons.Default.Close, null, Modifier.size(height * 0.54f), tint = androidx.tv.material3.LocalContentColor.current)
-        }
         FloatingPlaybackButton(
             onClick = onPlay,
             height = height,
@@ -172,7 +172,6 @@ internal fun NextEpisodePrompt(
             scale = scale,
             color = if (autoPlay) Color(0xFF99999B) else Color.White,
             modifier = Modifier.focusRequester(focusRequester)
-                .focusProperties { left = cancelRequester }
                 .floatingActionControls(onControls)
         ) {
             if (autoPlay) {
@@ -201,6 +200,22 @@ internal fun NextEpisodePrompt(
                     maxLines = 1,
                 )
             }
+        }
+        val cancelLabel = stringResource(R.string.player_cancel_next_episode)
+        FloatingPlaybackButton(
+            onClick = onCancel,
+            height = height,
+            shape = CircleShape,
+            scale = scale,
+            color = Color(0xE0404044),
+            focusedColor = Color(0xFFF6F6F7),
+            width = height,
+            modifier = Modifier
+                .focusRequester(cancelRequester)
+                .semantics { contentDescription = cancelLabel }
+                .floatingActionControls(onControls)
+        ) {
+            Icon(Icons.Default.Close, null, Modifier.size(height * 0.54f), tint = androidx.tv.material3.LocalContentColor.current)
         }
     }
 }

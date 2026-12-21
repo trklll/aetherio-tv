@@ -903,9 +903,7 @@ fun PlayerScreen(
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            val overlayButtonsCoexist = skipButtonActuallyVisible &&
-                                uiState.postPlayMode is PostPlayMode.AutoPlay
-                            if (!uiState.showControls && !overlayButtonsCoexist) {
+                            if (!uiState.showControls && uiState.postPlayMode !is PostPlayMode.AutoPlay) {
                                 val isLeft =
                                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
                                 val deltaMs = PlayerScrubRates.deltaMsForKeyRepeat(
@@ -915,8 +913,7 @@ fun PlayerScreen(
                                 viewModel.onEvent(PlayerEvent.OnSeekBy(deltaMs))
                                 true
                             } else {
-                                // Let focus system handle navigation when controls are visible
-                                // or both skip and next-episode buttons are on screen
+                                // Let the controls or next-episode prompt handle navigation.
                                 false
                             }
                         }
@@ -1548,7 +1545,6 @@ fun PlayerScreen(
                         scale = scale,
                         focusRequester = nextEpisodeFocusRequester,
                         onPlay = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
-                        onAutoPlay = { viewModel.onEvent(PlayerEvent.OnAutoPlayNextEpisodePrompt) },
                         onCancel = {
                             viewModel.onEvent(PlayerEvent.OnDismissNextEpisodeCard)
                             focusPlaybackTimeline()
