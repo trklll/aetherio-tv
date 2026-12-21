@@ -142,6 +142,7 @@ fun StreamScreen(
     onAutoPlayResolved: (StreamPlaybackInfo) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val customBackdrop by viewModel.customBackdrop.collectAsStateWithLifecycle()
     val watchProgress by viewModel.watchProgress.collectAsStateWithLifecycle()
     val resumeProgress = streamResumeProgress(watchProgress, startFromBeginning)
     val resumePositionMs = resumeProgress?.position?.takeIf { it > 0L }
@@ -400,7 +401,7 @@ fun StreamScreen(
     }
 
     val showOverlay = uiState.showDirectAutoPlayOverlay || uiState.externalPlayerOverlayVisible
-    val backdrop = uiState.backdrop ?: uiState.poster
+    val backdrop = customBackdrop ?: uiState.backdrop ?: uiState.poster
     val pickerHaze = streamHazeState.takeIf { backdrop != null && uiState.autoPlayDecided && !showOverlay }
 
     Box(
@@ -415,7 +416,7 @@ fun StreamScreen(
         if (!uiState.autoPlayDecided) {
             LoadingOverlay(
                 visible = true,
-                backdropUrl = uiState.backdrop ?: uiState.poster,
+                backdropUrl = backdrop,
                 logoUrl = uiState.logo,
                 title = uiState.title,
                 message = stringResource(R.string.stream_finding_source),
@@ -424,7 +425,7 @@ fun StreamScreen(
         } else if (showOverlay) {
             LoadingOverlay(
                 visible = true,
-                backdropUrl = uiState.backdrop ?: uiState.poster,
+                backdropUrl = backdrop,
                 logoUrl = uiState.logo,
                 title = uiState.title,
                 message = if (uiState.directAutoPlayMessage != null) {

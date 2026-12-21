@@ -405,8 +405,7 @@ class PlayerRuntimeController(
         livePlaybackLatched = false
         mpvDurationGrowth = LivePlaybackUiPolicy.DurationGrowth()
         liveWatchClock.reset()
-        pendingPreviewSeekPosition = null
-        _uiState.update { it.copy(isLive = false, seekFeedback = null) }
+        _uiState.update { it.copy(isLive = false) }
         _playbackTimeline.value = PlaybackTimelineState()
     }
 
@@ -656,17 +655,6 @@ class PlayerRuntimeController(
     internal val subtitleDelayUs = AtomicLong(0L)
     // Offset for embedded subtitles from the stream's audio source; never persisted.
     internal val streamSubtitleDelayUs = AtomicLong(0L)
-    internal var pendingPreviewSeekPosition: Long?
-        get() = _uiState.value.pendingPreviewSeekPosition
-        set(value) {
-            _uiState.update { state ->
-                if (state.pendingPreviewSeekPosition == value) {
-                    state
-                } else {
-                    state.copy(pendingPreviewSeekPosition = value)
-                }
-            }
-        }
     internal var pendingResumeProgress: WatchProgress? = null
     internal var hasRetriedCurrentStreamAfter416: Boolean = false
     internal var isReleasingPlayer: Boolean = false

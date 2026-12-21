@@ -63,7 +63,6 @@ sealed interface PostPlayMode {
     }
 }
 
-data class PlayerSeekFeedback(val targetMs: Long, val forward: Boolean, val issuedAtMs: Long)
 
 data class PlayerUiState(
     val isPlaying: Boolean = false,
@@ -91,8 +90,6 @@ data class PlayerUiState(
     val pauseRuntimeMinutes: Int? = null,
     val castMembers: List<MetaCastMember> = emptyList(),
     val showControls: Boolean = true,
-    val pendingPreviewSeekPosition: Long? = null,
-    val seekFeedback: PlayerSeekFeedback? = null,
     val playbackSpeed: Float = 1f,
     val loadingOverlayEnabled: Boolean = true,
     val showPlayerLoadingStatus: Boolean = false,
@@ -337,8 +334,6 @@ sealed class PlayerEvent {
     data object OnSeekForward : PlayerEvent()
     data object OnSeekBackward : PlayerEvent()
     data class OnSeekBy(val deltaMs: Long) : PlayerEvent()
-    data class OnPreviewSeekBy(val deltaMs: Long) : PlayerEvent()
-    data object OnCommitPreviewSeek : PlayerEvent()
     data class OnSeekTo(val position: Long) : PlayerEvent()
     data class OnSkipChapter(val forward: Boolean) : PlayerEvent()
     data object OnShowChaptersPanel : PlayerEvent()

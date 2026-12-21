@@ -24,7 +24,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.snap
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -74,8 +73,6 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Replay10
@@ -874,19 +871,6 @@ fun PlayerScreen(
                         uiState.error != null
                 if (panelOrDialogOpen) return@onKeyEvent false
 
-                if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
-                    when (keyEvent.nativeKeyEvent.keyCode) {
-                        KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            if (!uiState.showControls || uiState.pendingPreviewSeekPosition != null) {
-                                viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
-                                return@onKeyEvent true
-                            }
-                        }
-                    }
-                    return@onKeyEvent false
-                }
-
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                     if (uiState.showPauseOverlay) {
                         when (keyEvent.nativeKeyEvent.keyCode) {
@@ -928,7 +912,7 @@ fun PlayerScreen(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = !isLeft
                                 )
-                                viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(deltaMs))
+                                viewModel.onEvent(PlayerEvent.OnSeekBy(deltaMs))
                                 true
                             } else {
                                 // Let focus system handle navigation when controls are visible
@@ -1539,80 +1523,80 @@ fun PlayerScreen(
             )
         }
 
-        if (skipSegment != null || nextEpisodePrompt != null) {
-            BoxWithConstraints(Modifier.fillMaxSize().zIndex(2.3f).then(playerControlsDim)) {
-                val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
-                val restingInset = (maxWidth * 0.064f).coerceIn(28.dp * scale, 132.dp * scale)
-                val restingBottom = (maxHeight * 0.23f).coerceIn(160.dp * scale, 280.dp * scale)
-                val controlsGap = 32.dp * scale
-                val actionInsets = controlsActionInsetsPx.takeIf { playerControlsVisible }
-                val (skipInset, skipBottom) = with(LocalDensity.current) {
-                    val end = actionInsets?.x?.toDp() ?: restingInset
-                    val aboveActions = actionInsets?.y?.toDp()?.plus(controlsGap)
-                    end to (aboveActions ?: restingBottom)
-                }
-                val height = (maxHeight * 0.054f).coerceIn(52.dp * scale, 72.dp * scale)
-                val textSize = (maxHeight.value * 0.02f).coerceIn(16f * scale, 24f * scale)
-                if (nextEpisodePrompt != null) {
-                    androidx.compose.runtime.key(uiState.currentVideoId, nextEpisodePrompt.nextEpisode.season, nextEpisodePrompt.nextEpisode.episode) {
-                        NextEpisodePrompt(
-                            autoPlay = uiState.streamAutoPlayNextEpisodeEnabled,
-                            running = (uiState.isPlaying || uiState.playbackEnded) && !uiState.isBuffering &&
-                                !viewModel.controller.isPartyControlLocked,
-                            controlsVisible = uiState.showControls,
-                            height = height,
-                            textSize = textSize,
-                            scale = scale,
-                            focusRequester = nextEpisodeFocusRequester,
-                            onPlay = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
-                            onAutoPlay = { viewModel.onEvent(PlayerEvent.OnAutoPlayNextEpisodePrompt) },
-                            onCancel = {
-                                viewModel.onEvent(PlayerEvent.OnDismissNextEpisodeCard)
-                                focusPlaybackTimeline()
-                            },
-                            onControls = focusPlaybackTimeline,
-                            modifier = Modifier.align(Alignment.BottomEnd)
-                                .padding(end = restingInset, bottom = restingBottom +
-                                    (maxHeight * 0.04f).coerceIn(24.dp * scale, 40.dp * scale))
-                                .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
-                        )
-                    }
-                } else if (skipSegment != null) {
-                    SkipIntroButton(
-                        interval = skipSegment,
+        BoxWithConstraints(Modifier.fillMaxSize().zIndex(2.3f).then(playerControlsDim)) {
+            val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+            val restingInset = (maxWidth * 0.064f).coerceIn(28.dp * scale, 132.dp * scale)
+            val restingBottom = (maxHeight * 0.23f).coerceIn(160.dp * scale, 280.dp * scale)
+            val controlsGap = 32.dp * scale
+            val actionInsets = controlsActionInsetsPx.takeIf { playerControlsVisible }
+            val (promptInset, promptBottom) = with(LocalDensity.current) {
+                val end = actionInsets?.x?.toDp() ?: restingInset
+                val aboveActions = actionInsets?.y?.toDp()?.plus(controlsGap)
+                end to (aboveActions ?: restingBottom)
+            }
+            val height = (maxHeight * 0.054f).coerceIn(52.dp * scale, 72.dp * scale)
+            val textSize = (maxHeight.value * 0.02f).coerceIn(16f * scale, 24f * scale)
+            if (nextEpisodePrompt != null) {
+                androidx.compose.runtime.key(uiState.currentVideoId, nextEpisodePrompt.nextEpisode.season, nextEpisodePrompt.nextEpisode.episode) {
+                    NextEpisodePrompt(
+                        autoPlay = uiState.streamAutoPlayNextEpisodeEnabled,
+                        running = (uiState.isPlaying || uiState.playbackEnded) && !uiState.isBuffering &&
+                            !viewModel.controller.isPartyControlLocked,
                         controlsVisible = uiState.showControls,
                         height = height,
                         textSize = textSize,
                         scale = scale,
-                        focusRequester = skipIntroFocusRequester,
-                        timelineFocusRequester = progressBarFocusRequester,
-                        onSkip = { viewModel.onEvent(PlayerEvent.OnSkipIntro) },
+                        focusRequester = nextEpisodeFocusRequester,
+                        onPlay = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
+                        onAutoPlay = { viewModel.onEvent(PlayerEvent.OnAutoPlayNextEpisodePrompt) },
+                        onCancel = {
+                            viewModel.onEvent(PlayerEvent.OnDismissNextEpisodeCard)
+                            focusPlaybackTimeline()
+                        },
                         onControls = focusPlaybackTimeline,
                         modifier = Modifier.align(Alignment.BottomEnd)
-                            .padding(end = skipInset, bottom = skipBottom)
-                            .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it },
+                            .padding(end = promptInset, bottom = promptBottom)
+                            .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
                     )
                 }
+            } else if (skipSegment != null) {
+                SkipIntroButton(
+                    interval = skipSegment,
+                    controlsVisible = uiState.showControls,
+                    height = height,
+                    textSize = textSize,
+                    scale = scale,
+                    focusRequester = skipIntroFocusRequester,
+                    timelineFocusRequester = progressBarFocusRequester,
+                    onSkip = { viewModel.onEvent(PlayerEvent.OnSkipIntro) },
+                    onControls = focusPlaybackTimeline,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = promptInset, bottom = promptBottom)
+                        .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it },
+                )
             }
-        }
-        CompositionLocalProvider(LocalPlayerVideoBackdrop provides playerVideoBackdrop) {
-            PostPlayOverlay(
-                mode = postPlayOverlayMode.takeIf { nextEpisodePrompt == null },
-                controlsVisible = uiState.showControls,
-                blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
-                nextEpisodeFocusRequester = nextEpisodeFocusRequester,
-                progressBarFocusRequester = if (uiState.showControls) progressBarFocusRequester else null,
-                leftFocusRequester = if (skipButtonActuallyVisible) skipIntroFocusRequester else null,
-                onPlayNext = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
-                onContinueStillWatching = { viewModel.onEvent(PlayerEvent.OnStillWatchingContinue) },
-                onDismissStillWatching = { viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt) },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 26.dp, bottom = if (uiState.showControls) 122.dp else 30.dp)
-                    .zIndex(2.1f)
-                    .then(playerControlsDim)
-                    .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
-            )
+            CompositionLocalProvider(LocalPlayerVideoBackdrop provides playerVideoBackdrop) {
+                PostPlayOverlay(
+                    mode = postPlayOverlayMode.takeIf { nextEpisodePrompt == null },
+                    controlsVisible = uiState.showControls,
+                    blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
+                    nextEpisodeFocusRequester = nextEpisodeFocusRequester,
+                    progressBarFocusRequester = if (uiState.showControls) progressBarFocusRequester else null,
+                    leftFocusRequester = if (skipButtonActuallyVisible) skipIntroFocusRequester else null,
+                    onPlayNext = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
+                    onContinueStillWatching = { viewModel.onEvent(PlayerEvent.OnStillWatchingContinue) },
+                    onDismissStillWatching = { viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt) },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = if (postPlayOverlayMode is PostPlayMode.StillWatching) 26.dp else promptInset,
+                            bottom = if (postPlayOverlayMode is PostPlayMode.StillWatching) {
+                                if (uiState.showControls) 122.dp else 30.dp
+                            } else promptBottom
+                        )
+                        .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
+                )
+            }
         }
 
         // Parental guide overlay (shows when video first starts playing)
@@ -1674,8 +1658,8 @@ fun PlayerScreen(
             visible = episodeRowVisible,
             enter = fadeIn(tween(220, easing = LinearOutSlowInEasing)) +
                 slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it / 3 },
-            exit = fadeOut(tween(200, easing = FastOutLinearInEasing)) +
-                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it / 3 },
+            exit = fadeOut(tween(250, easing = FastOutLinearInEasing)) +
+                slideOutVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().zIndex(2.2f),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1706,7 +1690,7 @@ fun PlayerScreen(
             visible = playerControlsVisible && !episodeRowVisible,
             enter = fadeIn(tween(180, easing = LinearOutSlowInEasing)) +
                 slideInVertically(tween(EPISODE_SHELF_MOTION_MS, easing = EpisodeShelfEasing)) {
-                    it / 42
+                    it / 18
                 },
             exit = fadeOut(tween(PLAYER_CONTROLS_FADE_DURATION_MS, easing = FastOutLinearInEasing)),
             modifier = playerControlsDim
@@ -2820,40 +2804,11 @@ private fun PlayerControlsOverlay(
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
     val isLivePlayback = playbackTimeline.isLive
-    val pendingSeek = uiState.pendingPreviewSeekPosition != null
-    val latestSeek = uiState.seekFeedback
-    var visibleSeek by remember { mutableStateOf<PlayerSeekFeedback?>(null) }
-    var dismissedSeek by remember { mutableStateOf<PlayerSeekFeedback?>(null) }
-    LaunchedEffect(latestSeek, pendingSeek, uiState.isBuffering) {
-        if (latestSeek == null || (!pendingSeek && visibleSeek == null &&
-                android.os.SystemClock.uptimeMillis() - latestSeek.issuedAtMs > 1_400L)
-        ) return@LaunchedEffect
-        visibleSeek = latestSeek
-        if (!pendingSeek && !uiState.isBuffering) {
-            delay(1_150)
-            visibleSeek = null
-        }
-    }
-    val seekPreview = latestSeek?.takeIf {
-        (pendingSeek || visibleSeek == it) && it != dismissedSeek && !isLivePlayback &&
-            playbackTimeline.duration > 0L && uiState.contextMenu == null &&
-            !uiState.showMoreDialog
-    }
-    val upperChromeAlpha by animateFloatAsState(
-        if (seekPreview == null) 1f else 0f,
-        tween(190),
-        label = "player-seek-chrome"
-    )
-    val onChromeActionFocused: () -> Unit = {
-        dismissedSeek = latestSeek
-        onResetHideTimer()
-    }
     val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
     val hasAudioControl = uiState.audioTracks.isNotEmpty() || uiState.serverAudioTracks.isNotEmpty()
     val hasSubtitleControl = uiState.subtitleTracks.isNotEmpty() ||
         uiState.serverSubtitleTracks.isNotEmpty() ||
         uiState.addonSubtitles.isNotEmpty() || uiState.isLoadingAddonSubtitles
-    val skipIntroVisible = uiState.activeSkipInterval != null
     val showNextEpisodeButton = uiState.nextEpisode?.hasAired == true &&
         (uiState.postPlayMode as? PostPlayMode.AutoPlay)?.let {
             !it.searching && it.countdownSec == null
@@ -2867,13 +2822,11 @@ private fun PlayerControlsOverlay(
         hasAudioControl -> audioButtonFocusRequester
         else -> speedButtonFocusRequester
     }
-    val episodesLabelFocusRequester = remember { FocusRequester() }
     val moreButtonFocusRequester = remember { FocusRequester() }
     val menuFirstFocusRequester = remember { FocusRequester() }
     var barHeightPx by remember { mutableFloatStateOf(0f) }
     var actionRowTopInsetPx by remember { mutableFloatStateOf(0f) }
     var moreButtonEndInsetPx by remember { mutableFloatStateOf(0f) }
-    var episodeLabelFocused by remember { mutableStateOf(false) }
     val focusTimeline: () -> Unit = {
         val target = if (isLivePlayback) moreButtonFocusRequester else progressBarFocusRequester
         runCatching { target.requestFocus() }
@@ -2960,56 +2913,48 @@ private fun PlayerControlsOverlay(
                     )
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = upperChromeAlpha },
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        AnimatedVisibility(
-                            visible = !skipIntroVisible,
-                            enter = fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
-                            exit = fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.fast))
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                if (playerBadges.isNotEmpty()) {
-                                    PlayerBadges(
-                                        badges = playerBadges,
-                                        compact = true,
-                                        modifier = Modifier.reportRightEdge("badges", titleRights)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.05.dp))
-                                }
-
-                                if (hasEpisodeContext) {
-                                    val episodeNumber = stringResource(
-                                        R.string.player_pause_season_episode_format,
-                                        uiState.currentSeason ?: 0,
-                                        uiState.currentEpisode ?: 0
-                                    )
-                                    Text(
-                                        text = listOfNotNull(
-                                            episodeNumber,
-                                            uiState.currentEpisodeTitle?.takeIf { it.isNotBlank() }
-                                        ).joinToString(" · "),
-                                        style = eyebrowStyle,
-                                        color = Color.White.copy(alpha = 0.83f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Text(
-                                    text = uiState.contentName ?: uiState.title,
-                                    modifier = Modifier
-                                        .padding(top = if (hasEpisodeContext) 10.dp * chromeScale else 0.dp)
-                                        .reportRightEdge("name", titleRights),
-                                    style = titleStyle,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        if (playerBadges.isNotEmpty()) {
+                            PlayerBadges(
+                                badges = playerBadges,
+                                compact = true,
+                                modifier = Modifier.reportRightEdge("badges", titleRights)
+                            )
+                            Spacer(modifier = Modifier.height(4.05.dp))
                         }
+
+                        if (hasEpisodeContext) {
+                            val episodeNumber = stringResource(
+                                R.string.player_pause_season_episode_format,
+                                uiState.currentSeason ?: 0,
+                                uiState.currentEpisode ?: 0
+                            )
+                            Text(
+                                text = listOfNotNull(
+                                    episodeNumber,
+                                    uiState.currentEpisodeTitle?.takeIf { it.isNotBlank() }
+                                ).joinToString(" · "),
+                                style = eyebrowStyle,
+                                color = Color.White.copy(alpha = 0.83f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Text(
+                            text = uiState.contentName ?: uiState.title,
+                            modifier = Modifier
+                                .padding(top = if (hasEpisodeContext) 10.dp * chromeScale else 0.dp)
+                                .reportRightEdge("name", titleRights),
+                            style = titleStyle,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     Row(
@@ -3048,7 +2993,7 @@ private fun PlayerControlsOverlay(
                             enabled = hasSubtitleControl,
                             focusRequester = subtitleButtonFocusRequester,
                             onDown = focusTimeline,
-                            onFocused = onChromeActionFocused,
+                            onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
                             barVisible = subtitleReportingActive,
                             chromeScale = chromeScale
@@ -3063,7 +3008,7 @@ private fun PlayerControlsOverlay(
                             enabled = hasAudioControl,
                             focusRequester = audioButtonFocusRequester,
                             onDown = focusTimeline,
-                            onFocused = onChromeActionFocused,
+                            onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
                             barVisible = subtitleReportingActive,
                             chromeScale = chromeScale
@@ -3078,7 +3023,7 @@ private fun PlayerControlsOverlay(
                             enabled = true,
                             focusRequester = speedButtonFocusRequester,
                             onDown = focusTimeline,
-                            onFocused = onChromeActionFocused,
+                            onFocused = onResetHideTimer,
                             onEvent = viewModel::onEvent,
                             barVisible = subtitleReportingActive,
                             chromeScale = chromeScale
@@ -3104,7 +3049,7 @@ private fun PlayerControlsOverlay(
                             focusRequester = moreButtonFocusRequester,
                             alternateFocusRequester = if (isLivePlayback) playPauseFocusRequester else null,
                             onDownKey = focusTimeline,
-                            onFocused = onChromeActionFocused,
+                            onFocused = onResetHideTimer,
                             contentColor = Color.White.copy(alpha = 0.88f),
                             active = uiState.showMoreDialog,
                             legacyChrome = true,
@@ -3134,42 +3079,19 @@ private fun PlayerControlsOverlay(
                                     }
                                 }
                         ) {
-                            if (latestSeek != null && playbackTimeline.duration > 0L) {
-                                PlayerSeekPreview(
-                                    feedback = seekPreview ?: latestSeek,
-                                    visible = seekPreview != null,
-                                    progress = (seekPreview ?: latestSeek).targetMs.toFloat() / playbackTimeline.duration,
-                                    chromeScale = chromeScale,
-                                    seeking = pendingSeek,
-                                    buffering = uiState.isBuffering,
-                                    engine = uiState.internalPlayerEngine,
-                                    mediaKey = uiState.currentStreamUrl,
-                                    viewModel = viewModel,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
                             ProgressBar(
                                 currentPosition = playbackTimeline.currentPosition,
                                 duration = playbackTimeline.duration,
-                                onSeekPreview = { delta ->
-                                    viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(delta))
-                                },
-                                onSeekCommit = {
-                                    viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
-                                },
+                                onSeekBy = { delta -> viewModel.onEvent(PlayerEvent.OnSeekBy(delta)) },
                                 focusRequester = progressBarFocusRequester,
                                 alternateFocusRequester = if (isLivePlayback) null else playPauseFocusRequester,
                                 upFocusRequester = firstActionFocusRequester,
                                 onUpKey = onHideControls,
                                 onDownKey = if (hasEpisodeContext) onShowEpisodesPanel else onHideControls,
                                 onFocused = onResetHideTimer,
-                                onClick = {
-                                    dismissedSeek = latestSeek
-                                    onPlayPause()
-                                },
+                                onClick = onPlayPause,
                                 bufferedPosition = playbackTimeline.bufferedPosition,
-                                playbackChromeScale = chromeScale,
-                                showSeekNotch = seekPreview != null
+                                playbackChromeScale = chromeScale
                             )
 
                             BigPictureTimelineTimes(
@@ -3181,7 +3103,6 @@ private fun PlayerControlsOverlay(
                                 labelColor = Color.White.copy(alpha = 0.89f),
                                 statusSize = 28.dp * chromeScale,
                                 buffering = uiState.isBuffering,
-                                seekForward = seekPreview?.forward,
                                 paused = !uiState.isPlaying
                             )
                         }
@@ -3208,38 +3129,8 @@ private fun PlayerControlsOverlay(
                 if (hasEpisodeContext) {
                     EpisodeShelfTitle(
                         scale = glassScale,
-                        focused = episodeLabelFocused,
-                        modifier = Modifier
-                            .padding(top = 8.8.dp, bottom = 4.dp)
-                            .focusRequester(episodesLabelFocusRequester)
-                            .onFocusChanged {
-                                episodeLabelFocused = it.isFocused
-                                if (it.isFocused) {
-                                    onResetHideTimer()
-                                    if (!uiState.showEpisodesPanel) onShowEpisodesPanel()
-                                }
-                            }
-                            .onPreviewKeyEvent { keyEvent ->
-                                if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                                    when (keyEvent.nativeKeyEvent.keyCode) {
-                                        KeyEvent.KEYCODE_DPAD_CENTER,
-                                        KeyEvent.KEYCODE_ENTER,
-                                        KeyEvent.KEYCODE_NUMPAD_ENTER -> true
-                                        KeyEvent.KEYCODE_DPAD_UP -> {
-                                            if (uiState.showEpisodesPanel) {
-                                                viewModel.onEvent(PlayerEvent.OnDismissEpisodesPanel)
-                                            }
-                                            focusTimeline()
-                                            true
-                                        }
-                                        KeyEvent.KEYCODE_DPAD_DOWN -> true
-                                        else -> false
-                                    }
-                                } else {
-                                    false
-                                }
-                            }
-                            .focusable()
+                        focused = false,
+                        modifier = Modifier.padding(top = 8.8.dp, bottom = 4.dp)
                     )
                 }
 
@@ -3403,7 +3294,6 @@ internal fun BigPictureTimelineTimes(
     labelColor: Color = Color.White.copy(alpha = 0.62f),
     statusSize: Dp = 0.dp,
     buffering: Boolean = false,
-    seekForward: Boolean? = null,
     paused: Boolean = false
 ) {
     val elapsedText = formatTime(currentPosition)
@@ -3426,16 +3316,10 @@ internal fun BigPictureTimelineTimes(
                     maxLines = 1,
                     softWrap = false
                 )
-                if (statusSize > 0.dp && (buffering || seekForward != null || paused)) {
+                if (statusSize > 0.dp && (buffering || paused)) {
                     Spacer(Modifier.width(statusSize * 0.4f))
                     when {
                         buffering -> LoadingIndicator(indicatorSize = statusSize)
-                        seekForward != null -> Icon(
-                            if (seekForward) Icons.Default.FastForward else Icons.Default.FastRewind,
-                            contentDescription = null,
-                            tint = labelColor,
-                            modifier = Modifier.size(statusSize)
-                        )
                         paused -> Box(
                             Modifier.size(statusSize).border(statusSize * 0.12f, labelColor, CircleShape),
                             contentAlignment = Alignment.Center
@@ -3503,12 +3387,7 @@ private fun PlayerControlsProgressBarHost(
         chapters = chapters,
         currentPosition = playbackTimeline.currentPosition,
         duration = playbackTimeline.duration,
-        onSeekPreview = { delta ->
-            viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(delta))
-        },
-        onSeekCommit = {
-            viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
-        },
+        onSeekBy = { delta -> viewModel.onEvent(PlayerEvent.OnSeekBy(delta)) },
         focusRequester = focusRequester,
         upFocusRequester = upFocusRequester,
         downFocusRequester = downFocusRequester,
@@ -3703,8 +3582,7 @@ internal fun ControlButton(
 private fun ProgressBar(
     currentPosition: Long,
     duration: Long,
-    onSeekPreview: (Long) -> Unit,
-    onSeekCommit: () -> Unit,
+    onSeekBy: (Long) -> Unit,
     focusRequester: FocusRequester? = null,
     alternateFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
@@ -3718,7 +3596,6 @@ private fun ProgressBar(
     chapters: List<PlayerChapter> = emptyList(),
     /** Scale of the fullscreen player's timeline; other layouts retain the compact track. */
     playbackChromeScale: Float? = null,
-    showSeekNotch: Boolean = false,
     /** Invoked on D-pad down when there is no explicit focus target below. */
     onDownKey: (() -> Unit)? = null
 ) {
@@ -3734,7 +3611,7 @@ private fun ProgressBar(
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = if (showSeekNotch) snap() else tween(100),
+        undefined,
         label = "progress"
     )
     val animatedBufferedProgress by animateFloatAsState(
@@ -3778,11 +3655,6 @@ private fun ProgressBar(
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
                     when (keyEvent.nativeKeyEvent.keyCode) {
-                        KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            onSeekCommit()
-                            return@onPreviewKeyEvent true
-                        }
                         KeyEvent.KEYCODE_DPAD_CENTER,
                         KeyEvent.KEYCODE_ENTER,
                         KeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -3807,6 +3679,7 @@ private fun ProgressBar(
                             }
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            if (keyEvent.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                             if (downFocusRequester != null) {
                                 try {
                                     downFocusRequester.requestFocus()
@@ -3821,6 +3694,7 @@ private fun ProgressBar(
                             }
                         }
                         KeyEvent.KEYCODE_DPAD_UP -> {
+                            if (keyEvent.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                             if (upFocusRequester != null) {
                                 try {
                                     upFocusRequester.requestFocus()
@@ -3835,7 +3709,7 @@ private fun ProgressBar(
                             }
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
-                            onSeekPreview(
+                            onSeekBy(
                                 PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = false
@@ -3844,7 +3718,7 @@ private fun ProgressBar(
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            onSeekPreview(
+                            onSeekBy(
                                 PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = true
@@ -3866,7 +3740,6 @@ private fun ProgressBar(
                 bufferedProgress = animatedBufferedProgress,
                 chromeScale = playbackChromeScale,
                 focused = isFocused,
-                showSeekNotch = showSeekNotch,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(18.dp * playbackChromeScale)
@@ -3913,8 +3786,7 @@ internal fun BigPictureTimelineTrack(
     bufferedProgress: Float,
     modifier: Modifier = Modifier,
     chromeScale: Float? = null,
-    focused: Boolean = false,
-    showSeekNotch: Boolean = false
+    focused: Boolean = false
 ) {
     Canvas(modifier) {
         val clampedProgress = progress.coerceIn(0f, 1f)
@@ -3955,14 +3827,6 @@ internal fun BigPictureTimelineTrack(
         }
         val centerX = (size.width * clampedProgress)
             .coerceIn(notchWidth / 2f, (size.width - notchWidth / 2f).coerceAtLeast(notchWidth / 2f))
-        if (showSeekNotch && chromeScale != null) {
-            drawLine(
-                color = Color.White.copy(alpha = 0.82f),
-                start = Offset(centerX, -12.dp.toPx() * chromeScale),
-                end = Offset(centerX, size.height / 2f),
-                strokeWidth = notchWidth
-            )
-        }
         drawRoundRect(
             color = Color.White.copy(alpha = if (chromeScale != null && !focused) 0.75f else 1f),
             topLeft = Offset(centerX - notchWidth / 2f, (size.height - notchHeight) / 2f),

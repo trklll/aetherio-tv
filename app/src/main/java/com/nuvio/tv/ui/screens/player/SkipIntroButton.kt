@@ -90,13 +90,19 @@ internal fun SkipIntroButton(
         shape = RoundedCornerShape(height * 0.3f),
         scale = scale,
         color = Color.White,
-        width = height * 4,
         modifier = modifier
             .focusRequester(focusRequester)
             .focusProperties { down = timelineFocusRequester }
             .floatingActionControls(onControls)
     ) {
-        Text(stringResource(label), color = Color.Black, fontSize = textSize.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            text = stringResource(label),
+            modifier = Modifier.padding(horizontal = 20.dp * scale),
+            color = Color.Black,
+            fontSize = textSize.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
     }
 }
 
@@ -142,6 +148,23 @@ internal fun NextEpisodePrompt(
         horizontalArrangement = Arrangement.spacedBy(32.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val cancelLabel = stringResource(R.string.player_cancel_next_episode)
+        FloatingPlaybackButton(
+            onClick = onCancel,
+            height = height,
+            shape = CircleShape,
+            scale = scale,
+            color = Color(0xE0404044),
+            focusedColor = Color(0xFFF6F6F7),
+            width = height,
+            modifier = Modifier
+                .focusRequester(cancelRequester)
+                .focusProperties { right = focusRequester }
+                .semantics { contentDescription = cancelLabel }
+                .floatingActionControls(onControls)
+        ) {
+            Icon(Icons.Default.Close, null, Modifier.size(height * 0.54f), tint = androidx.tv.material3.LocalContentColor.current)
+        }
         FloatingPlaybackButton(
             onClick = onPlay,
             height = height,
@@ -149,7 +172,7 @@ internal fun NextEpisodePrompt(
             scale = scale,
             color = if (autoPlay) Color(0xFF99999B) else Color.White,
             modifier = Modifier.focusRequester(focusRequester)
-                .focusProperties { right = cancelRequester }
+                .focusProperties { left = cancelRequester }
                 .floatingActionControls(onControls)
         ) {
             if (autoPlay) {
@@ -178,23 +201,6 @@ internal fun NextEpisodePrompt(
                     maxLines = 1,
                 )
             }
-        }
-        val cancelLabel = stringResource(R.string.player_cancel_next_episode)
-        FloatingPlaybackButton(
-            onClick = onCancel,
-            height = height,
-            shape = CircleShape,
-            scale = scale,
-            color = Color(0xE0404044),
-            focusedColor = Color(0xFFF6F6F7),
-            width = height,
-            modifier = Modifier
-                .focusRequester(cancelRequester)
-                .focusProperties { left = focusRequester }
-                .semantics { contentDescription = cancelLabel }
-                .floatingActionControls(onControls)
-        ) {
-            Icon(Icons.Default.Close, null, Modifier.size(height * 0.54f), tint = androidx.tv.material3.LocalContentColor.current)
         }
     }
 }

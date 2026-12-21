@@ -54,16 +54,6 @@ class PostPlayRecommendationStateTest {
     }
 
     @Test
-    fun `active seek preview blocks the recommendation until release`() {
-        val seeking = PlayerUiState(pendingPreviewSeekPosition = 95_000L)
-
-        assertTrue(seeking.blocksPostPlayRecommendation())
-        assertFalse(
-            seeking.copy(pendingPreviewSeekPosition = null).blocksPostPlayRecommendation()
-        )
-    }
-
-    @Test
     fun `post play returns to player only while its window is available`() {
         val state = PostPlayRecommendationUiState(isVisible = true)
         val returned = state.returnToPlayer()

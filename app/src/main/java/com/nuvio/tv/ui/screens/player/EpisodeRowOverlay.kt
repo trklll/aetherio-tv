@@ -221,8 +221,10 @@ internal fun EpisodeRowOverlay(
                                     if (key.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                                     when (key.keyCode) {
                                         KeyEvent.KEYCODE_DPAD_UP -> {
-                                            horizontalScroll?.cancel()
-                                            runCatching { headerRequester.requestFocus() }
+                                            if (key.repeatCount == 0) {
+                                                horizontalScroll?.cancel()
+                                                onClose()
+                                            }
                                             true
                                         }
                                         KeyEvent.KEYCODE_DPAD_DOWN -> true
@@ -230,7 +232,6 @@ internal fun EpisodeRowOverlay(
                                     }
                                 },
                                 onClick = { onEpisodeSelected(episode) },
-                                upFocusRequester = headerRequester,
                                 onNavigateUp = null,
                                 onNavigateSideways = { key ->
                                     val forward = (key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != isRtl

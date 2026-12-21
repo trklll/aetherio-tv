@@ -37,6 +37,13 @@ class DetailCustomizationStore @Inject constructor(
         }
     }.distinctUntilChanged()
 
+    internal fun observeBackdrop(profileId: Int, keys: List<String>) =
+        store(profileId).data.map { settings ->
+            keys.firstNotNullOfOrNull { key ->
+                settings[stringPreferencesKey("$key:backdrop")]?.takeIf { it.isNotBlank() }
+            }
+        }.distinctUntilChanged()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun observeRatings() = profiles.activeProfileId.flatMapLatest { profile ->
         store(profile).data.map { settings ->

@@ -36,6 +36,7 @@ import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamBadgeSettingsDataStore
 import com.nuvio.tv.data.local.StreamLinkCacheDataStore
 import com.nuvio.tv.data.local.BingeGroupCacheDataStore
+import com.nuvio.tv.data.local.DetailCustomizationStore
 import com.nuvio.tv.data.mediaserver.ServerPlayback
 import com.nuvio.tv.data.mediaserver.ServerPlaybackTarget
 import com.nuvio.tv.data.mediaserver.ServerStreams
@@ -72,6 +73,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -111,6 +114,7 @@ class StreamScreenViewModel @Inject constructor(
     private val torrentService: TorrentService,
     private val serverStreams: ServerStreams,
     private val serverPlayback: ServerPlayback,
+    private val detailCustomizationStore: DetailCustomizationStore,
     party: com.nuvio.tv.core.party.PartyRepository,
     profileManager: com.nuvio.tv.core.profile.ProfileManager,
     savedStateHandle: SavedStateHandle
@@ -210,6 +214,36 @@ class StreamScreenViewModel @Inject constructor(
         )
     )
     val uiState: StateFlow<StreamScreenUiState> = _uiState.asStateFlow()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val customBackdrop = flow {
+        val parentId = contentId ?: if (season != null && episode != null) {
+            videoId.removeSuffix(":$season:$episode")
+        } else videoId
+        val types = when (contentType.lowercase()) {
+            "series", "tv", "anime" -> listOf(contentType, "series", "tv", "anime").distinct()
+            else -> listOf(contentType)
+        }
+        fun keys(ids: List<String>) = ids.flatMap { id ->
+            types.map { type -> detailCustomizationStore.mediaKey(type, id) }
+        }.distinct()
+
+        val tmdbId = parentId.removePrefix("tmdb:").removePrefix("tv:")
+            .removePrefix("series:").removePrefix("movie:").toIntOrNull()
+        val imdbId = parentId.removePrefix("imdb:").takeIf { it.startsWith("tt") }
+        val directIds = listOfNotNull(parentId, tmdbId?.let { "tmdb:$it" }, imdbId).distinct()
+        emit(keys(directIds))
+
+        val alias = when {
+            tmdbId != null -> tmdbService.tmdbToImdb(tmdbId, contentType)
+            imdbId != null -> tmdbService.ensureTmdbId(imdbId, contentType)?.let { "tmdb:$it" }
+            else -> null
+        }
+        if (alias != null && alias !in directIds) emit(keys(directIds + alias))
+    }.flatMapLatest { keys ->
+        detailCustomizationStore.observeBackdrop(playbackProfileId, keys)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val watchProgress = run {
         val id = contentId ?: videoId.substringBefore(":")
         if (season != null && episode != null) {

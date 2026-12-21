@@ -389,7 +389,7 @@ private suspend fun PlayerRuntimeController.runPartySync() {
                 continue
             }
 
-            if (loading || pendingPreviewSeekPosition != null || state.playbackEnded) {
+            if (loading || state.playbackEnded) {
                 mismatchSince = null
                 continue
             }

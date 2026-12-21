@@ -384,7 +384,6 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     if (playerDuration > lastKnownDuration) {
                         lastKnownDuration = playerDuration
                     }
-                    val displayPosition = pendingPreviewSeekPosition ?: pos
                     val playingForWatchClock = playingNow && !cacheBuffering
                     mpvDurationGrowth = LivePlaybackUiPolicy.nextDurationGrowth(
                         previous = mpvDurationGrowth,
@@ -393,10 +392,10 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         fromRequestedMedia = view.isPositionFromRequestedMedia()
                     )
                     publishPlaybackTimeline(
-                        currentPosition = displayPosition,
+                        currentPosition = pos,
                         duration = playerDuration,
                         bufferedPosition = (pos + (view.demuxerCacheDurationSec() * 1000.0).toLong())
-                            .coerceAtLeast(displayPosition),
+                            .coerceAtLeast(pos),
                         playerReportsLive = view.isLiveStreamNow() || mpvDurationGrowth.grew,
                         isPlaying = playingForWatchClock
                     )
@@ -456,11 +455,10 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                 if (playerDuration > lastKnownDuration) {
                     lastKnownDuration = playerDuration
                 }
-                val displayPosition = pendingPreviewSeekPosition ?: pos
                 publishPlaybackTimeline(
-                    currentPosition = displayPosition,
+                    currentPosition = pos,
                     duration = playerDuration.coerceAtLeast(0L),
-                    bufferedPosition = player.bufferedPosition.coerceAtLeast(displayPosition),
+                    bufferedPosition = player.bufferedPosition.coerceAtLeast(pos),
                     playerReportsLive = player.isCurrentMediaItemLive,
                     isPlaying = player.isPlaying
                 )
@@ -1477,8 +1475,7 @@ fun PlayerRuntimeController.onEvent(
         }
         is PlayerEvent.OnSeekBy -> {
             if (_playbackTimeline.value.isLive) return
-            pendingPreviewSeekPosition = null
-            val current = currentPlaybackPositionMs() ?: 0L
+            val current = _playbackTimeline.value.currentPosition
             val maxDuration = _playbackTimeline.value.duration.takeIf { it > 0 }
                 ?: currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
             val requested = (current + event.deltaMs)
@@ -1492,54 +1489,12 @@ fun PlayerRuntimeController.onEvent(
             }
             seekPlaybackTo(target, seekParameters)
             updatePlaybackTimeline(currentPosition = target)
-            _uiState.update {
-                it.copy(seekFeedback = PlayerSeekFeedback(target, event.deltaMs > 0, android.os.SystemClock.uptimeMillis()))
-            }
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = target)
             showControlsTemporarily()
         }
-        is PlayerEvent.OnPreviewSeekBy -> {
-            if (_playbackTimeline.value.isLive) return
-            val maxDuration = currentPlaybackDurationMs().takeIf { it >= 0 } ?: Long.MAX_VALUE
-            val basePosition = pendingPreviewSeekPosition ?: currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
-            val target = (basePosition + event.deltaMs)
-                .coerceAtLeast(0L)
-                .coerceAtMost(maxDuration)
-            val issuedAt = android.os.SystemClock.uptimeMillis()
-            _uiState.update {
-                it.copy(
-                    pendingPreviewSeekPosition = target,
-                    seekFeedback = PlayerSeekFeedback(target, event.deltaMs > 0, issuedAt)
-                )
-            }
-            updatePlaybackTimeline(currentPosition = target)
-            showControlsTemporarily()
-        }
-        PlayerEvent.OnCommitPreviewSeek -> {
-            if (_playbackTimeline.value.isLive) return
-            val requested = pendingPreviewSeekPosition
-            if (requested != null) {
-                val target = if (isPartyControlLocked) ownSeekTarget(requested) else requested
-                if (target == null) {
-                    pendingPreviewSeekPosition = null
-                    _uiState.update { it.copy(seekFeedback = null) }
-                    updatePlaybackTimeline(currentPosition = currentPlaybackPositionMs() ?: 0L)
-                    return
-                }
-                seekPlaybackTo(target, SeekParameters.CLOSEST_SYNC)
-                updatePlaybackTimeline(currentPosition = target)
-                pendingPreviewSeekPosition = null
-                _uiState.update { it.copy(seekFeedback = it.seekFeedback?.copy(targetMs = target)) }
-                scheduleProgressSyncAfterSeek()
-                publishPartyPlayback(positionMs = target)
-                showControlsTemporarily()
-            }
-        }
         is PlayerEvent.OnSeekTo -> {
             if (_playbackTimeline.value.isLive) return
-            pendingPreviewSeekPosition = null
-            _uiState.update { it.copy(seekFeedback = null) }
             val target = if (isPartyControlLocked) ownSeekTarget(event.position) ?: return else event.position
             seekPlaybackTo(target, SeekParameters.CLOSEST_SYNC)
             updatePlaybackTimeline(currentPosition = target)
@@ -1552,7 +1507,7 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnSkipChapter -> {
             val chapters = _uiState.value.chapters
             if (chapters.isEmpty() || _playbackTimeline.value.isLive) return
-            val position = pendingPreviewSeekPosition ?: currentPlaybackPositionMs() ?: return
+            val position = currentPlaybackPositionMs() ?: return
             val target = if (event.forward) {
                 PlayerChapters.nextStartMs(chapters, position)
             } else {
