@@ -3607,7 +3607,7 @@ private fun ProgressBar(
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        undefined,
+        animationSpec = tween(100),
         label = "progress"
     )
     val animatedBufferedProgress by animateFloatAsState(

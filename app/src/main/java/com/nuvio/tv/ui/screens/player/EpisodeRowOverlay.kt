@@ -232,6 +232,7 @@ internal fun EpisodeRowOverlay(
                                     }
                                 },
                                 onClick = { onEpisodeSelected(episode) },
+                                upFocusRequester = null,
                                 onNavigateUp = null,
                                 onNavigateSideways = { key ->
                                     val forward = (key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != isRtl
