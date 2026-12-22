@@ -183,6 +183,8 @@ fun SearchScreen(
                     titles = titles,
                     recentTitles = state.recentTitles,
                     recentQueries = state.recentSearches,
+                    kidsProfileEnabled = state.kidsProfileEnabled,
+                    kidsProfileLanguage = state.kidsProfileLanguage,
                     loading = query.isNotEmpty() && (!isCurrent || state.isSearching),
                     failed = isCurrent && state.error != null,
                     people = people,
@@ -213,6 +215,8 @@ private fun SearchLayout(
     titles: List<MetaPreview>,
     recentTitles: List<MetaPreview>,
     recentQueries: List<String>,
+    kidsProfileEnabled: Boolean,
+    kidsProfileLanguage: String?,
     loading: Boolean,
     failed: Boolean,
     people: PeopleResults,
@@ -237,9 +241,9 @@ private fun SearchLayout(
     var openedMediaDepth by rememberSaveable { mutableStateOf(0) }
     var resultAnchor by remember { mutableStateOf(openedResult) }
     var focusedMediaDepth by remember(query, tab) { mutableStateOf<Int?>(null) }
-    var relatedPath by remember(query, tab, state.kidsProfileEnabled, state.kidsProfileLanguage) {
+    var relatedPath by remember(query, tab, kidsProfileEnabled, kidsProfileLanguage) {
         mutableStateOf(
-            if (!state.kidsProfileEnabled && openedResult != null) recommendations.openedPath else emptyList()
+            if (!kidsProfileEnabled && openedResult != null) recommendations.openedPath else emptyList()
         )
     }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
@@ -309,8 +313,8 @@ private fun SearchLayout(
 
     BackHandler(enabled = !keyboardVisible && query.isNotEmpty()) { showKeyboard() }
 
-    LaunchedEffect(state.kidsProfileEnabled, state.kidsProfileLanguage) {
-        if (state.kidsProfileEnabled) {
+    LaunchedEffect(kidsProfileEnabled, kidsProfileLanguage) {
+        if (kidsProfileEnabled) {
             relatedPath = emptyList()
             recommendations.openedPath = emptyList()
             openedResult = null
