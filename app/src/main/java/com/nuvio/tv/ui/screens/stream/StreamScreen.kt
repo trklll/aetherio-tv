@@ -964,8 +964,7 @@ private fun EmptyState() {
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun StreamsList(
     streams: List<Stream>,
