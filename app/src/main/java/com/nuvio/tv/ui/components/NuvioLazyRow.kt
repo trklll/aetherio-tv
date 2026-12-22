@@ -1,7 +1,7 @@
 package com.nuvio.tv.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -31,25 +31,33 @@ private val horizontalFocusScrollAnimation = spring<Float>(
     stiffness = 16f
 )
 
+private val episodeShelfScrollAnimation = tween<Float>(
+    durationMillis = 440,
+    easing = CubicBezierEasing(0.25f, 0.55f, 0.40f, 1f)
+)
+
 /** Make an adjacent card fully visible before transferring focus to its lazy item. */
 internal suspend fun LazyListState.revealAdjacentShelfItem(currentIndex: Int, targetIndex: Int) {
     val info = layoutInfo
     val current = info.visibleItemsInfo.firstOrNull { it.index == currentIndex }
     val target = info.visibleItemsInfo.firstOrNull { it.index == targetIndex }
-    if (current == null || target == null && kotlin.math.abs(targetIndex - currentIndex) != 1) {
+    val reference = target ?: current
+    if (reference == null || target == null && kotlin.math.abs(targetIndex - currentIndex) != 1) {
         animateScrollToItem(targetIndex)
         return
     }
-    val step = current.size + info.mainAxisItemSpacing
-    val offset = target?.offset ?: current.offset + if (targetIndex > currentIndex) step else -step
-    val size = target?.size ?: current.size
+    val size = reference.size
+    val offset = target?.offset ?: run {
+        val step = size + info.mainAxisItemSpacing
+        reference.offset + if (targetIndex > currentIndex) step else -step
+    }
     val viewportEnd = info.viewportEndOffset - info.afterContentPadding
     val distance = when {
         offset < 0 -> offset
         offset + size > viewportEnd -> offset + size - viewportEnd
         else -> 0
     }
-    if (distance != 0) animateScrollBy(distance.toFloat(), tween(300, easing = LinearOutSlowInEasing))
+    if (distance != 0) animateScrollBy(distance.toFloat(), episodeShelfScrollAnimation)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
