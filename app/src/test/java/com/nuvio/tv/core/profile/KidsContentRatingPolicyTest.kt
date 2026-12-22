@@ -16,10 +16,16 @@ class KidsContentRatingPolicyTest {
     }
 
     @Test
-    fun `only known local certifications at or below fifteen are permitted`() {
+    fun `only known local certifications through age twelve are permitted`() {
         assertTrue(KidsContentRatingPolicy.allows("ES", "12"))
-        assertTrue(KidsContentRatingPolicy.allows("US", "PG-13"))
-        assertTrue(KidsContentRatingPolicy.allows("GB", "15"))
+        assertTrue(KidsContentRatingPolicy.allows("US", "PG"))
+        assertTrue(KidsContentRatingPolicy.allows("US", "TV-PG"))
+        assertTrue(KidsContentRatingPolicy.allows("GB", "12A"))
+        assertFalse(KidsContentRatingPolicy.allows("US", "PG-13"))
+        assertFalse(KidsContentRatingPolicy.allows("US", "TV-14"))
+        assertFalse(KidsContentRatingPolicy.allows("GB", "15"))
+        assertFalse(KidsContentRatingPolicy.allows("MX", "B15"))
+        assertFalse(KidsContentRatingPolicy.allows("AR", "13"))
         assertFalse(KidsContentRatingPolicy.allows("AR", "16"))
         assertFalse(KidsContentRatingPolicy.allows("US", "R"))
         assertFalse(KidsContentRatingPolicy.allows("ES", null))

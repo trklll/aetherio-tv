@@ -354,11 +354,26 @@ internal fun continueWatchingUsesEpisodeThumbnails(
     useEpisodeThumbnails: Boolean
 ): Boolean = useEpisodeThumbnails && cardStyle != ContinueWatchingCardStyle.POSTER
 
+internal fun String?.asContinueWatchingLandscape(vararg posters: String?): String? {
+    val url = this?.trim()?.takeIf {
+        it.isNotEmpty() && it != com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL && it !in brokenImageUrls
+    } ?: return null
+    val tmdbPrefix = "https://image.tmdb.org/t/p/"
+    return url.takeUnless {
+        posters.any { poster ->
+            val portrait = poster?.trim() ?: return@any false
+            url == portrait || (url.startsWith(tmdbPrefix) && portrait.startsWith(tmdbPrefix) &&
+                url.substringAfterLast('/') == portrait.substringAfterLast('/'))
+        }
+    }
+}
+
 // Selects the primary Continue Watching image URL, shared by the card and the home-row prefetch so both request the same model.
 internal fun continueWatchingImageModel(
     item: ContinueWatchingItem,
     useEpisodeThumbnails: Boolean,
-    preferPosterArtwork: Boolean = false
+    preferPosterArtwork: Boolean = false,
+    allowPosterFallback: Boolean = true
 ): String? {
     val customLandscape = when (item) {
         is ContinueWatchingItem.InProgress -> item.customLandscapePoster
@@ -385,6 +400,22 @@ internal fun continueWatchingImageModel(
     }
     val progress = (item as? ContinueWatchingItem.InProgress)?.progress
     val nextUp = (item as? ContinueWatchingItem.NextUp)?.info
+    if (!allowPosterFallback) {
+        val poster = nextUp?.poster ?: progress?.poster
+        val originalPoster = when (item) {
+            is ContinueWatchingItem.InProgress -> item.originalPoster
+            is ContinueWatchingItem.NextUp -> item.originalPoster
+        }
+        val backdrop = (nextUp?.backdrop ?: progress?.backdrop)
+            .asContinueWatchingLandscape(poster, originalPoster)
+            ?: customLandscape.asContinueWatchingLandscape(poster, originalPoster)
+        val thumbnail = if (useEpisodeThumbnails && !progress?.contentType.equals("movie", ignoreCase = true)) {
+            (nextUp?.thumbnail ?: (item as? ContinueWatchingItem.InProgress)?.episodeThumbnail)
+                .asContinueWatchingLandscape(poster, originalPoster)
+                ?: progress?.episodeThumbnail.asContinueWatchingLandscape(poster, originalPoster)
+        } else null
+        return if (nextUp?.hasAired == false) backdrop ?: thumbnail else thumbnail ?: backdrop
+    }
     fun firstNonBroken(vararg candidates: String?): String? =
         candidates.firstOrNull { !it.isNullOrBlank() && it !in brokenImageUrls }?.trim()
     return when {

@@ -77,6 +77,26 @@ class ContinueWatchingImageModelTest {
     }
 
     @Test
+    fun `Big Picture landscape ignores portraits saved as backdrops`() {
+        val item = inProgress(
+            poster = "https://image.tmdb.org/t/p/w500/portrait.jpg",
+            backdrop = "https://image.tmdb.org/t/p/w1280/portrait.jpg",
+            thumbnail = "episode.jpg"
+        )
+
+        assertEquals("episode.jpg", continueWatchingImageModel(item, true, allowPosterFallback = false))
+        assertNull(continueWatchingImageModel(item, false, allowPosterFallback = false))
+    }
+
+    @Test
+    fun `Big Picture movie uses its backdrop instead of a thumbnail or poster`() {
+        val item = inProgress(poster = "poster.jpg", backdrop = "movie.jpg", thumbnail = "other.jpg")
+            .let { it.copy(progress = it.progress.copy(contentType = "movie", season = null, episode = null)) }
+
+        assertEquals("movie.jpg", continueWatchingImageModel(item, true, allowPosterFallback = false))
+    }
+
+    @Test
     fun `poster style does not fall back to the episode thumbnail before artwork hydrates`() {
         val item = inProgress(poster = null, backdrop = null, thumbnail = "thumb.jpg")
 

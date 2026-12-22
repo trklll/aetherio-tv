@@ -2,40 +2,40 @@ package com.nuvio.tv.core.profile
 
 import java.util.Locale
 
-/** Country-specific TMDB certifications permitted for profiles limited to viewers under 16. */
+/** Country-specific TMDB certifications suitable for viewers aged 12 and younger. */
 object KidsContentRatingPolicy {
     private val permittedCertificationsByRegion = mapOf(
-        "AR" to setOf("ATP", "13"),
-        "AU" to setOf("G", "PG", "M", "MA15+"),
-        "BR" to setOf("L", "10", "12", "14"),
-        "CA" to setOf("G", "PG", "14A"),
+        "AR" to setOf("ATP"),
+        "AU" to setOf("G", "PG"),
+        "BR" to setOf("L", "10", "12"),
+        "CA" to setOf("G", "PG"),
         "DE" to setOf("0", "6", "12"),
-        "DK" to setOf("A", "7", "11", "15"),
+        "DK" to setOf("A", "7", "11"),
         "ES" to setOf("0", "APTA", "7", "12"),
         "FR" to setOf("U", "10", "12"),
-        "GB" to setOf("U", "PG", "12", "12A", "15"),
-        "IN" to setOf("U", "UA", "U/A", "UA 7+", "U/A 7+", "UA 13+", "U/A 13+"),
-        "IT" to setOf("T", "6+", "10+", "14"),
-        "JP" to setOf("G", "PG12", "R15+"),
-        "KR" to setOf("ALL", "12", "15", "15+"),
-        "MX" to setOf("A", "B", "B15", "B-15"),
+        "GB" to setOf("U", "PG", "12", "12A"),
+        "IN" to setOf("U", "UA", "U/A", "UA 7+", "U/A 7+"),
+        "IT" to setOf("T", "6+", "10+"),
+        "JP" to setOf("G", "PG12"),
+        "KR" to setOf("ALL", "12"),
+        "MX" to setOf("A", "B"),
         "NL" to setOf("AL", "6", "9", "12"),
-        "NO" to setOf("6", "9", "12", "15"),
-        "NZ" to setOf("G", "PG", "R13", "R15"),
-        "PT" to setOf("M/6", "M/12", "M/14"),
+        "NO" to setOf("6", "9", "12"),
+        "NZ" to setOf("G", "PG"),
+        "PT" to setOf("M/6", "M/12"),
         "RU" to setOf("0+", "6+", "12+"),
-        "SE" to setOf("BARN", "7", "11", "15"),
-        "SG" to setOf("G", "PG", "PG13"),
-        "US" to setOf("G", "PG", "PG-13", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "TV-14"),
-        "ZA" to setOf("PG", "7-9PG", "10-12PG", "13")
+        "SE" to setOf("BARN", "7", "11"),
+        "SG" to setOf("G", "PG"),
+        "US" to setOf("G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG"),
+        "ZA" to setOf("PG", "7-9PG", "10-12PG")
     ).mapValues { (_, ratings) -> ratings.mapTo(mutableSetOf(), ::normalizeCertification) }
 
     private val highestPermittedCertificationByRegion = mapOf(
-        "AR" to "13", "AU" to "MA15+", "BR" to "14", "CA" to "14A", "DE" to "12",
-        "DK" to "15", "ES" to "12", "FR" to "12", "GB" to "15", "IN" to "UA 13+",
-        "IT" to "14", "JP" to "R15+", "KR" to "15", "MX" to "B-15", "NL" to "12",
-        "NO" to "15", "NZ" to "R15", "PT" to "M/14", "RU" to "12+", "SE" to "15",
-        "SG" to "PG13", "US" to "PG-13", "ZA" to "13"
+        "AR" to "ATP", "AU" to "PG", "BR" to "12", "CA" to "PG", "DE" to "12",
+        "DK" to "11", "ES" to "12", "FR" to "12", "GB" to "12", "IN" to "UA",
+        "IT" to "10+", "JP" to "PG12", "KR" to "12", "MX" to "B", "NL" to "12",
+        "NO" to "12", "NZ" to "PG", "PT" to "M/12", "RU" to "12+", "SE" to "11",
+        "SG" to "PG", "US" to "PG", "ZA" to "10-12PG"
     )
 
     fun regionForLanguage(language: String): String? {
@@ -45,8 +45,10 @@ object KidsContentRatingPolicy {
         return locale.country.uppercase(Locale.ROOT).takeIf { it.length == 2 }
     }
 
-    fun highestPermittedCertification(region: String): String? =
-        highestPermittedCertificationByRegion[region.trim().uppercase(Locale.ROOT)]
+    fun highestPermittedCertification(region: String, movie: Boolean = true): String? {
+        val country = region.trim().uppercase(Locale.ROOT)
+        return if (country == "US" && !movie) "TV-PG" else highestPermittedCertificationByRegion[country]
+    }
 
     fun allows(region: String, certification: String?): Boolean {
         if (certification.isNullOrBlank()) return false

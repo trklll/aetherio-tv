@@ -25,4 +25,7 @@ object SharedSpatialPosters {
 
     fun isDefaultPosterPattern(pattern: String): Boolean =
         pattern == DEFAULT_POSTER_PATTERN || pattern == LEGACY_DEFAULT_POSTER_PATTERN
+
+    internal fun ownsPattern(pattern: String): Boolean =
+        pattern.startsWith("$BASE_URL/", ignoreCase = true)
 }

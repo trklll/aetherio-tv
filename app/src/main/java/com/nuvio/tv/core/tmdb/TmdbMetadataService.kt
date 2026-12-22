@@ -116,6 +116,17 @@ class TmdbMetadataService(
         }
     }
 
+    internal suspend fun fetchMovieBackdrop(tmdbId: String, language: String): String? =
+        withContext(ioDispatcher) {
+            val numericId = tmdbId.toIntOrNull() ?: return@withContext null
+            val normalizedLanguage = normalizeTmdbLanguage(language)
+            val cached = enrichmentCache["$tmdbId:${ContentType.MOVIE.name}:$normalizedLanguage"]
+            cached?.backdrop ?: buildImageUrl(
+                tmdbApi.getMovieDetails(numericId, TMDB_API_KEY, normalizedLanguage).body()?.backdropPath,
+                "w780"
+            )
+        }
+
     /** Returns certifications issued by the viewer's exact local region only. */
     internal suspend fun fetchLocalAgeRatings(tmdbId: Int, type: String, region: String): List<String> =
         withContext(ioDispatcher) {

@@ -8,9 +8,13 @@ fun patternForScreen(
     pattern: String,
     screen: CustomPosterScreen,
     enabledScreens: Set<CustomPosterScreen>,
-    topRankedRow: Boolean = false
+    topRankedRow: Boolean = false,
+    catalogType: String? = null
 ): String {
     if (screen !in CustomPosterScreen.SPATIAL_POSTER_SCREENS || screen !in enabledScreens) return ""
+    if (screen == CustomPosterScreen.HOME && catalogType.equals("anime", ignoreCase = true) &&
+        SharedSpatialPosters.ownsPattern(pattern)
+    ) return ""
     if (!SharedSpatialPosters.isDefaultPosterPattern(pattern)) return pattern
 
     if (topRankedRow && screen in TOP_RANKED_SPATIAL_POSTER_SCREENS) {

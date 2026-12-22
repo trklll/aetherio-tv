@@ -54,6 +54,7 @@ class HomeTmdbCatalogRepositoryTest {
 
         assertEquals(12, rows.size)
         assertTrue(rows.all { it.type == "anime" })
+        assertEquals(listOf("jikan.top_movies"), rows.filter { it.itemType == "movie" }.map { it.id })
         assertTrue(rows.all { it.params.withGenres == "16" && it.params.withOriginalLanguage == "ja" })
         assertEquals("mal.airing_anime", rows.first().id)
         assertEquals("jikan.best_anime_2010s", rows.last().id)
@@ -61,12 +62,13 @@ class HomeTmdbCatalogRepositoryTest {
 
     @Test
     fun `kids rows keep eighteen distinct categories and exact local certification`() {
-        val rows = HomeTmdbCatalogRepository.buildKidsRails("US", "PG-13") { "Kids category $it" }
+        val rows = HomeTmdbCatalogRepository.buildKidsRails("US") { "Kids category $it" }
 
         assertEquals(18, rows.size)
         assertEquals(18, rows.map { it.id }.distinct().size)
         assertTrue(rows.all { it.id.startsWith("kids.") })
         assertTrue(rows.all { it.params.certificationCountry == "US" })
-        assertTrue(rows.all { it.params.certificationLte == "PG-13" })
+        assertTrue(rows.filter { it.itemType == "movie" }.all { it.params.certificationLte == "PG" })
+        assertTrue(rows.filterNot { it.itemType == "movie" }.all { it.params.certificationLte == "TV-PG" })
     }
 }

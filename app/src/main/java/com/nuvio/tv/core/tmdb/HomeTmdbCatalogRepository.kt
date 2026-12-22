@@ -4,8 +4,10 @@ import android.content.Context
 import com.nuvio.tv.R
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.poster.CustomPosterScreen
+import com.nuvio.tv.core.poster.SharedSpatialPosters
 import com.nuvio.tv.core.poster.patternForScreen
 import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.core.profile.KidsContentRatingPolicy
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.remote.api.TmdbApi
 import com.nuvio.tv.data.remote.api.TmdbDiscoverResponse
@@ -69,7 +71,8 @@ internal data class HomeTmdbRailDefinition(
     val params: HomeTmdbDiscoverParams = HomeTmdbDiscoverParams(),
     val fallbacks: List<HomeTmdbDiscoverParams> = emptyList(),
     val excludeChinese: Boolean = false,
-    val excludeJapaneseAnime: Boolean = false
+    val excludeJapaneseAnime: Boolean = false,
+    val itemType: String = type
 )
 
 @Singleton
@@ -84,11 +87,10 @@ class HomeTmdbCatalogRepository @Inject constructor(
     suspend fun loadStarterRows(): List<CatalogRow> = fetchRows(STARTER_RAILS)
 
     suspend fun loadKidsRows(language: String): List<CatalogRow> {
-        val region = com.nuvio.tv.core.profile.KidsContentRatingPolicy.regionForLanguage(language) ?: return emptyList()
-        val highestCertification =
-            com.nuvio.tv.core.profile.KidsContentRatingPolicy.highestPermittedCertification(region) ?: return emptyList()
+        val region = KidsContentRatingPolicy.regionForLanguage(language) ?: return emptyList()
+        if (KidsContentRatingPolicy.highestPermittedCertification(region) == null) return emptyList()
         return fetchRows(
-            buildKidsRails(region, highestCertification) { context.getString(it) },
+            buildKidsRails(region) { context.getString(it) },
             language,
             kidsRegion = region
         )
@@ -139,13 +141,16 @@ class HomeTmdbCatalogRepository @Inject constructor(
                         it.genreIds.orEmpty().contains(16) &&
                         it.originalLanguage.equals("ja", ignoreCase = true)
                 }
-                .mapNotNull { it.toTmdbPreview(definition.type, requireArtwork = true) }
+                .mapNotNull { it.toTmdbPreview(definition.itemType, requireArtwork = true) }
                 .filter { seen.add("${it.apiType}:${it.id}") }
                 .toList()
             val safeCandidates = if (kidsRegion == null) candidates else {
                 kidsContentGate.filterPreviews(candidates, language)
             }
-            val items = safeCandidates.take(HOME_ROW_LIMIT).withCustomPosterUrls(posterPattern)
+            val artworkPattern = posterPattern.takeUnless {
+                definition.type == "anime" && SharedSpatialPosters.ownsPattern(it)
+            }.orEmpty()
+            val items = safeCandidates.take(HOME_ROW_LIMIT).withCustomPosterUrls(artworkPattern)
             if (items.isNotEmpty() || kidsRegion != null) {
                 return CatalogRow(
                     addonId = STARTER_ADDON_ID,
@@ -186,18 +191,18 @@ class HomeTmdbCatalogRepository @Inject constructor(
         val apiKey = BuildConfig.TMDB_API_KEY
         val page = 1
         return when (definition.endpoint) {
-            HomeTmdbEndpoint.POPULAR -> if (definition.type == "movie") {
+            HomeTmdbEndpoint.POPULAR -> if (definition.itemType == "movie") {
                 tmdbApi.getPopularMovies(apiKey, language, page)
             } else {
                 tmdbApi.getPopularTv(apiKey, language, page)
             }
             HomeTmdbEndpoint.TRENDING -> tmdbApi.getTrendingDay(
-                mediaType = if (definition.type == "movie") "movie" else "tv",
+                mediaType = if (definition.itemType == "movie") "movie" else "tv",
                 apiKey = apiKey,
                 language = language,
                 page = page
             )
-            HomeTmdbEndpoint.DISCOVER -> if (definition.type == "movie") {
+            HomeTmdbEndpoint.DISCOVER -> if (definition.itemType == "movie") {
                 tmdbApi.discoverMovies(
                     apiKey = apiKey,
                     language = language,
@@ -250,7 +255,6 @@ class HomeTmdbCatalogRepository @Inject constructor(
 
         internal fun buildKidsRails(
             region: String,
-            highestCertification: String,
             title: (Int) -> String
         ): List<HomeTmdbRailDefinition> {
             val today = LocalDate.now()
@@ -271,7 +275,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 releaseDateLte = releaseDateLte,
                 firstAirDateGte = firstAirDateGte,
                 certificationCountry = region,
-                certificationLte = highestCertification,
+                certificationLte = KidsContentRatingPolicy.highestPermittedCertification(region, movie = type == "movie"),
                 runtimeLte = runtimeLte,
                 includeAdult = if (type == "movie") false else null
             )
@@ -459,11 +463,12 @@ class HomeTmdbCatalogRepository @Inject constructor(
             fun discover(
                 id: String,
                 title: String,
-                params: HomeTmdbDiscoverParams
+                params: HomeTmdbDiscoverParams,
+                itemType: String = "anime"
             ) = HomeTmdbRailDefinition(id, title, "anime", params = params.copy(
                 withGenres = anime.withGenres,
                 withOriginalLanguage = anime.withOriginalLanguage
-            ))
+            ), itemType = itemType)
 
             return listOf(
                 discover("mal.airing_anime", "En emisión", anime.copy(
@@ -492,7 +497,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 discover("mal.top_rated_anime", "Los animes mejor valorados", anime.copy(
                     sortBy = "vote_average.desc", voteCountGte = 200
                 )),
-                discover("jikan.top_movies", "Películas anime más populares", anime.copy(sortBy = "popularity.desc")),
+                discover("jikan.top_movies", "Películas anime más populares", anime, itemType = "movie"),
                 animeDecade("jikan.best_anime_90s", "Los mejores animes de los 90's", 1990, 1999),
                 animeDecade("jikan.best_anime_2000s", "Los mejores animes de los 2000", 2000, 2009),
                 animeDecade("jikan.best_anime_2010s", "Los mejores animes de los 2010", 2010, 2019)

@@ -97,7 +97,8 @@ class CatalogRepositoryImpl @Inject constructor(
                 posterPattern,
                 posterScreen,
                 enabledScreens,
-                topRankedRow = isTopTenHomeCatalog(posterScreen, catalogName)
+                topRankedRow = isTopTenHomeCatalog(posterScreen, catalogName),
+                catalogType = type
             )
             emit(NetworkResult.Success(row.copy(items = row.items.withCustomPosterUrls(effectivePattern))))
             return@flow
@@ -130,7 +131,8 @@ class CatalogRepositoryImpl @Inject constructor(
                             posterPattern,
                             posterScreen,
                             enabledScreens,
-                            topRankedRow = isTopTenHomeCatalog(posterScreen, catalogName)
+                            topRankedRow = isTopTenHomeCatalog(posterScreen, catalogName),
+                            catalogType = type
                         )
                     )
                 Log.d(

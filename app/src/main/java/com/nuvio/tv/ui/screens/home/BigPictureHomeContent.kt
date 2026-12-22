@@ -500,7 +500,9 @@ internal fun BigPictureHomeContent(
                                 val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
                                 var bounds by remember { mutableStateOf<Rect?>(null) }
                                 val artwork = if (watching != null) {
-                                    continueWatchingImageModel(watching, uiState.useEpisodeThumbnailsInCw)
+                                    continueWatchingImageModel(
+                                        watching, uiState.useEpisodeThumbnailsInCw, allowPosterFallback = false
+                                    )
                                 } else {
                                     resolveBigPictureCardArtwork(
                                         episodeThumbnail = null,
@@ -579,7 +581,12 @@ internal fun BigPictureHomeContent(
                                             ),
                                             watchedLabel = if (meta != null && isCatalogItemWatched(meta)) {
                                                 stringResource(R.string.big_picture_watched)
-                                            } else null
+                                            } else null,
+                                            fallbackArtwork = watching?.let {
+                                                continueWatchingImageModel(
+                                                    it, useEpisodeThumbnails = false, allowPosterFallback = false
+                                                )
+                                            }
                                         )
                                     }
                                     fun closeMenu() {
@@ -854,7 +861,7 @@ internal fun BigPictureMediaArtwork(
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
             if (usingFallback) fallbackArtwork else artwork, title,
-            Modifier.fillMaxSize().then(if (blurArtwork) Modifier.blur((16 * scale).dp) else Modifier),
+            Modifier.fillMaxSize().then(if (blurArtwork && !usingFallback) Modifier.blur((16 * scale).dp) else Modifier),
             contentScale = ContentScale.Crop,
             onError = {
                 if (!usingFallback && !fallbackArtwork.isNullOrBlank() && fallbackArtwork != artwork) {
@@ -864,7 +871,7 @@ internal fun BigPictureMediaArtwork(
                 }
             }
         )
-        val showCaption = logo != null || subtitle != null || artwork == null || failed
+        val showCaption = continueWatching != null || logo != null || subtitle != null || artwork == null || failed
         if (showCaption || continueWatching != null) {
             val shade = if (showCaption) 0.84f else 0.62f
             Column(

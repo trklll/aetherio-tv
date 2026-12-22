@@ -674,12 +674,13 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             )
         }
         fun slotShuffled(rows: List<CatalogRow>, filter: (MetaPreview) -> Boolean, currentOrder: List<String>): List<MetaPreview> {
-            val totalCatalogs = rows.size.coerceAtLeast(1)
+            val eligibleRows = rows.filter { row -> row.items.any(filter) }
+            val totalCatalogs = eligibleRows.size.coerceAtLeast(1)
             val baseSlot = 7 / totalCatalogs
             val remainder = 7 % totalCatalogs
             val seen = mutableSetOf<String>()
             val result = mutableListOf<MetaPreview>()
-            rows.forEachIndexed { index, row ->
+            eligibleRows.forEachIndexed { index, row ->
                 val slot = baseSlot + if (index < remainder) 1 else 0
                 val existing = currentOrder.filter { id -> row.items.any { it.id == id } }
                 val byId = row.items.filter(filter).associateBy { it.id }
@@ -725,9 +726,8 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
         val computedHeroItems = when {
             heroItemsFromSelectedCatalogs.isNotEmpty() -> heroItemsFromSelectedCatalogs
             fallbackHeroItemsFromSelectedCatalogs.isNotEmpty() -> fallbackHeroItemsFromSelectedCatalogs
-            selectedHeroCatalogSet.isNotEmpty() -> emptyList()
             fallbackHeroItemsWithArtwork.isNotEmpty() -> fallbackHeroItemsWithArtwork
-            else -> emptyList()
+            else -> slotShuffled(allHeroFallbackRows, { !it.backdropUrl.isNullOrBlank() }, currentHeroOrder)
         }
 
         val computedDisplayRows = orderedRows.map { row ->

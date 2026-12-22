@@ -1,11 +1,13 @@
 package com.nuvio.tv.core.poster
 
-import com.nuvio.tv.core.poster.CustomPosterUrlResolver.ContentIds
+import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.WatchProgress
+import com.nuvio.tv.ui.screens.home.contentId
+import com.nuvio.tv.ui.screens.home.contentType
 
 /**
  * Applies a custom poster URL pattern to a [MetaPreview], replacing the poster URL
@@ -24,6 +26,9 @@ fun MetaPreview.withCustomPosterUrl(
 
     val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
     val type = this.type.toApiString(rawType)
+    if (SharedSpatialPosters.ownsPattern(pattern) &&
+        (type.equals("anime", ignoreCase = true) || id.isAnimeProviderId())
+    ) return this
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
     // If the pattern doesn't support shape, only override portrait posters
@@ -177,6 +182,9 @@ fun com.nuvio.tv.ui.screens.home.ContinueWatchingItem.withCustomPosterUrl(
     pattern: String
 ): com.nuvio.tv.ui.screens.home.ContinueWatchingItem {
     if (pattern.isBlank()) return this
+    if (SharedSpatialPosters.ownsPattern(pattern) &&
+        (contentType().equals("anime", ignoreCase = true) || contentId().isAnimeProviderId())
+    ) return this
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
     return when (this) {
         is com.nuvio.tv.ui.screens.home.ContinueWatchingItem.InProgress -> {

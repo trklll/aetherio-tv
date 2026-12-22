@@ -128,6 +128,20 @@ class CustomPosterScreenTest {
     }
 
     @Test
+    fun animeHomeCatalogUsesOriginalArtWithSharedSpatialPosters() {
+        val screens = CustomPosterScreen.DEFAULT
+        assertEquals(
+            "",
+            patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.HOME, screens, catalogType = "anime")
+        )
+        val customPattern = "https://posters.example/{mal_id}"
+        assertEquals(
+            customPattern,
+            patternForScreen(customPattern, CustomPosterScreen.HOME, screens, catalogType = "anime")
+        )
+    }
+
+    @Test
     fun newSupportedSurfacesHavePersistedScreenKeys() {
         assertTrue(CustomPosterScreen.PLATFORMS in CustomPosterScreen.ALL)
         assertTrue(CustomPosterScreen.MORE_LIKE_THIS in CustomPosterScreen.ALL)

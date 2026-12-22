@@ -17,6 +17,7 @@ import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.WatchedItem
 import com.nuvio.tv.domain.model.normalizeLanguageCode
 import com.nuvio.tv.domain.model.countryToLanguageCode
+import com.nuvio.tv.ui.components.asContinueWatchingLandscape
 import com.nuvio.tv.ui.util.parseEpisodeReleaseDate
 import com.nuvio.tv.ui.screens.detail.buildTmdbFallbackVideos
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,8 @@ internal data class CwMetaSummary(
     val imdbRating: Float?,
     val language: String?,
     val country: String?,
-    val videos: List<CwVideoSummary>
+    val videos: List<CwVideoSummary>,
+    val imdbId: String? = null
 ) {
     fun watchableEpisodes(): List<CwVideoSummary> {
         val candidates = videos.filter { it.season != null && it.episode != null && (it.season ?: 0) > 0 }
@@ -174,7 +176,8 @@ private fun Meta.toCwSummary(): CwMetaSummary = CwMetaSummary(
     id = id,
     name = name,
     poster = poster,
-    backdropUrl = backdropUrl,
+    backdropUrl = background.asContinueWatchingLandscape(poster)
+        ?: landscapePoster.asContinueWatchingLandscape(poster),
     logo = logo,
     description = description,
     genres = genres,
@@ -182,6 +185,7 @@ private fun Meta.toCwSummary(): CwMetaSummary = CwMetaSummary(
     imdbRating = imdbRating,
     language = language,
     country = country,
+    imdbId = imdbId,
     videos = videos.map { v ->
         CwVideoSummary(
             id = v.id,
@@ -1478,7 +1482,9 @@ private suspend fun HomeViewModel.enrichVisibleContinueWatchingItems(
                             val overlay = cwEnrichedNextUpOverlay[item.info.contentId]
                             if (overlay != null &&
                                 overlay.season == item.info.season &&
-                                overlay.episode == item.info.episode
+                                overlay.episode == item.info.episode &&
+                                (!_uiState.value.useEpisodeThumbnailsInCw || !currentTmdbSettings.useEpisodes ||
+                                    !overlay.hasAired || overlay.thumbnail.asContinueWatchingLandscape(overlay.poster) != null)
                             ) {
                                 // Recalculate hasAired/isReleaseAlert from current time
                                 val freshHasAired = hasEpisodeAired(overlay.released, fallback = overlay.hasAired)
@@ -1815,7 +1821,8 @@ private suspend fun HomeViewModel.buildNextUpItem(
         contentType = progress.contentType,
         name = name,
         poster = progress.poster.normalizeImageUrl() ?: seedMeta?.poster.normalizeImageUrl(),
-        backdrop = progress.backdrop.normalizeImageUrl() ?: seedMeta?.backdropUrl.normalizeImageUrl(),
+        backdrop = progress.backdrop.asContinueWatchingLandscape(progress.poster, seedMeta?.poster)
+            ?: seedMeta?.backdropUrl,
         logo = progress.logo.normalizeImageUrl() ?: seedMeta?.logo.normalizeImageUrl(),
         videoId = nextUp.videoId,
         season = nextUp.season,
@@ -1863,9 +1870,12 @@ private suspend fun HomeViewModel.enrichInProgressItem(
 
     val meta = resolveMetaForProgress(item.progress, metaCache, debug)
     if (meta == null) {
+        val backdrop = item.progress.backdrop.asContinueWatchingLandscape(item.progress.poster)
+            ?: resolveMissingMovieBackdrop(item.progress, null, debug)
         return@coroutineScope item.copy(
-            episodeThumbnail = item.episodeThumbnail.normalizeImageUrl()
-                ?: item.progress.episodeThumbnail.normalizeImageUrl()
+            progress = item.progress.copy(backdrop = backdrop),
+            episodeThumbnail = item.episodeThumbnail.asContinueWatchingLandscape(item.progress.poster)
+                ?: item.progress.episodeThumbnail.asContinueWatchingLandscape(item.progress.poster)
                 ?: resolveMissingEpisodeThumbnail(item.progress, null, item.progress.season, item.progress.episode, debug)
         )
     }
@@ -1891,14 +1901,18 @@ private suspend fun HomeViewModel.enrichInProgressItem(
     val imdbRating = tmdbData?.rating?.toFloat() ?: meta.imdbRating
 
     val settings = currentTmdbSettings
-    val thumbnail = tmdbData?.thumbnail.takeIf { settings.useEpisodes }
-        ?: video?.thumbnail.normalizeImageUrl()
-        ?: item.progress.episodeThumbnail.normalizeImageUrl()
-        ?: item.episodeThumbnail.normalizeImageUrl()
-        ?: if (tmdbData == null || !settings.useEpisodes) {
-            resolveMissingEpisodeThumbnail(item.progress, meta, video?.season ?: item.progress.season,
-                video?.episode ?: item.progress.episode, debug)
-        } else null
+    val poster = item.progress.poster ?: meta.poster.normalizeImageUrl()
+        ?: tmdbData?.poster.normalizeImageUrl().takeIf { settings.useArtwork }
+    val backdrop = tmdbData?.backdrop.asContinueWatchingLandscape(poster).takeIf { settings.useArtwork }
+        ?: meta.backdropUrl
+        ?: item.progress.backdrop.asContinueWatchingLandscape(poster, meta.poster)
+        ?: resolveMissingMovieBackdrop(item.progress, meta, debug)
+    val thumbnail = tmdbData?.thumbnail.asContinueWatchingLandscape(poster).takeIf { settings.useEpisodes }
+        ?: video?.thumbnail.asContinueWatchingLandscape(poster, meta.poster)
+        ?: item.progress.episodeThumbnail.asContinueWatchingLandscape(poster, meta.poster)
+        ?: item.episodeThumbnail.asContinueWatchingLandscape(poster, meta.poster)
+        ?: resolveMissingEpisodeThumbnail(item.progress, meta, video?.season ?: item.progress.season,
+            video?.episode ?: item.progress.episode, debug)
     item.copy(
         progress = item.progress.copy(
             videoId = if (item.progress.source != WatchProgress.SOURCE_LOCAL && video != null) {
@@ -1907,8 +1921,8 @@ private suspend fun HomeViewModel.enrichInProgressItem(
                 item.progress.videoId
             },
             name = if (settings.useBasicInfo) tmdbData?.name ?: meta.name else meta.name,
-            poster = item.progress.poster ?: meta.poster.normalizeImageUrl() ?: if (settings.useArtwork) tmdbData?.poster.normalizeImageUrl() else null,
-            backdrop = if (settings.useArtwork) tmdbData?.backdrop.normalizeImageUrl() ?: meta.backdropUrl.normalizeImageUrl() ?: item.progress.backdrop else meta.backdropUrl.normalizeImageUrl() ?: item.progress.backdrop,
+            poster = poster,
+            backdrop = backdrop,
             logo = if (settings.useArtwork) tmdbData?.logo.normalizeImageUrl() ?: meta.logo.normalizeImageUrl() ?: item.progress.logo else meta.logo.normalizeImageUrl() ?: item.progress.logo,
             episodeTitle = if (settings.useEpisodes) tmdbData?.episodeTitle
                 ?: video?.title?.takeIf { it.isNotBlank() }
@@ -1952,7 +1966,7 @@ private suspend fun HomeViewModel.enrichNextUpItem(
 
     val meta = resolveMetaForProgress(progressSeed, metaCache, debug) ?: return@coroutineScope item.copy(
         info = item.info.copy(
-            thumbnail = item.info.thumbnail.normalizeImageUrl()
+            thumbnail = item.info.thumbnail.asContinueWatchingLandscape(item.info.poster)
                 ?: resolveMissingEpisodeThumbnail(progressSeed, null, item.info.season, item.info.episode, debug)
         )
     )
@@ -1990,10 +2004,12 @@ private suspend fun HomeViewModel.enrichNextUpItem(
     )
 
     val settings = currentTmdbSettings
+    val poster = item.info.poster ?: meta.poster.normalizeImageUrl() ?: tmdbData?.poster.takeIf { settings.useArtwork }
     val enrichedInfo = item.info.copy(
         name = if (settings.useBasicInfo) tmdbData?.name ?: meta.name else meta.name,
-        poster = item.info.poster ?: meta.poster.normalizeImageUrl() ?: if (settings.useArtwork) tmdbData?.poster else null,
-        backdrop = if (settings.useArtwork) tmdbData?.backdrop ?: meta.backdropUrl.normalizeImageUrl() ?: item.info.backdrop else meta.backdropUrl.normalizeImageUrl() ?: item.info.backdrop,
+        poster = poster,
+        backdrop = tmdbData?.backdrop.asContinueWatchingLandscape(poster).takeIf { settings.useArtwork }
+            ?: meta.backdropUrl ?: item.info.backdrop.asContinueWatchingLandscape(poster, meta.poster),
         logo = if (settings.useArtwork) tmdbData?.logo ?: meta.logo.normalizeImageUrl() ?: item.info.logo else meta.logo.normalizeImageUrl() ?: item.info.logo,
         season = video?.season ?: item.info.season,
         episode = video?.episode ?: item.info.episode,
@@ -2006,12 +2022,12 @@ private suspend fun HomeViewModel.enrichNextUpItem(
             ?: video?.overview?.takeIf { it.isNotBlank() }
             ?: item.info.episodeDescription
         else video?.overview?.takeIf { it.isNotBlank() } ?: item.info.episodeDescription,
-        thumbnail = tmdbData?.thumbnail.takeIf { settings.useEpisodes }
-            ?: video?.thumbnail.normalizeImageUrl()
-            ?: item.info.thumbnail.normalizeImageUrl()
-            ?: if (tmdbData == null || !settings.useEpisodes) {
-                resolveMissingEpisodeThumbnail(progressSeed, meta, item.info.season, item.info.episode, debug)
-            } else null,
+        thumbnail = tmdbData?.thumbnail.asContinueWatchingLandscape(poster).takeIf { settings.useEpisodes }
+            ?: video?.thumbnail.asContinueWatchingLandscape(poster, meta.poster)
+            ?: item.info.thumbnail.asContinueWatchingLandscape(poster, meta.poster)
+            ?: resolveMissingEpisodeThumbnail(
+                progressSeed, meta, video?.season ?: item.info.season, video?.episode ?: item.info.episode, debug
+            ),
         released = released,
         hasAired = hasAired,
         airDateLabel = if (hasAired || releaseDate == null) null else formatEpisodeAirDateLabel(releaseDate),
@@ -3006,6 +3022,22 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
     }
 }
 
+private suspend fun HomeViewModel.resolveMissingMovieBackdrop(
+    progress: WatchProgress,
+    meta: CwMetaSummary?,
+    debug: CwDebugSession?
+): String? {
+    if (!currentTmdbSettings.useArtwork || !progress.contentType.equals("movie", ignoreCase = true)) return null
+    return try {
+        val tmdbId = resolveTmdbIdForNextUp(progress, meta, debug) ?: return null
+        tmdbMetadataService.fetchMovieBackdrop(tmdbId, currentTmdbSettings.language)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+}
+
 private suspend fun HomeViewModel.resolveMissingEpisodeThumbnail(
     progress: WatchProgress,
     meta: CwMetaSummary?,
@@ -3013,7 +3045,7 @@ private suspend fun HomeViewModel.resolveMissingEpisodeThumbnail(
     episode: Int?,
     debug: CwDebugSession?
 ): String? {
-    if (!currentTmdbSettings.enabled || !_uiState.value.useEpisodeThumbnailsInCw ||
+    if (!currentTmdbSettings.useEpisodes || !_uiState.value.useEpisodeThumbnailsInCw ||
         !isSeriesTypeCW(progress.contentType) || season == null || episode == null
     ) return null
     return try {
@@ -3022,7 +3054,7 @@ private suspend fun HomeViewModel.resolveMissingEpisodeThumbnail(
             tmdbId = tmdbId,
             seasonNumbers = listOf(season),
             language = currentTmdbSettings.language
-        ).get(season to episode)?.thumbnail.normalizeImageUrl()
+        ).get(season to episode)?.thumbnail.asContinueWatchingLandscape(progress.poster, meta?.poster)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
@@ -3046,19 +3078,22 @@ private suspend fun HomeViewModel.resolveTmdbIdForNextUp(
     }
     val candidates = buildList {
         add(progress.contentId)
+        meta?.imdbId?.let(::add)
         meta?.id?.let(::add)
         add(progress.videoId)
-        if (progress.contentId.startsWith("trakt:")) add(progress.contentId.substringAfter(':'))
-        meta?.id?.takeIf { it.startsWith("trakt:") }?.let { add(it.substringAfter(':')) }
+        // A numeric Trakt or add-on ID is not a TMDB ID.
+        progress.contentId.removePrefix("trakt:").takeIf { it.startsWith("tt") }?.let(::add)
+        meta?.id?.removePrefix("trakt:")?.takeIf { it.startsWith("tt") }?.let(::add)
     }
         .map { it.trim() }
-        .filter { it.isNotBlank() }
+        .filter { it.startsWith("tmdb:") || it.startsWith("tt") }
         .distinct()
 
     for (candidate in candidates) {
-        tmdbService.ensureTmdbId(candidate, progress.contentType)?.let {
+        val tmdbId = tmdbService.ensureTmdbId(candidate, progress.contentType)
+        if (tmdbId != null && (tmdbId.toIntOrNull() ?: 0) > 0) {
             synchronized(cwTmdbIdCache) {
-                cwTmdbIdCache[cacheKey] = it
+                cwTmdbIdCache[cacheKey] = tmdbId
             }
             debug?.recordTmdbIdLookup(
                 progress = progress,
@@ -3066,7 +3101,7 @@ private suspend fun HomeViewModel.resolveTmdbIdForNextUp(
                 resolved = true,
                 elapsedMs = SystemClock.elapsedRealtime() - startedAtMs
             )
-            return it
+            return tmdbId
         }
     }
     synchronized(cwTmdbIdCache) {

@@ -35,6 +35,7 @@ class KidsContentGate @Inject constructor(
         val ratingLanguage = language ?: tmdbSettingsDataStore.settings.first().language
         val region = KidsContentRatingPolicy.regionForLanguage(ratingLanguage) ?: return false
         val tmdbType = tmdbType(contentType) ?: return false
+        if (KidsContentRatingPolicy.highestPermittedCertification(region, movie = tmdbType == "movie") == null) return false
         val tmdbId = tmdbIdFrom(contentId) ?: try {
             tmdbService.ensureTmdbId(contentId, tmdbType, fallbackImdbId = imdbId)?.toIntOrNull()
         } catch (cancelled: CancellationException) {
