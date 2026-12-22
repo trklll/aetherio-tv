@@ -179,12 +179,14 @@ internal data class ProfileJson(
     val avatarId: String? = null,
     val avatarUrl: String? = null,
     val profileBackgroundId: String? = null,
-    val profileBackgroundUrl: String? = null
+    val profileBackgroundUrl: String? = null,
+    val isKids: Boolean = false
 ) {
     fun toDomain() = UserProfile(
         id = id,
         name = name,
         avatarColorHex = avatarColorHex,
+        isKids = isKids,
         usesPrimaryAddons = usesPrimaryAddons,
         usesPrimaryPlugins = usesPrimaryPlugins,
         avatarId = avatarId,
@@ -198,6 +200,7 @@ internal data class ProfileJson(
             id = profile.id,
             name = profile.name,
             avatarColorHex = profile.avatarColorHex,
+            isKids = profile.isKids,
             usesPrimaryAddons = profile.usesPrimaryAddons,
             usesPrimaryPlugins = profile.usesPrimaryPlugins,
             avatarId = profile.avatarId,

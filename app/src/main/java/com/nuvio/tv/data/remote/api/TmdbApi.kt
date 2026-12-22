@@ -243,7 +243,10 @@ interface TmdbApi {
         @Query("without_keywords") withoutKeywords: String? = null,
         @Query("without_watch_providers") withoutWatchProviders: String? = null,
         @Query("include_adult") includeAdult: Boolean? = null,
-        @Query("region") region: String? = null
+        @Query("region") region: String? = null,
+        @Query("certification_country") certificationCountry: String? = null,
+        @Query("certification.lte") certificationLte: String? = null,
+        @Query("with_runtime.lte") runtimeLte: Int? = null
     ): Response<TmdbDiscoverResponse>
 
     @GET("discover/tv")
@@ -272,7 +275,10 @@ interface TmdbApi {
         @Query("without_genres") withoutGenres: String? = null,
         @Query("without_keywords") withoutKeywords: String? = null,
         @Query("without_watch_providers") withoutWatchProviders: String? = null,
-        @Query("region") region: String? = null
+        @Query("region") region: String? = null,
+        @Query("certification_country") certificationCountry: String? = null,
+        @Query("certification.lte") certificationLte: String? = null,
+        @Query("with_runtime.lte") runtimeLte: Int? = null
     ): Response<TmdbDiscoverResponse>
 
     @GET("movie/popular")

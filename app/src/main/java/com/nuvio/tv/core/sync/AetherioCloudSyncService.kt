@@ -314,15 +314,23 @@ class AetherioCloudSyncService @Inject internal constructor(
             }
             val remoteProfile = remoteProfileRecords[remoteId]
             val remoteName = remoteProfile?.payload?.string("name")?.takeIf(String::isNotBlank)
-            if (remoteName != null && remoteName != binding.syncedProfileName
-                && local.name == binding.localProfileName && remoteName != local.name
-            ) {
-                val updated = local.copy(name = remoteName.take(MAX_PROFILE_NAME_LENGTH))
+            val remoteIsKids = remoteProfile?.payload?.boolean("isKids")
+            val applyRemoteName = remoteName != null && remoteName != binding.syncedProfileName &&
+                local.name == binding.localProfileName && remoteName != local.name
+            val applyRemoteKids = remoteIsKids != null && remoteIsKids != binding.syncedProfileIsKids &&
+                local.isKids == binding.localProfileIsKids
+            if (applyRemoteName || applyRemoteKids) {
+                val updated = local.copy(
+                    name = if (applyRemoteName) remoteName!!.take(MAX_PROFILE_NAME_LENGTH) else local.name,
+                    isKids = if (applyRemoteKids) remoteIsKids!! else local.isKids
+                )
                 profileManager.updateProfile(updated)
                 profiles = profiles.map { if (it.id == updated.id) updated else it }
                 bindings[remoteId] = binding.copy(
                     localProfileName = updated.name,
-                    syncedProfileName = remoteName,
+                    localProfileIsKids = updated.isKids,
+                    syncedProfileName = remoteName ?: binding.syncedProfileName,
+                    syncedProfileIsKids = remoteIsKids ?: binding.syncedProfileIsKids,
                     syncedProfileUpdatedAt = remoteProfile?.payload?.number("updatedAt")
                         ?: remoteProfile?.updatedAt
                         ?: 0L
@@ -335,7 +343,9 @@ class AetherioCloudSyncService @Inject internal constructor(
         if (PRIMARY_PROFILE_ID in remoteProfileIds && PRIMARY_PROFILE_ID !in bindings) {
             val primary = profiles.firstOrNull { it.id == PRIMARY_LOCAL_PROFILE_ID }
             if (primary != null && store.claimProfile(accountId, primary.id)) {
-                bindings[PRIMARY_PROFILE_ID] = newBinding(PRIMARY_PROFILE_ID, primary, remoteProfileRecords[PRIMARY_PROFILE_ID])
+                val syncedPrimary = withRemoteProfileKids(primary, remoteProfileRecords[PRIMARY_PROFILE_ID])
+                profiles = profiles.map { if (it.id == syncedPrimary.id) syncedPrimary else it }
+                bindings[PRIMARY_PROFILE_ID] = newBinding(PRIMARY_PROFILE_ID, syncedPrimary, remoteProfileRecords[PRIMARY_PROFILE_ID])
             }
         }
 
@@ -355,7 +365,9 @@ class AetherioCloudSyncService @Inject internal constructor(
             val matching = eligibleLocalProfiles.singleOrNull { normalizeProfileName(it.name) == normalizeProfileName(remoteName) }
                 ?: continue
             if (store.claimProfile(accountId, matching.id)) {
-                bindings[remoteId] = newBinding(remoteId, matching, remoteProfileRecords[remoteId])
+                val syncedMatching = withRemoteProfileKids(matching, remoteProfileRecords[remoteId])
+                profiles = profiles.map { if (it.id == syncedMatching.id) syncedMatching else it }
+                bindings[remoteId] = newBinding(remoteId, syncedMatching, remoteProfileRecords[remoteId])
                 usedLocalIds += matching.id
             }
         }
@@ -367,7 +379,8 @@ class AetherioCloudSyncService @Inject internal constructor(
                 ?: "Perfil de nube ${bindings.size + 1}"
             val created = profileManager.createProfile(
                 name = remoteName.take(MAX_PROFILE_NAME_LENGTH),
-                avatarColorHex = DEFAULT_PROFILE_COLOR
+                avatarColorHex = DEFAULT_PROFILE_COLOR,
+                isKids = remoteProfileRecords[remoteId]?.payload?.boolean("isKids") ?: false
             ) ?: continue
             profiles = profiles + created
             if (store.claimProfile(accountId, created.id)) {
@@ -516,8 +529,9 @@ class AetherioCloudSyncService @Inject internal constructor(
             val remotePayload = remoteProfile?.payload
             val remoteUpdatedAt = remotePayload?.number("updatedAt") ?: binding.syncedProfileUpdatedAt
             val localNameChanged = profile.name != binding.localProfileName
+            val localKidsChanged = profile.isKids != binding.localProfileIsKids
             val profileUpdatedAt = when {
-                localNameChanged -> maxOf(System.currentTimeMillis(), remoteUpdatedAt + 1L)
+                localNameChanged || localKidsChanged -> maxOf(System.currentTimeMillis(), remoteUpdatedAt + 1L)
                 remoteUpdatedAt > 0L -> remoteUpdatedAt
                 binding.syncedProfileUpdatedAt > 0L -> binding.syncedProfileUpdatedAt
                 else -> binding.createdAt
@@ -529,6 +543,7 @@ class AetherioCloudSyncService @Inject internal constructor(
                 payload = linkedMapOf(
                     "id" to remoteId,
                     "name" to profile.name.take(MAX_PROFILE_NAME_LENGTH),
+                    "isKids" to profile.isKids,
                     "createdAt" to binding.createdAt,
                     "updatedAt" to profileUpdatedAt
                 )
@@ -717,7 +732,9 @@ class AetherioCloudSyncService @Inject internal constructor(
             val remoteUpdatedAt = record?.payload?.number("updatedAt") ?: binding.syncedProfileUpdatedAt
             if (local == null) binding else binding.copy(
                 localProfileName = local.name,
+                localProfileIsKids = local.isKids,
                 syncedProfileName = remoteName,
+                syncedProfileIsKids = record?.payload?.boolean("isKids") ?: binding.syncedProfileIsKids,
                 syncedProfileUpdatedAt = remoteUpdatedAt
             )
         }.toMutableMap()
@@ -734,11 +751,24 @@ class AetherioCloudSyncService @Inject internal constructor(
         return AetherioCloudProfileBinding(
             localProfileId = profile.id,
             localProfileName = profile.name,
+            localProfileIsKids = profile.isKids,
             syncedProfileName = remoteName,
+            syncedProfileIsKids = remoteRecord?.payload?.boolean("isKids") ?: profile.isKids,
             syncedProfileUpdatedAt = remoteUpdatedAt,
             createdAt = remoteRecord?.payload?.number("createdAt")
                 ?: if (remoteId == PRIMARY_PROFILE_ID) 0L else System.currentTimeMillis()
         )
+    }
+
+    private suspend fun withRemoteProfileKids(
+        profile: UserProfile,
+        remoteRecord: AetherioCloudRecord?
+    ): UserProfile {
+        val remoteIsKids = remoteRecord?.payload?.boolean("isKids") ?: return profile
+        if (profile.isKids == remoteIsKids) return profile
+        val updated = profile.copy(isKids = remoteIsKids)
+        profileManager.updateProfile(updated)
+        return updated
     }
 
     private fun validateRecord(record: AetherioCloudRecord): AetherioCloudRecord {

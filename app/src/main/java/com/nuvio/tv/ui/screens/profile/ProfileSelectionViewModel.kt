@@ -192,6 +192,7 @@ class ProfileSelectionViewModel @Inject constructor(
         copyFromProfileId: Int? = null,
         copyProviderCredentials: Boolean = false,
         replacePrimaryProfile: Boolean = false,
+        isKids: Boolean = false,
         onComplete: (CreateProfileResult) -> Unit = {}
     ) {
         if (_isCreating.value) return
@@ -202,14 +203,16 @@ class ProfileSelectionViewModel @Inject constructor(
                     profileManager.replacePrimaryProfile(
                         name = name,
                         avatarColorHex = avatarColorHex,
-                        avatarUrl = avatarUrl
+                        avatarUrl = avatarUrl,
+                        isKids = isKids
                     )
                 } else {
                     profileManager.createProfile(
                         name = name,
                         avatarColorHex = avatarColorHex,
                         avatarId = avatarId,
-                        avatarUrl = avatarUrl
+                        avatarUrl = avatarUrl,
+                        isKids = isKids
                     )
                 }
                 if (profile != null) {

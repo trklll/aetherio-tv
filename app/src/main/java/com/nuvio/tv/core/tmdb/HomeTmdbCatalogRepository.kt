@@ -1,5 +1,7 @@
 package com.nuvio.tv.core.tmdb
 
+import android.content.Context
+import com.nuvio.tv.R
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.poster.CustomPosterScreen
 import com.nuvio.tv.core.poster.patternForScreen
@@ -19,6 +21,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -52,6 +55,9 @@ internal data class HomeTmdbDiscoverParams(
     val region: String? = null,
     val withCompanies: String? = null,
     val withNetworks: String? = null,
+    val certificationCountry: String? = null,
+    val certificationLte: String? = null,
+    val runtimeLte: Int? = null,
     val includeAdult: Boolean? = false
 )
 
@@ -69,13 +75,30 @@ internal data class HomeTmdbRailDefinition(
 @Singleton
 class HomeTmdbCatalogRepository @Inject constructor(
     private val tmdbApi: TmdbApi,
-    private val layoutPreferenceDataStore: LayoutPreferenceDataStore
+    private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
+    private val kidsContentGate: com.nuvio.tv.core.profile.KidsContentGate,
+    @ApplicationContext private val context: Context
 ) {
     suspend fun loadCuratedRows(): List<CatalogRow> = fetchRows(CURATED_RAILS + ANIME_RAILS)
 
     suspend fun loadStarterRows(): List<CatalogRow> = fetchRows(STARTER_RAILS)
 
-    private suspend fun fetchRows(definitions: List<HomeTmdbRailDefinition>): List<CatalogRow> {
+    suspend fun loadKidsRows(language: String): List<CatalogRow> {
+        val region = com.nuvio.tv.core.profile.KidsContentRatingPolicy.regionForLanguage(language) ?: return emptyList()
+        val highestCertification =
+            com.nuvio.tv.core.profile.KidsContentRatingPolicy.highestPermittedCertification(region) ?: return emptyList()
+        return fetchRows(
+            buildKidsRails(region, highestCertification) { context.getString(it) },
+            language,
+            kidsRegion = region
+        )
+    }
+
+    private suspend fun fetchRows(
+        definitions: List<HomeTmdbRailDefinition>,
+        language: String = HOME_LANGUAGE,
+        kidsRegion: String? = null
+    ): List<CatalogRow> {
         val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
         val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
         val homePosterPattern = patternForScreen(pattern, CustomPosterScreen.HOME, enabledScreens)
@@ -84,7 +107,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
             val semaphore = Semaphore(4)
             definitions.map { definition ->
                 async {
-                    semaphore.withPermit { fetchRow(definition, homePosterPattern) }
+                    semaphore.withPermit { fetchRow(definition, homePosterPattern, language, kidsRegion) }
                 }
             }.awaitAll().filterNotNull()
         }
@@ -92,12 +115,14 @@ class HomeTmdbCatalogRepository @Inject constructor(
 
     private suspend fun fetchRow(
         definition: HomeTmdbRailDefinition,
-        posterPattern: String
+        posterPattern: String,
+        language: String,
+        kidsRegion: String?
     ): CatalogRow? {
         val variants = listOf(definition.params) + definition.fallbacks
         for (params in variants) {
             val response = try {
-                request(definition, params)
+                request(definition, params, language)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -106,7 +131,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
             if (!response.isSuccessful) continue
 
             val seen = mutableSetOf<String>()
-            val items = response.body()?.results.orEmpty()
+            val candidates = response.body()?.results.orEmpty()
                 .asSequence()
                 .filterNot { definition.excludeChinese && it.originalLanguage.orEmpty().lowercase().startsWith("zh") }
                 .filterNot {
@@ -116,10 +141,12 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 }
                 .mapNotNull { it.toTmdbPreview(definition.type, requireArtwork = true) }
                 .filter { seen.add("${it.apiType}:${it.id}") }
-                .take(HOME_ROW_LIMIT)
                 .toList()
-                .withCustomPosterUrls(posterPattern)
-            if (items.isNotEmpty()) {
+            val safeCandidates = if (kidsRegion == null) candidates else {
+                kidsContentGate.filterPreviews(candidates, language)
+            }
+            val items = safeCandidates.take(HOME_ROW_LIMIT).withCustomPosterUrls(posterPattern)
+            if (items.isNotEmpty() || kidsRegion != null) {
                 return CatalogRow(
                     addonId = STARTER_ADDON_ID,
                     addonName = STARTER_ADDON_NAME,
@@ -135,15 +162,28 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 )
             }
         }
-        return null
+        if (kidsRegion == null) return null
+        return CatalogRow(
+            addonId = STARTER_ADDON_ID,
+            addonName = STARTER_ADDON_NAME,
+            addonBaseUrl = STARTER_ADDON_BASE_URL,
+            catalogId = definition.id,
+            catalogName = definition.title,
+            type = ContentType.fromString(definition.type),
+            rawType = definition.type,
+            items = emptyList(),
+            hasMore = false,
+            currentPage = 1,
+            supportsSkip = false
+        )
     }
 
     private suspend fun request(
         definition: HomeTmdbRailDefinition,
-        params: HomeTmdbDiscoverParams
+        params: HomeTmdbDiscoverParams,
+        language: String
     ): Response<TmdbDiscoverResponse> {
         val apiKey = BuildConfig.TMDB_API_KEY
-        val language = HOME_LANGUAGE
         val page = 1
         return when (definition.endpoint) {
             HomeTmdbEndpoint.POPULAR -> if (definition.type == "movie") {
@@ -173,7 +213,10 @@ class HomeTmdbCatalogRepository @Inject constructor(
                     withWatchProviders = params.withWatchProviders,
                     withWatchMonetizationTypes = params.withWatchMonetizationTypes,
                     includeAdult = params.includeAdult,
-                    region = params.region
+                    region = params.region,
+                    certificationCountry = params.certificationCountry,
+                    certificationLte = params.certificationLte,
+                    runtimeLte = params.runtimeLte
                 )
             } else {
                 tmdbApi.discoverTv(
@@ -191,7 +234,10 @@ class HomeTmdbCatalogRepository @Inject constructor(
                     watchRegion = params.watchRegion,
                     withWatchProviders = params.withWatchProviders,
                     withWatchMonetizationTypes = params.withWatchMonetizationTypes,
-                    region = params.region
+                    region = params.region,
+                    certificationCountry = params.certificationCountry,
+                    certificationLte = params.certificationLte,
+                    runtimeLte = params.runtimeLte
                 )
             }
         }
@@ -201,6 +247,77 @@ class HomeTmdbCatalogRepository @Inject constructor(
         internal val STARTER_RAILS = buildStarterRails()
         internal val CURATED_RAILS = buildCuratedRails()
         internal val ANIME_RAILS = buildAnimeRails()
+
+        internal fun buildKidsRails(
+            region: String,
+            highestCertification: String,
+            title: (Int) -> String
+        ): List<HomeTmdbRailDefinition> {
+            val today = LocalDate.now()
+            fun params(
+                genreIds: String? = null,
+                type: String,
+                sortBy: String = "popularity.desc",
+                originalLanguage: String? = null,
+                releaseDateGte: String? = null,
+                releaseDateLte: String? = null,
+                firstAirDateGte: String? = null,
+                runtimeLte: Int? = null
+            ) = HomeTmdbDiscoverParams(
+                sortBy = sortBy,
+                withGenres = genreIds,
+                withOriginalLanguage = originalLanguage,
+                releaseDateGte = releaseDateGte,
+                releaseDateLte = releaseDateLte,
+                firstAirDateGte = firstAirDateGte,
+                certificationCountry = region,
+                certificationLte = highestCertification,
+                runtimeLte = runtimeLte,
+                includeAdult = if (type == "movie") false else null
+            )
+
+            fun rail(id: String, title: String, type: String, genreIds: String? = null, sortBy: String = "popularity.desc",
+                     originalLanguage: String? = null, releaseDateGte: String? = null,
+                     releaseDateLte: String? = null, firstAirDateGte: String? = null,
+                     runtimeLte: Int? = null) = HomeTmdbRailDefinition(
+                id = "kids.$id",
+                title = title,
+                type = type,
+                params = params(
+                    genreIds = genreIds,
+                    type = type,
+                    sortBy = sortBy,
+                    originalLanguage = originalLanguage,
+                    releaseDateGte = releaseDateGte,
+                    releaseDateLte = releaseDateLte,
+                    firstAirDateGte = firstAirDateGte,
+                    runtimeLte = runtimeLte
+                ),
+                excludeJapaneseAnime = originalLanguage != "ja"
+            )
+
+            val recentlyReleased = today.minusDays(365).toString()
+            return listOf(
+                rail("popular", title(R.string.kids_home_popular), "series"),
+                rail("new_movies", title(R.string.kids_home_new_movies), "movie", releaseDateGte = recentlyReleased, sortBy = "primary_release_date.desc"),
+                rail("new_series", title(R.string.kids_home_new_series), "series", firstAirDateGte = recentlyReleased, sortBy = "first_air_date.desc"),
+                rail("family_movies", title(R.string.kids_home_family_movies), "movie", genreIds = "10751"),
+                rail("animated_series", title(R.string.kids_home_animated_series), "series", genreIds = "16"),
+                rail("animated_movies", title(R.string.kids_home_animated_movies), "movie", genreIds = "16"),
+                rail("anime", title(R.string.kids_home_anime), "anime", genreIds = "16", originalLanguage = "ja"),
+                rail("comedy", title(R.string.kids_home_comedy), "series", genreIds = "35"),
+                rail("adventure", title(R.string.kids_home_adventure), "movie", genreIds = "12"),
+                rail("fantasy", title(R.string.kids_home_fantasy), "series", genreIds = "10765"),
+                rail("mystery", title(R.string.kids_home_mystery), "series", genreIds = "9648"),
+                rail("friendship", title(R.string.kids_home_friendship), "movie", genreIds = "10751|18"),
+                rail("nature", title(R.string.kids_home_nature), "series", genreIds = "99"),
+                rail("science", title(R.string.kids_home_science), "movie", genreIds = "878"),
+                rail("sports", title(R.string.kids_home_sports), "movie", genreIds = "12|18"),
+                rail("short", title(R.string.kids_home_short), "movie", runtimeLte = 100),
+                rail("family_series", title(R.string.kids_home_family_series), "series", genreIds = "10751|35"),
+                rail("classics", title(R.string.kids_home_classics), "movie", sortBy = "vote_average.desc", releaseDateLte = today.minusYears(5).toString())
+            )
+        }
 
         private fun buildStarterRails(): List<HomeTmdbRailDefinition> {
             val requests = mutableListOf(

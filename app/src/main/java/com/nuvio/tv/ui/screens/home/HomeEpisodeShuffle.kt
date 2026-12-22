@@ -14,8 +14,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 internal data class HomeShuffleRefresh(val visit: Long = System.nanoTime(), val metadata: Int = 0)
+private data class KidsHomeDisplayProfile(
+    val profileId: Int,
+    val resolved: Boolean,
+    val enabled: Boolean,
+    val language: String
+)
 
 internal fun HomeViewModel.createShuffleHomeState(): StateFlow<HomeUiState> {
     val finished = finishedShuffleSeeds().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -33,17 +44,81 @@ internal fun HomeViewModel.createShuffleHomeState(): StateFlow<HomeUiState> {
             }
             keys.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
         }.distinctUntilChanged(),
-        shuffleHomeRefresh,
-        finished
-    ) { state, profile, watched, refresh, seeds ->
+        combine(shuffleHomeRefresh, finished) { refresh, seeds -> refresh to seeds },
+        combine(profileManager.activeProfileId, profileManager.profiles, tmdbSettingsDataStore.settings) { profileId, profiles, settings ->
+            val profile = profiles.firstOrNull { it.id == profileId }
+            KidsHomeDisplayProfile(
+                profileId = profileId,
+                resolved = profile != null,
+                enabled = profile?.isKids != false,
+                language = settings.language
+            )
+        }.distinctUntilChanged()
+    ) { state, shuffleProfile, watched, refreshAndSeeds, displayProfile ->
+        val (refresh, seeds) = refreshAndSeeds
         val cards = seeds.mapNotNull { seed -> cachedCwMeta(seed.contentType, seed.contentId)?.let(seed::toShuffleCard) }
-        applyHomeShuffle(state, profile, watched, episodeShuffle, refresh.visit, continueWatchingSortMode, cards) { id, type ->
+        val safeState = if (!displayProfile.enabled) {
+            state.copy(kidsProfileEnabled = false)
+        } else {
+            val safeCurrent = filterKidsContinueWatchingItems(
+                state.continueWatchingItems,
+                displayProfile.language
+            )
+            val safeUpcoming = filterKidsContinueWatchingItems(
+                state.upcomingItems,
+                displayProfile.language
+            )
+            val localRows = _kidsHomeCatalogRows.value.takeIf {
+                kidsHomeCatalogLanguage == displayProfile.language
+            }.orEmpty()
+            state.withKidsHomeCatalogRows(localRows).copy(
+                kidsProfileEnabled = true,
+                isLoading = state.isLoading || kidsHomeCatalogLanguage != displayProfile.language,
+                continueWatchingItems = safeCurrent,
+                upcomingItems = safeUpcoming
+            )
+        }
+        val safeCards = if (displayProfile.enabled) {
+            filterKidsContinueWatchingItems(cards, displayProfile.language)
+                .filterIsInstance<ContinueWatchingItem.NextUp>()
+        } else cards
+        val currentProfile = profileManager.profiles.value.firstOrNull { it.id == displayProfile.profileId }
+        val profileSnapshotIsCurrent = displayProfile.resolved &&
+            profileManager.activeProfileId.value == displayProfile.profileId &&
+            currentProfile?.isKids == displayProfile.enabled &&
+            tmdbSettingsDataStore.settings.value.language == displayProfile.language
+        val presentationState = if (profileSnapshotIsCurrent) {
+            safeState
+        } else {
+            state.withKidsHomeCatalogRows(emptyList()).copy(
+                kidsProfileEnabled = true,
+                isLoading = true,
+                continueWatchingItems = emptyList(),
+                upcomingItems = emptyList()
+            )
+        }
+        val presentationCards = if (profileSnapshotIsCurrent) safeCards else emptyList()
+        applyHomeShuffle(presentationState, shuffleProfile, watched, episodeShuffle, refresh.visit, continueWatchingSortMode, presentationCards) { id, type ->
             cachedCwMeta(type, id)?.videos?.map { video ->
                 Video(video.id, video.title.orEmpty(), video.released, video.thumbnail,
                     season = video.season, episode = video.episode, overview = video.overview, available = video.available)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
+}
+
+private suspend fun HomeViewModel.filterKidsContinueWatchingItems(
+    items: List<ContinueWatchingItem>,
+    language: String
+): List<ContinueWatchingItem> = coroutineScope {
+    val semaphore = Semaphore(4)
+    items.map { item ->
+        async {
+            semaphore.withPermit {
+                item.takeIf { kidsContentGate.isAllowed(it.contentId(), it.contentType(), language = language) }
+            }
+        }
+    }.awaitAll().filterNotNull()
 }
 
 private fun HomeViewModel.finishedShuffleSeeds() = combine(

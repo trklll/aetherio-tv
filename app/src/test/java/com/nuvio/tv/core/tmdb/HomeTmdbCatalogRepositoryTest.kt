@@ -58,4 +58,15 @@ class HomeTmdbCatalogRepositoryTest {
         assertEquals("mal.airing_anime", rows.first().id)
         assertEquals("jikan.best_anime_2010s", rows.last().id)
     }
+
+    @Test
+    fun `kids rows keep eighteen distinct categories and exact local certification`() {
+        val rows = HomeTmdbCatalogRepository.buildKidsRails("US", "PG-13") { "Kids category $it" }
+
+        assertEquals(18, rows.size)
+        assertEquals(18, rows.map { it.id }.distinct().size)
+        assertTrue(rows.all { it.id.startsWith("kids.") })
+        assertTrue(rows.all { it.params.certificationCountry == "US" })
+        assertTrue(rows.all { it.params.certificationLte == "PG-13" })
+    }
 }

@@ -6,9 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.profile.KidsContentGate
+import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.DiscoverSelectionDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.SearchHistoryDataStore
+import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
@@ -57,12 +60,21 @@ class SearchViewModel @Inject constructor(
     private val searchHistoryDataStore: SearchHistoryDataStore,
     private val watchProgressRepository: com.nuvio.tv.domain.repository.WatchProgressRepository,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
+    private val profileManager: ProfileManager,
+    private val kidsContentGate: KidsContentGate,
+    private val tmdbSettingsDataStore: TmdbSettingsDataStore,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     private val serverCatalog: ServerCatalog,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SearchUiState())
+    private val _uiState = MutableStateFlow(
+        SearchUiState(
+            kidsProfileEnabled = profileManager.activeProfile?.isKids != false,
+            kidsProfileLanguage = tmdbSettingsDataStore.settings.value.language
+                .takeIf { profileManager.activeProfile?.isKids != false }
+        )
+    )
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     /** Saved focus state for restoring scroll/focus position after returning from details. */
@@ -99,6 +111,10 @@ class SearchViewModel @Inject constructor(
     private var pendingCatalogResponses = 0
     private var revealBatchAfterNextDiscoverFetch = false
     private var hideUnreleasedContent = false
+    private var activeSearchProfileId = profileManager.activeProfileId.value
+    private var observedSearchProfileId = profileManager.activeProfileId.value
+    private var observedSearchProfileIsKids = profileManager.activeProfile?.isKids != false
+    private var observedSearchProfileLanguage = tmdbSettingsDataStore.settings.value.language
 
     private companion object {
         const val DISCOVER_INITIAL_LIMIT = 100
@@ -119,6 +135,59 @@ class SearchViewModel @Inject constructor(
 
     init {
         posterOptions.bind(viewModelScope)
+        viewModelScope.launch {
+            combine(profileManager.activeProfileId, profileManager.profiles, tmdbSettingsDataStore.settings) {
+                    profileId, profiles, settings ->
+                Triple(
+                    profileId,
+                    profiles.firstOrNull { it.id == profileId }?.isKids != false,
+                    settings.language
+                )
+            }
+                .distinctUntilChanged()
+                .collectLatest { (profileId, isKids, language) ->
+                    if (profileId == observedSearchProfileId &&
+                        isKids == observedSearchProfileIsKids &&
+                        language == observedSearchProfileLanguage
+                    ) return@collectLatest
+                    observedSearchProfileId = profileId
+                    observedSearchProfileIsKids = isKids
+                    observedSearchProfileLanguage = language
+                    activeSearchProfileId = profileId
+                    cancelSearchRun()
+                    suggestionJob?.cancel()
+                    liveSearchJob?.cancel()
+                    discoverJob?.cancel()
+                    catalogRowsUpdateJob?.cancel()
+                    resetCatalogAccumulator()
+                    _uiState.update {
+                        it.copy(
+                            kidsProfileEnabled = isKids,
+                            kidsProfileLanguage = language.takeIf { isKids },
+                            suggestions = emptyList(),
+                            recentTitles = emptyList(),
+                            catalogRows = emptyList(),
+                            isSearching = false,
+                            discoverResults = emptyList(),
+                            pendingDiscoverResults = emptyList(),
+                            discoverInitialized = false,
+                            discoverLoading = false,
+                            discoverLoadingMore = false,
+                            discoverHasMore = true,
+                            discoverPage = 1
+                        )
+                    }
+                    val safeRecentTitles = filterForActiveProfile(searchHistoryDataStore.recentTitles.first())
+                    _uiState.update { state ->
+                        if (activeSearchProfileId == profileId && profileManager.activeProfileId.value == profileId) {
+                            state.copy(recentTitles = safeRecentTitles)
+                        } else {
+                            state
+                        }
+                    }
+                    if (_uiState.value.discoverLocation != DiscoverLocation.OFF) ensureDiscoverLoaded()
+                }
+        }
         viewModelScope.launch {
             watchProgressRepository.observeWatchedMovieIds()
                 .collect { ids -> _watchedMovieIds.value = ids }
@@ -183,7 +252,8 @@ class SearchViewModel @Inject constructor(
         }
         viewModelScope.launch {
             searchHistoryDataStore.recentTitles.collectLatest { titles ->
-                _uiState.update { it.copy(recentTitles = titles) }
+                val safeTitles = filterForActiveProfile(titles)
+                _uiState.update { it.copy(recentTitles = safeTitles) }
             }
         }
         viewModelScope.launch {
@@ -434,7 +504,7 @@ class SearchViewModel @Inject constructor(
                             posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
                         ).collect { result ->
                             if (result is NetworkResult.Success && _uiState.value.query.trim() == query) {
-                                val names = result.data.items.map { it.name }
+                                val names = filterForActiveProfile(result.data.items).map { it.name }
                                 val previous = namesByCatalog.put(catalogIndex, names)
                                 // Catalog results arrive independently and are merged, so a batch
                                 // whose titles all fail the filter ranks to nothing while the batch
@@ -564,6 +634,7 @@ class SearchViewModel @Inject constructor(
         keepSuggestions: Boolean = false,
         minimumLength: Int = MIN_SEARCH_QUERY_LENGTH
     ) {
+        activeSearchProfileId = profileManager.activeProfileId.value
         val query = rawQuery.trim()
         if (!keepSuggestions) {
             suggestionJob?.cancel()
@@ -798,7 +869,7 @@ class SearchViewModel @Inject constructor(
                         type = catalog.apiType,
                         catalogId = catalog.id
                     )
-                    catalogsMap[key] = result.data
+                    catalogsMap[key] = result.data.copy(items = filterForActiveProfile(result.data.items))
                     pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
                     scheduleCatalogRowsUpdate()
                 }
@@ -819,7 +890,32 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun isCurrentSearch(generation: Long, query: String): Boolean =
-        generation == searchGeneration && uiState.value.submittedQuery.trim() == query
+        generation == searchGeneration && uiState.value.submittedQuery.trim() == query &&
+            activeSearchProfileId == profileManager.activeProfileId.value
+
+    private suspend fun filterForActiveProfile(items: List<MetaPreview>): List<MetaPreview> {
+        val profileId = profileManager.activeProfileId.value
+        val profiles = profileManager.profiles.first { entries ->
+            profileManager.activeProfileId.value != profileId || entries.any { it.id == profileId }
+        }
+        if (profileManager.activeProfileId.value != profileId) return emptyList()
+        val profile = profiles.firstOrNull { it.id == profileId } ?: return emptyList()
+        val isKids = profile.isKids
+        if (!isKids) {
+            val currentProfile = profileManager.profiles.value.firstOrNull { it.id == profileId }
+            return items.takeIf {
+                profileManager.activeProfileId.value == profileId &&
+                    currentProfile != null && currentProfile.isKids == profile.isKids
+            } ?: emptyList()
+        }
+        val language = tmdbSettingsDataStore.settings.first().language
+        val allowed = kidsContentGate.filterPreviews(items, language)
+        return allowed.takeIf {
+            profileManager.activeProfileId.value == profileId &&
+                profileManager.profiles.value.firstOrNull { profile -> profile.id == profileId }?.isKids == true &&
+                tmdbSettingsDataStore.settings.value.language == language
+        }.orEmpty()
+    }
 
     internal fun loadMoreBigPictureTitles(series: Boolean) {
         catalogsMap.values.toList().filter { row ->
@@ -875,7 +971,9 @@ class SearchViewModel @Inject constructor(
                     is NetworkResult.Success -> {
                         if (!isCurrentSearch(generation, query)) return@collect
                         val latestRow = catalogsMap[key] ?: return@collect
-                        catalogsMap[key] = latestRow.mergeCatalogPage(result.data)
+                        catalogsMap[key] = latestRow.mergeCatalogPage(
+                            result.data.copy(items = filterForActiveProfile(result.data.items))
+                        )
                         scheduleCatalogRowsUpdate()
                     }
                     is NetworkResult.Error -> {
@@ -1152,7 +1250,7 @@ class SearchViewModel @Inject constructor(
                 if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return@collect
                 when (result) {
                     is NetworkResult.Success -> {
-                        val incoming = result.data.items
+                        val incoming = filterForActiveProfile(result.data.items)
                         val existing = if (reset) {
                             emptyList()
                         } else {

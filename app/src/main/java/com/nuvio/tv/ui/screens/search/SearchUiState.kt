@@ -24,6 +24,8 @@ internal fun shouldShowDiscoverInSearch(
 data class SearchUiState(
     val query: String = "",
     val submittedQuery: String = "",
+    val kidsProfileEnabled: Boolean = false,
+    val kidsProfileLanguage: String? = null,
     val isSearching: Boolean = false,
     val error: String? = null,
     val catalogRows: List<CatalogRow> = emptyList(),

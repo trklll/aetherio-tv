@@ -237,8 +237,10 @@ private fun SearchLayout(
     var openedMediaDepth by rememberSaveable { mutableStateOf(0) }
     var resultAnchor by remember { mutableStateOf(openedResult) }
     var focusedMediaDepth by remember(query, tab) { mutableStateOf<Int?>(null) }
-    var relatedPath by remember(query, tab) {
-        mutableStateOf(if (openedResult != null) recommendations.openedPath else emptyList())
+    var relatedPath by remember(query, tab, state.kidsProfileEnabled, state.kidsProfileLanguage) {
+        mutableStateOf(
+            if (!state.kidsProfileEnabled && openedResult != null) recommendations.openedPath else emptyList()
+        )
     }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
     var pendingSuggestion by remember { mutableStateOf<String?>(null) }
@@ -306,6 +308,16 @@ private fun SearchLayout(
     }
 
     BackHandler(enabled = !keyboardVisible && query.isNotEmpty()) { showKeyboard() }
+
+    LaunchedEffect(state.kidsProfileEnabled, state.kidsProfileLanguage) {
+        if (state.kidsProfileEnabled) {
+            relatedPath = emptyList()
+            recommendations.openedPath = emptyList()
+            openedResult = null
+            resultAnchor = null
+            openedMediaDepth = 0
+        }
+    }
 
     fun focusCurrentTab() {
         focusedMediaDepth = null

@@ -116,6 +116,27 @@ class TmdbMetadataService(
         }
     }
 
+    /** Returns certifications issued by the viewer's exact local region only. */
+    internal suspend fun fetchLocalAgeRatings(tmdbId: Int, type: String, region: String): List<String> =
+        withContext(ioDispatcher) {
+            val localRegion = region.trim().uppercase(Locale.ROOT).takeIf { it.length == 2 }
+                ?: return@withContext emptyList()
+            when (type.lowercase(Locale.ROOT)) {
+                "movie" -> tmdbApi.getMovieReleaseDates(tmdbId, TMDB_API_KEY).body()?.results.orEmpty()
+                    .firstOrNull { it.iso31661?.equals(localRegion, ignoreCase = true) == true }
+                    ?.releaseDates.orEmpty()
+                    .mapNotNull { it.certification?.trim()?.takeIf(String::isNotBlank) }
+
+                "series", "tv" -> tmdbApi.getTvContentRatings(tmdbId, TMDB_API_KEY).body()?.results.orEmpty()
+                    .firstOrNull { it.iso31661?.equals(localRegion, ignoreCase = true) == true }
+                    ?.rating?.trim()?.takeIf(String::isNotBlank)
+                    ?.let(::listOf)
+                    .orEmpty()
+
+                else -> emptyList()
+            }
+        }
+
     internal suspend fun fetchFeaturedDetailAward(tmdbId: Int?, imdbId: String?, type: String) =
         withContext(ioDispatcher) {
             if (tmdbId == null && imdbId == null) return@withContext null

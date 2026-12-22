@@ -84,6 +84,7 @@ class HomeViewModel @Inject constructor(
     internal val tmdbService: TmdbService,
     internal val tmdbMetadataService: TmdbMetadataService,
     internal val homeTmdbCatalogRepository: HomeTmdbCatalogRepository,
+    internal val kidsContentGate: com.nuvio.tv.core.profile.KidsContentGate,
     internal val mdbListRepository: MDBListRepository,
     internal val imdbEpisodeRatingsRepository: com.nuvio.tv.data.repository.ImdbEpisodeRatingsRepository,
     internal val trailerService: TrailerService,
@@ -232,6 +233,8 @@ class HomeViewModel @Inject constructor(
     internal val catalogStateLock = Any()
     internal val catalogsMap = linkedMapOf<String, CatalogRow>()
     internal val _builtInHomeCatalogRows = MutableStateFlow<List<CatalogRow>>(emptyList())
+    internal val _kidsHomeCatalogRows = MutableStateFlow<List<CatalogRow>>(emptyList())
+    internal var kidsHomeCatalogLanguage: String? = null
     internal var builtInCuratedRows: List<CatalogRow> = emptyList()
     internal var builtInStarterRows: List<CatalogRow> = emptyList()
     internal var builtInCuratedRowsJob: Job? = null
@@ -388,6 +391,7 @@ class HomeViewModel @Inject constructor(
             loadCustomCatalogTitles()
             observeLibraryState()
             observeTmdbSettings()
+            observeKidsHomeProfilePipeline()
             observeMdbListSettings()
             observeBlurUnwatchedEpisodes()
             observeProgressSourceChanges()

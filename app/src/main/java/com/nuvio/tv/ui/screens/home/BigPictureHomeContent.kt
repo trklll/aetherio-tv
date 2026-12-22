@@ -223,7 +223,9 @@ internal fun BigPictureHomeContent(
     var restoreKey by remember {
         mutableStateOf<String?>(
             focusedKey ?: if (hero != null) HERO_KEY else
-                personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key ?: PLATFORMS_KEY
+                personalRows.firstOrNull()?.items?.list?.firstOrNull()?.key
+                    ?: catalogRows.firstOrNull()?.key
+                    ?: PLATFORMS_KEY
         )
     }
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
@@ -231,9 +233,11 @@ internal fun BigPictureHomeContent(
     var rowToAlign by remember { mutableStateOf<String?>(null) }
     var heldScroll by remember { mutableStateOf(false) }
     val lastFocusedByRow = remember { mutableMapOf<String, String>() }
-    val rowOrder = remember(personalRows, catalogRows) {
+    val rowOrder = remember(personalRows, catalogRows, uiState.kidsProfileEnabled) {
         // The hero slot still exists as a spacer while there is no featured title.
-        listOf(HERO_KEY) + personalRows.map { it.key } + PLATFORMS_KEY + catalogRows.map { it.key }
+        listOf(HERO_KEY) + personalRows.map { it.key } +
+            (if (uiState.kidsProfileEnabled) emptyList() else listOf(PLATFORMS_KEY)) +
+            catalogRows.map { it.key }
     }
     val heroHaze = remember {
         if (NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)) HazeState() else null
@@ -665,33 +669,34 @@ internal fun BigPictureHomeContent(
                 }
 
                 personalRows.forEach { addShelf(it) }
-                item(PLATFORMS_KEY) {
-                    BigPictureShelf(
-                        stringResource(R.string.big_picture_explore_platforms),
-                        scale,
-                        headingAlwaysBright = true,
-                        preserveLandscapeGeometry = true,
-                        horizontalBringIntoViewSpec = horizontalBringIntoView
-                    ) {
-                        items(StreamingPlatform.entries, key = { it.id }) { platform ->
-                            val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
-                            BigPictureCard(
-                                (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
-                                (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
-                                scale,
-                                modifier = when {
-                                    restoreKey == key -> Modifier.focusRequester(restoreFocus)
-                                    platform == StreamingPlatform.NETFLIX && hero == null -> Modifier.focusRequester(defaultFocus)
-                                    else -> Modifier
-                                },
-                                accent = Color(platform.accent),
-                                cornerRadius = (21.6f * scale).dp,
-                                // Match the Continue Watching horizontal card size in every state.
-                                focusedScale = 1.045f,
-                                onClick = { onOpenPlatform(platform) },
-                                onFocused = { recordFocus(PLATFORMS_KEY, key) }
-                            ) {
-                                AsyncImage(platform.cardArt, platform.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (!uiState.kidsProfileEnabled) {
+                    item(PLATFORMS_KEY) {
+                        BigPictureShelf(
+                            stringResource(R.string.big_picture_explore_platforms),
+                            scale,
+                            headingAlwaysBright = true,
+                            preserveLandscapeGeometry = true,
+                            horizontalBringIntoViewSpec = horizontalBringIntoView
+                        ) {
+                            items(StreamingPlatform.entries, key = { it.id }) { platform ->
+                                val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
+                                BigPictureCard(
+                                    (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
+                                    (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
+                                    scale,
+                                    modifier = when {
+                                        restoreKey == key -> Modifier.focusRequester(restoreFocus)
+                                        platform == StreamingPlatform.NETFLIX && hero == null -> Modifier.focusRequester(defaultFocus)
+                                        else -> Modifier
+                                    },
+                                    accent = Color(platform.accent),
+                                    cornerRadius = (21.6f * scale).dp,
+                                    focusedScale = 1.045f,
+                                    onClick = { onOpenPlatform(platform) },
+                                    onFocused = { recordFocus(PLATFORMS_KEY, key) }
+                                ) {
+                                    AsyncImage(platform.cardArt, platform.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                }
                             }
                         }
                     }

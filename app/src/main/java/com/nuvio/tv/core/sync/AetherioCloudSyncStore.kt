@@ -18,7 +18,9 @@ internal data class AetherioCloudProfileBinding(
     val localProfileName: String = "",
     val syncedProfileName: String = "",
     val syncedProfileUpdatedAt: Long = 0L,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val localProfileIsKids: Boolean = false,
+    val syncedProfileIsKids: Boolean = false
 )
 
 internal data class AetherioCloudAccountState(

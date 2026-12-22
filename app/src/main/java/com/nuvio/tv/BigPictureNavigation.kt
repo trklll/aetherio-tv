@@ -130,6 +130,7 @@ internal fun BigPictureNavigation(
     currentRoute: String?,
     activeProfileName: String,
     activeProfileAvatarImageUrl: String?,
+    isKidsProfile: Boolean,
     onSwitchProfile: () -> Unit,
     onNavigate: (String) -> Unit,
     onExitApp: () -> Unit
@@ -138,14 +139,16 @@ internal fun BigPictureNavigation(
     val home = RailItem(Screen.Home.route, Screen.Home.route, stringResource(R.string.nav_home), R.drawable.bp_rail_home)
     val library = RailItem(Screen.Library.route, Screen.Library.route, stringResource(R.string.nav_library), R.drawable.bp_rail_library)
     val settings = RailItem(Screen.Settings.route, Screen.Settings.route, stringResource(R.string.nav_settings), R.drawable.bp_rail_settings)
-    val items = remember(search, home, library, settings) {
+    val items = remember(search, home, library, settings, isKidsProfile) {
         buildList {
             add(search)
             add(home)
             add(library)
             add(settings)
-            StreamingPlatform.entries.forEach { platform ->
-                add(RailItem(Screen.Platform.createRoute(platform), Screen.Platform.route, platform.title, platform = platform))
+            if (!isKidsProfile) {
+                StreamingPlatform.entries.forEach { platform ->
+                    add(RailItem(Screen.Platform.createRoute(platform), Screen.Platform.route, platform.title, platform = platform))
+                }
             }
         }
     }
@@ -435,8 +438,10 @@ private fun BigPictureRail(
     val platformGap = 5.dp * scale
     val platformSectionHeight = 53.dp * scale
     val firstPlatform = items.indexOfFirst { it.platform != null }.let { if (it < 0) items.size else it }
+    val hasPlatformItems = firstPlatform < items.size
     val expandedHeight = (padding * 2 + profileHeight + (itemHeight + gap) * firstPlatform +
-        platformSectionHeight + (platformItemHeight + platformGap) * (items.size - firstPlatform))
+        (if (hasPlatformItems) platformSectionHeight else 0.dp) +
+        (platformItemHeight + platformGap) * (items.size - firstPlatform))
         .coerceAtMost(panelMaxHeight)
     val labelSize = TextStyle(fontFamily = InterFamily, fontSize = (22f * scale).sp, fontWeight = FontWeight.ExtraBold)
     val measuredText = rememberTextMeasurer().measure(selectedItem.label, labelSize, maxLines = 1)
@@ -500,7 +505,7 @@ private fun BigPictureRail(
             if (expanded || reveal > 0f) {
                 val positionIndex = indicatorIndex.coerceAtLeast(0)
                 val scroll = rememberScrollState()
-                val platformFocused = positionIndex >= firstPlatform
+                val platformFocused = hasPlatformItems && positionIndex >= firstPlatform
                 val highlightTop = if (platformFocused) {
                     (itemHeight + gap) * firstPlatform + platformSectionHeight +
                         (platformItemHeight + platformGap) * (positionIndex - firstPlatform)

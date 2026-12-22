@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.player.StreamAutoPlayPolicy
+import com.nuvio.tv.core.profile.KidsContentGate
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.streams.isAnimeProviderId
@@ -85,6 +86,12 @@ import javax.inject.Inject
 
 private const val TAG = "MetaDetailsViewModel"
 
+private data class DetailProfileContext(
+    val profileId: Int,
+    val isKids: Boolean,
+    val language: String
+)
+
 /**
  * Whether pressing Back on the full-screen trailer should hand playback back to the
  * detail page as a background trailer instead of stopping it.
@@ -122,6 +129,7 @@ class MetaDetailsViewModel @Inject constructor(
     private val episodeShuffle: com.nuvio.tv.domain.model.EpisodeShuffle,
     private val playerSettingsDataStore: PlayerSettingsDataStore,
     private val profileManager: ProfileManager,
+    private val kidsContentGate: KidsContentGate,
     private val detailCustomizationStore: DetailCustomizationStore,
     private val metaDetailsSessionState: MetaDetailsSessionState,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
@@ -131,6 +139,9 @@ class MetaDetailsViewModel @Inject constructor(
     private val itemId: String = savedStateHandle["itemId"] ?: ""
     private val isServerItem = ServerItemRef.isServerId(itemId)
     private val itemType: String = savedStateHandle["itemType"] ?: ""
+    private var observedDetailProfileId = profileManager.activeProfileId.value
+    private var observedDetailProfileIsKids = profileManager.activeProfile?.isKids == true
+    private var observedDetailProfileLanguage = tmdbSettingsDataStore.settings.value.language
     private val preferredAddonBaseUrl: String? = preferredAddonBaseUrlForDetail(
         itemId = itemId,
         addonBaseUrl = savedStateHandle["addonBaseUrl"]
@@ -207,6 +218,7 @@ class MetaDetailsViewModel @Inject constructor(
     private var idleTimerJob: Job? = null
     private var trailerFetchJob: Job? = null
     private var moreLikeThisJob: Job? = null
+    private var metaLoadJob: Job? = null
     private var collectionJob: Job? = null
 
     val lastFocusedEpisodeIdBySeason = androidx.compose.runtime.mutableStateMapOf<Int, String>()
@@ -258,7 +270,42 @@ class MetaDetailsViewModel @Inject constructor(
         }
         observeShowFullReleaseDate()
         observeHideUnreleasedContent()
+        observeDetailProfile()
         loadMeta()
+    }
+
+    private fun observeDetailProfile() {
+        viewModelScope.launch {
+            combine(profileManager.activeProfileId, profileManager.profiles, tmdbSettingsDataStore.settings) {
+                    profileId, profiles, settings ->
+                Triple(profileId, profiles.firstOrNull { it.id == profileId }?.isKids == true, settings.language)
+            }
+                .distinctUntilChanged()
+                .collectLatest { (profileId, isKids, language) ->
+                    if (profileId == observedDetailProfileId &&
+                        isKids == observedDetailProfileIsKids &&
+                        language == observedDetailProfileLanguage
+                    ) return@collectLatest
+                    observedDetailProfileId = profileId
+                    observedDetailProfileIsKids = isKids
+                    observedDetailProfileLanguage = language
+                    _uiState.update {
+                        it.copy(
+                            isLoading = true,
+                            meta = null,
+                            error = null,
+                            moreLikeThis = emptyList(),
+                            moreLikeThisSource = null,
+                            collection = emptyList(),
+                            collectionName = null,
+                            trailerUrl = null,
+                            trailerAudioUrl = null,
+                            trailerButtonEnabled = false
+                        )
+                    }
+                    loadMeta()
+                }
+        }
     }
 
     private fun observeHideUnreleasedContent() {
@@ -816,13 +863,18 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun loadMeta() {
         animeCastJob?.cancel()
-        viewModelScope.launch {
+        moreLikeThisJob?.cancel()
+        collectionJob?.cancel()
+        trailerFetchJob?.cancel()
+        metaLoadJob?.cancel()
+        metaLoadJob = viewModelScope.launch {
             cancelCommentsRequests()
             val mdbListSettings = mdbListSettingsDataStore.settings.first()
             val isMdbListActive = mdbListRepository.isAvailable(mdbListSettings)
             _uiState.update {
                 it.copy(
                     isLoading = true,
+                    meta = null,
                     error = null,
                     episodeImdbRatings = emptyMap(),
                     isEpisodeRatingsLoading = false,
@@ -1095,6 +1147,24 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private suspend fun applyMetaWithEnrichment(meta: Meta, isTmdbAnime: Boolean = false) {
+        if (!isAllowedForActiveProfile(meta)) {
+            moreLikeThisJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    meta = null,
+                    error = localizedContext.getString(R.string.kids_profile_content_blocked),
+                    moreLikeThis = emptyList(),
+                    moreLikeThisSource = null,
+                    collection = emptyList(),
+                    collectionName = null,
+                    trailerUrl = null,
+                    trailerAudioUrl = null,
+                    trailerButtonEnabled = false
+                )
+            }
+            return
+        }
         if (!isServerItem) loadMoreLikeThisAsync(meta)
         syncEffectiveContentId(meta)
         val cachedNextToWatch = metaDetailsSessionState.getNextToWatch(
@@ -1150,6 +1220,36 @@ class MetaDetailsViewModel @Inject constructor(
         val watchedEpisodes = watchedDeferred.await()
         val precomputedNextToWatch = computeNextToWatch(enriched, progressMap, watchedEpisodes)
         updateNextToWatch(precomputedNextToWatch)
+    }
+
+    private suspend fun isAllowedForActiveProfile(meta: Meta): Boolean {
+        val profile = activeDetailProfileContext() ?: return false
+        return isAllowedForProfile(meta, profile)
+    }
+
+    private suspend fun activeDetailProfileContext(): DetailProfileContext? {
+        val profileId = profileManager.activeProfileId.value
+        val profiles = profileManager.profiles.first { entries ->
+            profileManager.activeProfileId.value != profileId || entries.any { it.id == profileId }
+        }
+        if (profileManager.activeProfileId.value != profileId) return null
+        val profile = profiles.firstOrNull { it.id == profileId } ?: return null
+        val language = tmdbSettingsDataStore.settings.first().language
+        return DetailProfileContext(profileId, profile.isKids, language)
+    }
+
+    private suspend fun isAllowedForProfile(meta: Meta, profile: DetailProfileContext): Boolean {
+        val allowed = !profile.isKids ||
+            kidsContentGate.isAllowed(meta.id, meta.apiType, meta.imdbId, profile.language) ||
+            kidsContentGate.isAllowed(itemId, itemType, meta.imdbId, profile.language)
+        return allowed && isCurrentDetailProfile(profile)
+    }
+
+    private fun isCurrentDetailProfile(profile: DetailProfileContext): Boolean {
+        val current = profileManager.profiles.value.firstOrNull { it.id == profile.profileId }
+        return profileManager.activeProfileId.value == profile.profileId &&
+            current != null && current.isKids == profile.isKids &&
+            (!profile.isKids || tmdbSettingsDataStore.settings.value.language == profile.language)
     }
 
     private fun loadTmdbLogo(meta: Meta) {
@@ -1426,7 +1526,13 @@ class MetaDetailsViewModel @Inject constructor(
     private fun loadMoreLikeThisAsync(meta: Meta) {
         moreLikeThisJob?.cancel()
         moreLikeThisJob = viewModelScope.launch {
+            val profile = activeDetailProfileContext()
+            if (profile == null || !isAllowedForProfile(meta, profile)) {
+                _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
+                return@launch
+            }
             val settings = tmdbSettingsDataStore.settings.first()
+            if (profile.isKids && settings.language != profile.language) return@launch
             val source = when {
                 shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
                 shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
@@ -1501,16 +1607,23 @@ class MetaDetailsViewModel @Inject constructor(
                 }
             }
 
+            val safeRecommendations = if (profile.isKids) {
+                kidsContentGate.filterPreviews(rawRecommendations, profile.language)
+            } else {
+                rawRecommendations
+            }
             val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
             val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
             val recommendations = if (hideUnreleasedContent) {
                 val today = LocalDate.now()
-                rawRecommendations.filterNot { it.isUnreleased(today) }
+                safeRecommendations.filterNot { it.isUnreleased(today) }
             } else {
-                rawRecommendations
+                safeRecommendations
             }.withCustomPosterUrls(
                 com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.MORE_LIKE_THIS, enabledScreens)
             )
+
+            if (!isCurrentDetailProfile(profile)) return@launch
 
             _uiState.update { state ->
                 if (state.meta == null || state.meta.id == meta.id) {
@@ -1549,6 +1662,8 @@ class MetaDetailsViewModel @Inject constructor(
     private fun loadCollectionAsync(collectionId: Int, collectionName: String?, settings: TmdbSettings) {
         collectionJob?.cancel()
         collectionJob = viewModelScope.launch {
+            val profile = activeDetailProfileContext() ?: return@launch
+            if (profile.isKids && settings.language != profile.language) return@launch
             if (!settings.enabled || !settings.useCollections) {
                 _uiState.update { it.copy(collection = emptyList(), collectionName = null) }
                 return@launch
@@ -1566,14 +1681,21 @@ class MetaDetailsViewModel @Inject constructor(
 
             val collectionPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
             val collectionEnabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
-            val filteredItems = if (hideUnreleasedContent) {
-                val today = LocalDate.now()
-                collection.items.filterNot { it.isUnreleased(today) }
+            val safeCollectionItems = if (profile.isKids) {
+                kidsContentGate.filterPreviews(collection.items, profile.language)
             } else {
                 collection.items
+            }
+            val filteredItems = if (hideUnreleasedContent) {
+                val today = LocalDate.now()
+                safeCollectionItems.filterNot { it.isUnreleased(today) }
+            } else {
+                safeCollectionItems
             }.withCustomPosterUrls(
                 com.nuvio.tv.core.poster.patternForScreen(collectionPattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, collectionEnabledScreens)
             )
+
+            if (!isCurrentDetailProfile(profile)) return@launch
 
             _uiState.update { state ->
                 state.copy(

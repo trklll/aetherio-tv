@@ -13,6 +13,7 @@ import com.nuvio.tv.core.debrid.DirectDebridResolver
 import com.nuvio.tv.core.debrid.DirectDebridStreamPreparer
 import com.nuvio.tv.core.plugin.PluginManager
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.profile.KidsContentGate
 import com.nuvio.tv.core.player.AnimeSourceOrder
 import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
@@ -85,6 +86,13 @@ private const val TAG = "StreamScreenViewModel"
 private const val DIRECT_AUTOPLAY_HARD_TIMEOUT_MS = 60_000L
 private const val STREAM_FILTER_PAGE_SIZE = 100
 
+private data class PlaybackProfileGuard(
+    val profileId: Int,
+    val resolved: Boolean,
+    val isKids: Boolean,
+    val language: String
+)
+
 @HiltViewModel
 class StreamScreenViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -116,7 +124,8 @@ class StreamScreenViewModel @Inject constructor(
     private val serverPlayback: ServerPlayback,
     private val detailCustomizationStore: DetailCustomizationStore,
     party: com.nuvio.tv.core.party.PartyRepository,
-    profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    private val kidsContentGate: KidsContentGate,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private var autoPlayHandledForSession = false
@@ -349,6 +358,7 @@ class StreamScreenViewModel @Inject constructor(
                     externalPlaybackTracker.updateAutoNextOverlayStatus(message, progress)
                 }
         }
+        observePlaybackProfileGuard()
         if (manualSelection) {
             // Returning from a playback error: keep the user on stream selection.
             autoPlayHandledForSession = true
@@ -367,6 +377,54 @@ class StreamScreenViewModel @Inject constructor(
         }
         loadMissingMetaDetailsIfNeeded()
         loadStreams()
+    }
+
+    private fun observePlaybackProfileGuard() {
+        var previous = PlaybackProfileGuard(
+            profileId = profileManager.activeProfileId.value,
+            resolved = profileManager.activeProfile != null,
+            isKids = profileManager.activeProfile?.isKids == true,
+            language = tmdbSettingsDataStore.settings.value.language
+        )
+        viewModelScope.launch {
+            combine(profileManager.activeProfileId, profileManager.profiles, tmdbSettingsDataStore.settings) {
+                    profileId, profiles, settings ->
+                val profile = profiles.firstOrNull { it.id == profileId }
+                PlaybackProfileGuard(
+                    profileId = profileId,
+                    resolved = profile != null,
+                    isKids = profile?.isKids == true,
+                    language = settings.language
+                )
+            }
+                .distinctUntilChanged()
+                .collectLatest { current ->
+                    val old = previous
+                    previous = current
+                    if (old == current || (!old.isKids && !current.isKids)) return@collectLatest
+
+                    streamLoadScope?.cancel()
+                    streamLoadScope = null
+                    streamLoadJob = null
+                    streamLoadCompleted = false
+                    updateUiStateIfChanged {
+                        it.copy(
+                            isLoading = true,
+                            error = null,
+                            autoPlayStream = null,
+                            autoPlayPlaybackInfo = null,
+                            showDirectAutoPlayOverlay = false,
+                            isDirectAutoPlayFlow = false,
+                            addonStreams = emptyList(),
+                            allStreams = emptyList(),
+                            filteredStreams = emptyList(),
+                            availableAddons = emptyList(),
+                            sourceChips = emptyList()
+                        )
+                    }
+                    loadStreams()
+                }
+        }
     }
 
     private fun SavedStateHandle.getOptionalString(key: String): String? {
@@ -459,6 +517,51 @@ class StreamScreenViewModel @Inject constructor(
         streamLoadScope = newScope
         streamLoadJob = newScope.launch {
             streamLoadCompleted = false
+            val profileIdAtGate = profileManager.activeProfileId.value
+            val profilesAtGate = profileManager.profiles.first { profiles ->
+                profileManager.activeProfileId.value != profileIdAtGate || profiles.any { it.id == profileIdAtGate }
+            }
+            if (profileManager.activeProfileId.value != profileIdAtGate) {
+                streamLoadCompleted = true
+                loadStreams()
+                return@launch
+            }
+            val activeProfileIsKids = profilesAtGate.firstOrNull { it.id == profileIdAtGate }?.isKids == true
+            val playbackProfileIsKids = profilesAtGate
+                .firstOrNull { it.id == playbackProfileId }
+                ?.isKids == true
+            if (activeProfileIsKids || playbackProfileIsKids) {
+                val ratedContentId = contentId ?: videoId
+                val allowed = kidsContentGate.isAllowed(
+                    contentId = ratedContentId,
+                    contentType = contentType,
+                    language = tmdbSettingsDataStore.settings.first().language
+                )
+                val profileIsUnchanged = profileManager.activeProfileId.value == profileIdAtGate
+                val savedKidsProfileIsActive = !playbackProfileIsKids || activeProfileIsKids ||
+                    profileIdAtGate == playbackProfileId
+                if (!allowed || !profileIsUnchanged || !savedKidsProfileIsActive) {
+                    streamLoadCompleted = true
+                    updateUiStateIfChanged {
+                        it.copy(
+                            isLoading = false,
+                            isDirectAutoPlayFlow = false,
+                            showDirectAutoPlayOverlay = false,
+                            autoPlayDecided = true,
+                            autoPlayStream = null,
+                            autoPlayPlaybackInfo = null,
+                            directAutoPlayMessage = null,
+                            addonStreams = emptyList(),
+                            allStreams = emptyList(),
+                            filteredStreams = emptyList(),
+                            availableAddons = emptyList(),
+                            sourceChips = emptyList(),
+                            error = context.getString(R.string.kids_profile_content_blocked)
+                        )
+                    }
+                    return@launch
+                }
+            }
             val playerSettings = playerSettingsDataStore.playerSettings.first()
             val preferredLanguages = StreamAutoPlaySelector.resolvePreferredLanguages(
                 settings = playerSettings,

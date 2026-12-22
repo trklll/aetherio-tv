@@ -1627,6 +1627,9 @@
     <string name="profile_create_title">Crear perfil</string>
     <string name="profile_create_name_title">Elige un nombre</string>
     <string name="profile_create_name_placeholder">Tu nombre</string>
+    <string name="profile_create_summary_kids">Perfil Kids</string>
+    <string name="profile_create_summary_kids_enabled">Activado</string>
+    <string name="profile_create_summary_kids_disabled">Desactivado</string>
     <string name="profile_create_summary_confirm">OK</string>
     <string name="profile_create_summary_creating">Creando perfil…</string>
     <string name="profile_create_summary_disclosure">Qué se guarda en este equipo</string>
@@ -3542,4 +3545,25 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="player_skip_intro">Saltar intro</string>
     <string name="player_skip_outro">Saltar outro</string>
     <string name="player_cancel_next_episode">Cancelar y seguir viendo</string>
+    <string name="kids_profile_content_blocked">Este título no está disponible en un perfil Kids: su clasificación por edad local falta o no está permitida.</string>
+    <string name="kids_profile_local_rating_unavailable">No se puede mostrar contenido Kids porque este idioma no tiene una región local de clasificación verificada.</string>
+    <string name="kids_profile_no_content">No hay títulos disponibles con una clasificación Kids local verificada.</string>
+    <string name="kids_home_popular">Series populares para Kids</string>
+    <string name="kids_home_new_movies">Películas nuevas</string>
+    <string name="kids_home_new_series">Series nuevas</string>
+    <string name="kids_home_family_movies">Películas para ver en familia</string>
+    <string name="kids_home_animated_series">Series animadas</string>
+    <string name="kids_home_animated_movies">Películas animadas</string>
+    <string name="kids_home_anime">Anime</string>
+    <string name="kids_home_comedy">Comedia</string>
+    <string name="kids_home_adventure">Aventuras</string>
+    <string name="kids_home_fantasy">Mundos fantásticos</string>
+    <string name="kids_home_mystery">Misterios</string>
+    <string name="kids_home_friendship">Historias de amistad</string>
+    <string name="kids_home_nature">Animales y naturaleza</string>
+    <string name="kids_home_science">Ciencia y espacio</string>
+    <string name="kids_home_sports">Deportes y retos</string>
+    <string name="kids_home_short">Para ver en poco tiempo</string>
+    <string name="kids_home_family_series">Series para compartir</string>
+    <string name="kids_home_classics">Clásicos para compartir</string>
 </resources>

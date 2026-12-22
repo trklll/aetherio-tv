@@ -614,14 +614,15 @@ fun ProfileSelectionScreen(
                         }
                     }
                 },
-                onCreateProfile = { name, colorHex, avatarUrl, copyFromProfileId, copyProviderCredentials, pin, onComplete ->
+                onCreateProfile = { name, colorHex, avatarUrl, isKids, copyFromProfileId, copyProviderCredentials, pin, onComplete ->
                     viewModel.createProfile(
                         name = name,
                         avatarColorHex = colorHex,
                         avatarUrl = avatarUrl,
                         copyFromProfileId = copyFromProfileId,
                         copyProviderCredentials = copyProviderCredentials,
-                        replacePrimaryProfile = requiredPrimaryProfileSetup
+                        replacePrimaryProfile = requiredPrimaryProfileSetup,
+                        isKids = isKids
                     ) { result ->
                         when (result) {
                             is CreateProfileResult.Created -> {
@@ -1370,6 +1371,7 @@ private fun CreateProfileOverlay(
         name: String,
         colorHex: String,
         avatarUrl: String?,
+        isKids: Boolean,
         copyFromProfileId: Int?,
         copyProviderCredentials: Boolean,
         pin: String,
@@ -1380,6 +1382,7 @@ private fun CreateProfileOverlay(
     var stage by remember { mutableStateOf(ProfileCreationStage.Name) }
     var profileName by rememberSaveable { mutableStateOf("") }
     var selectedColorHex by rememberSaveable { mutableStateOf("#1E88E5") }
+    var isKidsProfile by rememberSaveable { mutableStateOf(false) }
     var selectedMascotIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var customAvatarUri by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCopySourceId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -1676,6 +1679,15 @@ private fun CreateProfileOverlay(
                         enabled = !isCreating,
                         onClick = { pinValue = ""; pinReturnsToSummary = true; stage = ProfileCreationStage.Pin }
                     )
+                    ProfileCreationSummaryRow(
+                        title = stringResource(R.string.profile_create_summary_kids),
+                        value = stringResource(
+                            if (isKidsProfile) R.string.profile_create_summary_kids_enabled
+                            else R.string.profile_create_summary_kids_disabled
+                        ),
+                        enabled = !isCreating,
+                        onClick = { isKidsProfile = !isKidsProfile }
+                    )
                     if (allowSettingsCopy) {
                         ProfileCreationFlowButton(
                             text = if (selectedCopySourceId == null) stringResource(R.string.profile_copy_settings_create_fresh)
@@ -1697,7 +1709,7 @@ private fun CreateProfileOverlay(
                                 creationError = context.getString(R.string.profile_create_pin_invalid)
                             } else {
                                 onCreateProfile(
-                                    profileName.trim(), selectedColorHex, selectedAvatarUrl,
+                                    profileName.trim(), selectedColorHex, selectedAvatarUrl, isKidsProfile,
                                     selectedCopySourceId, copyProviderCredentials, profilePin
                                 ) { created, message ->
                                     if (created) {

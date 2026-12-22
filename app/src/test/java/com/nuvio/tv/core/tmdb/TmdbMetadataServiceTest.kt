@@ -89,6 +89,29 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `kids rating lookup returns only certifications from the exact region`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getMovieReleaseDates(42, any()) } returns Response.success(
+            TmdbMovieReleaseDatesResponse(
+                listOf(
+                    TmdbMovieReleaseDateCountry("US", listOf(TmdbMovieReleaseDateItem("R"))),
+                    TmdbMovieReleaseDateCountry(
+                        "ES",
+                        listOf(TmdbMovieReleaseDateItem("7"), TmdbMovieReleaseDateItem("12"))
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            listOf("7", "12"),
+            TmdbMetadataService(api).fetchLocalAgeRatings(42, "movie", "ES")
+        )
+        assertEquals(emptyList<String>(), TmdbMetadataService(api).fetchLocalAgeRatings(42, "movie", "MX"))
+        coVerify(exactly = 2) { api.getMovieReleaseDates(42, any()) }
+    }
+
+    @Test
     fun `fetchLogo chooses the localized movie logo`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery { api.getMovieImages(42, any(), any()) } returns Response.success(

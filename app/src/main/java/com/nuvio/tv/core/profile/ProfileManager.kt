@@ -93,7 +93,8 @@ class ProfileManager @Inject constructor(
         usesPrimaryAddons: Boolean = false,
         usesPrimaryPlugins: Boolean = false,
         avatarId: String? = null,
-        avatarUrl: String? = null
+        avatarUrl: String? = null,
+        isKids: Boolean = false
     ): UserProfile? = profileMutationMutex.withLock {
         val current = profileDataStore.profilesList.first()
         if (current.size >= MAX_PROFILES) return@withLock null
@@ -107,6 +108,7 @@ class ProfileManager @Inject constructor(
             id = nextId,
             name = name.trim().ifEmpty { context.getString(R.string.profile_default_name, nextId) },
             avatarColorHex = avatarColorHex,
+            isKids = isKids,
             usesPrimaryAddons = canSharePrimarySettings && usesPrimaryAddons,
             usesPrimaryPlugins = canSharePrimarySettings && usesPrimaryPlugins,
             avatarId = avatarId,
@@ -126,12 +128,14 @@ class ProfileManager @Inject constructor(
     suspend fun replacePrimaryProfile(
         name: String,
         avatarColorHex: String,
-        avatarUrl: String?
+        avatarUrl: String?,
+        isKids: Boolean? = null
     ): UserProfile? = profileMutationMutex.withLock {
         val current = profileDataStore.profilesList.first().firstOrNull { it.id == 1 } ?: return@withLock null
         val replacement = current.copy(
             name = name.trim().ifEmpty { context.getString(R.string.profile_default_name, 1) },
             avatarColorHex = avatarColorHex,
+            isKids = isKids ?: current.isKids,
             avatarId = null,
             avatarUrl = avatarUrl
         )

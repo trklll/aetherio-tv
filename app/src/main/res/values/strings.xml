@@ -1636,6 +1636,9 @@
     <string name="profile_create_title">Create Profile</string>
     <string name="profile_create_name_title">Choose a name</string>
     <string name="profile_create_name_placeholder">Your name</string>
+    <string name="profile_create_summary_kids">Kids profile</string>
+    <string name="profile_create_summary_kids_enabled">On</string>
+    <string name="profile_create_summary_kids_disabled">Off</string>
     <string name="profile_create_summary_confirm">Done</string>
     <string name="profile_create_summary_creating">Creating profile…</string>
     <string name="profile_create_summary_disclosure">What stays on this device</string>
@@ -3549,4 +3552,25 @@
     <string name="player_skip_intro">Skip intro</string>
     <string name="player_skip_outro">Skip outro</string>
     <string name="player_cancel_next_episode">Cancel and keep watching</string>
+    <string name="kids_profile_content_blocked">This title is not available in a Kids profile because its local age rating is missing or not allowed.</string>
+    <string name="kids_profile_local_rating_unavailable">Kids titles can’t be shown because this language has no verified local age-rating region.</string>
+    <string name="kids_profile_no_content">No titles with a verified local Kids rating are available.</string>
+    <string name="kids_home_popular">Popular Kids series</string>
+    <string name="kids_home_new_movies">New movies</string>
+    <string name="kids_home_new_series">New series</string>
+    <string name="kids_home_family_movies">Family movies</string>
+    <string name="kids_home_animated_series">Animated series</string>
+    <string name="kids_home_animated_movies">Animated movies</string>
+    <string name="kids_home_anime">Anime</string>
+    <string name="kids_home_comedy">Comedy</string>
+    <string name="kids_home_adventure">Adventure</string>
+    <string name="kids_home_fantasy">Fantasy worlds</string>
+    <string name="kids_home_mystery">Mysteries</string>
+    <string name="kids_home_friendship">Friendship stories</string>
+    <string name="kids_home_nature">Animals and nature</string>
+    <string name="kids_home_science">Science and space</string>
+    <string name="kids_home_sports">Sports and challenges</string>
+    <string name="kids_home_short">Short watches</string>
+    <string name="kids_home_family_series">Series to watch together</string>
+    <string name="kids_home_classics">Family classics</string>
 </resources>

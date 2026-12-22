@@ -936,6 +936,7 @@ open class MainActivity : ComponentActivity() {
                                     currentRoute = currentRoute,
                                     activeProfileName = activeProfile?.name.orEmpty(),
                                     activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
+                                    isKidsProfile = activeProfile?.isKids != false,
                                     onSwitchProfile = handleSwitchProfile,
                                     onNavigate = { optimisticRoute = it },
                                     onExitApp = handleExitApp
