@@ -1519,6 +1519,23 @@ class TmdbMetadataService(
         )
     }
 
+    internal suspend fun findPersonId(name: String, language: String): Int? = withContext(ioDispatcher) {
+        fun nameKey(value: String) = normalizeSearchTitle(value).split(' ').sorted()
+        val expected = nameKey(name)
+        tmdbApi.searchPeople(TMDB_API_KEY, name, language).body()?.results.orEmpty()
+            .filter { nameKey(it.name) == expected }
+            .distinctBy { it.id }
+            .singleOrNull()?.id
+    }
+
+    internal suspend fun fetchPersonPhotos(personId: Int): List<String> = withContext(ioDispatcher) {
+        tmdbApi.getPersonImages(personId, TMDB_API_KEY).body()?.profiles.orEmpty()
+            .sortedByDescending { it.voteAverage ?: 0.0 }
+            .mapNotNull { buildImageUrl(it.filePath, "w500") }
+            .distinct()
+            .take(3)
+    }
+
     suspend fun fetchPersonDetail(
         personId: Int,
         preferCrewCredits: Boolean? = null,

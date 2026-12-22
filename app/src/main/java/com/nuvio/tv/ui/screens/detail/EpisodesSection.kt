@@ -49,6 +49,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import com.nuvio.tv.ui.components.WatchedMarker
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -402,6 +405,7 @@ internal fun EpisodesRow(
     onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val focusManager = LocalFocusManager.current
     val dedupedEpisodes = remember(episodes) { episodes.distinctBy { it.id } }
     val navigationKeyIsRepeat = LocalBigPictureNavigationKeyIsRepeat.current
     val openRail = LocalBigPictureOpenRail.current
@@ -560,7 +564,7 @@ internal fun EpisodesRow(
                 if (isRestoreTarget) onRestoreFocusHandled else null
             }
             val navigateSideways = navigate@{ key: AndroidKeyEvent, descriptions: Boolean ->
-                if (horizontalFocusJob?.isActive == true || !restoreEpisodeId.isNullOrBlank()) {
+                if (!restoreEpisodeId.isNullOrBlank()) {
                     return@navigate
                 }
                 val step = if ((key.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != isRtl) 1 else -1
@@ -574,9 +578,16 @@ internal fun EpisodesRow(
                 val requesters = if (descriptions) descriptionFocusRequesters else episodeFocusRequesters
                 // Let the row follow focus when the neighbor is already placed.
                 if (runCatching { requesters[target.id]?.requestFocus() == true }.getOrDefault(false)) {
+                    horizontalFocusJob?.cancel()
                     return@navigate
                 }
-                // Offscreen neighbors need to be brought into the lazy window first.
+                val direction = if (key.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) FocusDirection.Right else FocusDirection.Left
+                if (focusManager.moveFocus(direction)) {
+                    horizontalFocusJob?.cancel()
+                    return@navigate
+                }
+                if (horizontalFocusJob?.isActive == true) return@navigate
+                // If lazy focus search could not place the neighbor, reveal it with the same spring.
                 horizontalFocusJob = coroutineScope.launch {
                     lazyListState.revealAdjacentShelfItem(index, targetIndex)
                     requesters[target.id]?.requestFocusAfterFrames(frames = 1)
@@ -896,16 +907,21 @@ internal fun EpisodeCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(layout.dp(3))
                 ) {
-                    Icon(
-                        if (isWatched) Icons.Default.Check else Icons.Default.PlayArrow,
-                        contentDescription = if (isWatched) stringResource(R.string.episodes_cd_watched) else null,
-                        tint = runtimeColor,
-                        modifier = Modifier.size(layout.dp(16))
-                    )
+                    if (!isWatched) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = runtimeColor,
+                            modifier = Modifier.size(layout.dp(16))
+                        )
+                    }
                     if (runtimeLabel != null) {
                         Text(runtimeLabel, style = detailTextStyle(16, 19, FontWeight.Medium), color = runtimeColor)
                     }
                 }
+            }
+            if (isWatched) {
+                WatchedMarker(Modifier.align(Alignment.TopEnd).padding(layout.dp(8)), layout.dp(18), layout.dp(11))
             }
             if (showProgress) {
                 Box(

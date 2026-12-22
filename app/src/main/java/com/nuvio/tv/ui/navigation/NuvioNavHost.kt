@@ -374,8 +374,8 @@ private fun PlaybackNavHost(
                         navController.popBackStack()
                     }
                 },
-                onNavigateToCastDetail = { personId, personName, preferCrew ->
-                    childNav.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew))
+                onNavigateToCastDetail = { personId, personName, preferCrew, roleName, rolePhoto ->
+                    childNav.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew, roleName, rolePhoto))
                 },
                 onNavigateToTmdbEntityBrowse = { entityKind, entityId, entityName, sourceType ->
                     childNav.navigate(
@@ -1316,7 +1316,6 @@ private fun PlaybackNavHost(
 
         composable(Screen.AddonManager.route) {
             AddonManagerScreen(
-                showBuiltInHeader = !hideBuiltInHeaders,
                 onBackPress = { navController.popBackStack() },
                 onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
                 onNavigateToCollections = { navController.navigate(Screen.Collections.route) }
@@ -1446,7 +1445,9 @@ private fun PlaybackNavHost(
                 navArgument("preferCrew") {
                     type = NavType.BoolType
                     defaultValue = false
-                }
+                },
+                navArgument("roleName") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("rolePhoto") { type = NavType.StringType; nullable = true; defaultValue = null }
             )
         ) {
             CastDetailScreen(

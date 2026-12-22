@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,16 +236,19 @@ internal fun HeroContentSection(
                 synopsis = { description ->
                     DetailHeroSynopsis(
                         description = description,
+                        focused = synopsisFocused,
                         modifier = if (canReadMore) {
                     Modifier.bigPictureRailFocusTarget(synopsisFocus).onFocusChanged {
                                 synopsisFocused = it.isFocused
                                 if (it.isFocused) onHeroActionFocused()
                             }.focusProperties { down = playButtonFocusRequester }
                                 .background(
-                                    if (synopsisFocused) Color.White.copy(alpha = 0.14f) else Color.Transparent,
-                                    RoundedCornerShape(layout.dp(5))
+                                    if (synopsisFocused) Color.White else Color.Transparent,
+                                    RoundedCornerShape(layout.dp(16))
                                 )
+                                .clip(RoundedCornerShape(layout.dp(16)))
                                 .clickable(role = Role.Button, onClick = { onShowFullDescription(synopsisFocus) })
+                                .padding(horizontal = layout.dp(10), vertical = layout.dp(6))
                         } else Modifier
                     )
                 },

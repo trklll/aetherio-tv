@@ -351,7 +351,7 @@ fun GridContentCard(
                     )
                 }
 
-                if (isWatched) {
+                if (isWatched || LocalWatchedTitles.current.contains(item)) {
                     WatchedMarker(
                         modifier = Modifier
                             .align(Alignment.TopEnd)

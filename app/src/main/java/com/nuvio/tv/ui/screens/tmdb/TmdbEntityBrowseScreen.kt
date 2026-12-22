@@ -5,9 +5,7 @@ import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -49,7 +47,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -68,16 +65,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.collectAsState
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import androidx.compose.ui.graphics.ColorFilter
 import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
-import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tmdb.TmdbEntityBrowseData
 import com.nuvio.tv.core.tmdb.TmdbEntityKind
@@ -92,8 +83,6 @@ import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.screens.detail.drawDetailVignette
 import com.nuvio.tv.ui.screens.detail.detailVignetteBrush
-import com.nuvio.tv.ui.util.BlurTransformation
-import coil3.request.transformations
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BigPictureCard
@@ -258,7 +247,7 @@ private fun TmdbEntityBrowseContent(
             )
         } else {
             // Give the list extra trailing scroll room so the last rail can settle cleanly.
-            val railsTailPadding = maxHeight * 0.55f
+            val railsTailPadding = maxHeight * 0.32f
             val railHeaderFocusInset = NuvioTheme.spacing.xxl
             val railsBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec) {
                 val topInsetPx = with(localDensity) { railHeaderFocusInset.toPx() }
@@ -271,7 +260,11 @@ private fun TmdbEntityBrowseContent(
                         offset: Float,
                         size: Float,
                         containerSize: Float
-                    ): Float = offset - topInsetPx
+                    ): Float = when {
+                        offset < topInsetPx -> offset - topInsetPx
+                        offset + size > containerSize -> offset + size - containerSize
+                        else -> 0f
+                    }
                 }
             }
 
@@ -362,8 +355,6 @@ private fun rememberBackgroundRequest(
             ImageRequest.Builder(context)
                 .data(it)
                 .size(480, 270)
-                .transformations(BlurTransformation(radius = 10))
-                .crossfade(true)
                 .build()
         }
     }
@@ -375,129 +366,41 @@ private fun TmdbEntityHero(
     modifier: Modifier = Modifier
 ) {
     val hasLogo = !data.header.logo.isNullOrBlank()
-    val isCompany = data.header.kind == TmdbEntityKind.COMPANY
-    val companyDescription = if (isCompany) {
-        data.header.description?.trim()?.takeIf { it.isNotBlank() }
-            ?: stringResource(
-                R.string.tmdb_entity_company_description_fallback,
-                data.header.name,
-                data.header.originCountry?.takeIf { it.isNotBlank() }?.let { " de $it" }.orEmpty(),
-                data.header.secondaryLabel?.takeIf { it.isNotBlank() }?.let { " con sede en $it" }.orEmpty()
-            )
-    } else {
-        null
-    }
-
+    val description = data.header.description?.trim()?.takeIf { it.isNotBlank() }
+    val location = listOfNotNull(
+        data.header.originCountry?.trim()?.takeIf { it.isNotBlank() },
+        data.header.secondaryLabel?.trim()?.takeIf { it.isNotBlank() }
+    ).distinct().joinToString(" • ")
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = NuvioTheme.spacing.xxxl),
+        modifier = modifier.fillMaxWidth().padding(horizontal = NuvioTheme.spacing.xxxl),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        val context = LocalContext.current
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = if (hasLogo) NuvioTheme.spacing.xxl else NuvioTheme.spacing.none)
-        ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(entityKindLabel(data.header.kind), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.62f))
             Text(
-                text = entityKindLabel(data.header.kind),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.4.sp
-                ),
-                color = NuvioTheme.colors.TextSecondary
+                data.header.name,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 46.sp),
+                color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            if (!isCompany || !hasLogo) {
-                Text(
-                    text = data.header.name,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 56.sp,
-                        lineHeight = 60.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-1).sp
-                    ),
-                    color = NuvioTheme.colors.TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (location.isNotBlank()) {
+                Text(location, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (isCompany) {
-                if (!hasLogo) Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = companyDescription.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        lineHeight = 24.sp
-                    ),
-                    color = NuvioTheme.colors.TextSecondary,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(0.88f)
-                )
-            } else {
-                val metaLine = listOfNotNull(
-                    data.header.originCountry?.takeIf { it.isNotBlank() },
-                    data.header.secondaryLabel?.takeIf { it.isNotBlank() }
-                ).joinToString(" • ")
-                if (metaLine.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-                    Text(
-                        text = metaLine,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = NuvioTheme.colors.TextSecondary
-                    )
-                }
-                data.header.description?.takeIf { it.isNotBlank() }?.let { description ->
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                        color = NuvioTheme.colors.TextSecondary,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(0.88f)
-                    )
-                }
+            if (description != null) {
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
-
         if (hasLogo) {
-            val logoPainter = rememberAsyncImagePainter(
-                model = ImageRequest.Builder(context)
-                    .data(data.header.logo)
-                    .crossfade(true)
-                    .allowHardware(false) // needed to read pixels
-                    .build()
-            )
-
-            // Detect dark monochrome logo and tint white if needed
-            var logoColorFilter by remember { mutableStateOf<ColorFilter?>(null) }
-            val painterState by logoPainter.state.collectAsState()
-            LaunchedEffect(painterState) {
-                if (painterState is AsyncImagePainter.State.Success) {
-                    val bitmap = ((painterState as AsyncImagePainter.State.Success).result.image as? coil3.BitmapImage)?.bitmap
-                    if (bitmap != null) {
-                        val isDarkMono = isLogoDarkAndMonochrome(bitmap)
-                        logoColorFilter = if (isDarkMono) {
-                            // Tint all opaque pixels white, preserving transparency
-                            ColorFilter.tint(Color.White, BlendMode.SrcIn)
-                        } else null
-                    }
-                }
-            }
-
-            Image(
-                painter = logoPainter,
-                contentDescription = data.header.name,
-                modifier = Modifier
-                    .width(280.dp)
-                    .height(120.dp)
-                    .semantics { heading() },
-                contentScale = ContentScale.Fit,
-                colorFilter = logoColorFilter
+            AsyncImage(
+                model = data.header.logo,
+                contentDescription = null,
+                modifier = Modifier.width(184.dp).height(94.dp)
+                    .background(Color(0xFFF3F3F5), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                contentScale = ContentScale.Fit
             )
         }
     }
@@ -674,6 +577,7 @@ private fun EntityRailRow(
                         BigPictureMediaArtwork(
                             artwork = item.poster ?: item.background,
                             title = item.name,
+                            media = item,
                             scale = scale,
                             watchedLabel = if (watched) stringResource(R.string.big_picture_watched) else null
                         )
@@ -701,44 +605,5 @@ private fun railTitle(rail: TmdbEntityRail): String {
         TmdbEntityRailType.TOP_RATED -> stringResource(R.string.tmdb_entity_rail_top_rated)
         TmdbEntityRailType.RECENT -> stringResource(R.string.tmdb_entity_rail_recent)
     }
-    return "$mediaLabel • $railLabel"
-}
-
-/**
- * Samples pixels from a [Bitmap] and returns true only if the non-transparent
- * pixels are both predominantly dark AND low-saturation (grayscale / monochrome).
- * This avoids treating colorful logos (red, blue, etc.) as "black".
- */
-private fun isLogoDarkAndMonochrome(bitmap: Bitmap): Boolean {
-    val width = bitmap.width
-    val height = bitmap.height
-    val step = maxOf(1, minOf(width, height) / 20) // sample ~20×20 grid
-    var totalLuminance = 0.0
-    var totalSaturation = 0.0
-    var count = 0
-    val hsv = FloatArray(3)
-    var x = 0
-    while (x < width) {
-        var y = 0
-        while (y < height) {
-            val pixel = bitmap.getPixel(x, y)
-            val alpha = (pixel ushr 24) and 0xFF
-            if (alpha > 50) { // skip transparent / nearly-transparent pixels
-                val r = ((pixel ushr 16) and 0xFF) / 255.0
-                val g = ((pixel ushr 8) and 0xFF) / 255.0
-                val b = (pixel and 0xFF) / 255.0
-                totalLuminance += 0.2126 * r + 0.7152 * g + 0.0722 * b
-                android.graphics.Color.colorToHSV(pixel, hsv)
-                totalSaturation += hsv[1]
-                count++
-            }
-            y += step
-        }
-        x += step
-    }
-    if (count == 0) return false
-    val avgLuminance = totalLuminance / count
-    val avgSaturation = totalSaturation / count
-    // Dark (luminance < 0.3) AND grayscale (saturation < 0.2)
-    return avgLuminance < 0.3 && avgSaturation < 0.2
+    return "$mediaLabel · $railLabel"
 }

@@ -149,7 +149,7 @@ internal fun StreamingPlatformScreen(
                                         modifier = focusModifier(if (index == 0) "genres" else movie.id),
                                         onClick = { onOpenTitle(movie) },
                                         onContextMenu = { anchor -> onTitleOptions(movie, anchor) }
-                                    ) { BigPictureMediaArtwork(movie.poster, movie.name, scale) }
+                                    ) { BigPictureMediaArtwork(movie.poster, movie.name, scale, media = movie) }
                                 }
                             }
                         }
@@ -318,6 +318,7 @@ private fun LazyListScope.platformShelves(
                         ) {
                             BigPictureMediaArtwork(
                                 item.poster, item.name, scale,
+                                media = item,
                                 rank = (index + 1).takeIf { shelf == PlatformShelf.ANIME_TOP || shelf == PlatformShelf.TOP_MOVIES }
                             )
                         }

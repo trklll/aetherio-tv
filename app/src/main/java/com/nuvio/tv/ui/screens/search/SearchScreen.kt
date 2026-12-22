@@ -99,6 +99,8 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.nuvio.tv.ui.components.BigPictureKeyboard
 import com.nuvio.tv.ui.components.TvMediaRows
+import com.nuvio.tv.ui.components.LocalWatchedTitles
+import com.nuvio.tv.ui.components.WatchedMarker
 import com.nuvio.tv.ui.components.BigPictureKeyboardMode
 import com.nuvio.tv.ui.components.bigPictureKeyboardRows
 import com.nuvio.tv.ui.components.isBigPictureKeyboardCharacter
@@ -962,6 +964,11 @@ private fun SearchPosters(
                 } else {
                     SearchText(item.name, 14, scale, Modifier.padding(18.dp * scale), lines = 3, color = Color.White.copy(alpha = 0.5f))
                 }
+                if (LocalWatchedTitles.current.contains(item)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+                        WatchedMarker(Modifier.padding(8.dp * scale), 23.dp * scale, 14.dp * scale)
+                    }
+                }
                 if (focused) {
                     val type = stringResource(if (item.isSearchSeries()) R.string.bp_search_series_one else R.string.bp_search_movie)
                     val genre = item.genres.firstOrNull()?.let { localizedGenreLabel(it) }
@@ -1158,6 +1165,9 @@ private fun SearchWideCard(
                 } else {
                     Icon(Icons.Default.Search, null, Modifier.size(36.dp * scale), tint = Color.White.copy(alpha = 0.72f))
                 }
+            }
+            if (card.title?.let { LocalWatchedTitles.current.contains(it) } == true) {
+                WatchedMarker(size = 23.dp * scale, iconSize = 14.dp * scale)
             }
             Column(Modifier.weight(1f)) {
                 SearchText(

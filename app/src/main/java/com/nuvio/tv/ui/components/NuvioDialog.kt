@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -34,9 +35,12 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
+import com.nuvio.tv.ui.theme.InterFamily
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+
+internal val LocalSettingsDetailDialogs = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -61,7 +65,8 @@ fun NuvioDialog(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val maxDialogHeight = (LocalConfiguration.current.screenHeightDp.dp - NuvioTheme.spacing.xxxl).coerceAtLeast(320.dp)
-    val containerShape = RoundedCornerShape(containerCornerRadius)
+    val detailSurface = LocalSettingsDetailDialogs.current
+    val containerShape = RoundedCornerShape(if (detailSurface) 22.dp else containerCornerRadius)
     val backgroundModifier = when {
         glassSurface -> {
             val blur = glassHazeState?.let { state ->
@@ -75,6 +80,7 @@ fun NuvioDialog(
                 .background(Color.White.copy(alpha = 0.12f), containerShape)
                 .background(Color.Black.copy(alpha = 0.36f), containerShape)
         }
+        detailSurface && containerBrush == null -> Modifier.background(Color(0xF2191919), containerShape)
         containerBrush == null -> Modifier.background(NuvioTheme.colors.BackgroundElevated, containerShape)
         else -> Modifier.background(containerBrush, containerShape)
     }
@@ -93,7 +99,7 @@ fun NuvioDialog(
                 .then(backgroundModifier)
                 .border(
                     containerBorderWidth,
-                    containerBorderColor ?: if (glassSurface) Color.White.copy(alpha = 0.16f) else NuvioTheme.colors.Border,
+                    containerBorderColor ?: if (glassSurface || detailSurface) Color.White.copy(alpha = 0.16f) else NuvioTheme.colors.Border,
                     containerShape
                 )
                 .then(if (suppressFirstKeyUp) Modifier.requireFreshSelectPress() else Modifier)
@@ -109,12 +115,13 @@ fun NuvioDialog(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            textDirection = title.contentTextDirection()
+                            textDirection = title.contentTextDirection(),
+                            fontFamily = if (detailSurface) InterFamily else MaterialTheme.typography.titleLarge.fontFamily
                         ),
-                        color = NuvioTheme.colors.TextPrimary,
+                        color = if (detailSurface) Color.White else NuvioTheme.colors.TextPrimary,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = titleTextAlign,
-                        maxLines = 1,
+                        maxLines = if (detailSurface) 2 else 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

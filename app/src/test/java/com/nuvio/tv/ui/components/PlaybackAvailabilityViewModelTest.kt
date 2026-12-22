@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.components
 import androidx.lifecycle.ViewModelStore
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.data.local.PluginDataStore
+import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.data.mediaserver.ServerRepository
 import com.nuvio.tv.data.mediaserver.ServerStreams
 import com.nuvio.tv.data.mediaserver.ServersUiState
@@ -11,6 +12,7 @@ import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.MetaRepository
+import com.nuvio.tv.domain.repository.WatchProgressRepository
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -57,7 +59,13 @@ class PlaybackAvailabilityViewModelTest {
                 pluginDataStore,
                 metaRepository,
                 serverRepository,
-                serverStreams
+                serverStreams,
+                mockk<WatchProgressRepository> {
+                    every { observeWatchedMovieIds() } returns MutableStateFlow(emptySet())
+                },
+                mockk<WatchedSeriesStateHolder> {
+                    every { fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
+                }
             )
             viewModelStore.put("availability", viewModel)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {

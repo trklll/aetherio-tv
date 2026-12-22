@@ -86,6 +86,7 @@ import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.TvMediaRows
+import com.nuvio.tv.ui.components.WatchedMarker
 import com.nuvio.tv.ui.components.animateContentRowTo
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
@@ -293,7 +294,7 @@ internal fun BigPictureHomeContent(
             }
         }
         LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, showPreview, ambientShowing) {
-            if (!railOpen && optionsKey == null && !showPreview && !ambientShowing && heroes.size > 1) {
+            if (!scrolled && !railOpen && optionsKey == null && !showPreview && !ambientShowing && heroes.size > 1) {
                 val hold = when {
                     trailerFinished -> 2500L
                     trailersEnabled && trailerUrl != null -> 35_000L
@@ -309,8 +310,7 @@ internal fun BigPictureHomeContent(
         BigPictureHomeBackdrop(
             artwork = backdrop,
             mediaKey = hero?.id,
-            scroll = scroll,
-            scale = scale,
+            scroll = { scroll },
             trailerUrl = trailerUrl.takeIf { trailerStarted && !trailerFinished },
             trailerAudioUrl = hero?.id?.let { viewModel.trailerPreviewAudioUrls[it] },
             trailerMuted = uiState.focusedPosterBackdropTrailerMuted,
@@ -853,7 +853,8 @@ internal fun BigPictureMediaArtwork(
     rank: Int? = null,
     blurArtwork: Boolean = false,
     watchedLabel: String? = null,
-    fallbackArtwork: String? = null
+    fallbackArtwork: String? = null,
+    media: MetaPreview? = null
 ) {
     var usingFallback by remember(artwork, fallbackArtwork) {
         mutableStateOf(artwork.isNullOrBlank() && !fallbackArtwork.isNullOrBlank())
@@ -904,11 +905,11 @@ internal fun BigPictureMediaArtwork(
                 }
             }
         }
-        if (watchedLabel != null) {
-            Text(
-                watchedLabel, color = Color.White, fontSize = (13 * scale).sp,
-                modifier = Modifier.align(Alignment.TopEnd).padding((10 * scale).dp)
-                    .background(Color.Black.copy(alpha = 0.72f)).padding(horizontal = (8 * scale).dp)
+        if (watchedLabel != null || media?.let { com.nuvio.tv.ui.components.LocalWatchedTitles.current.contains(it) } == true) {
+            WatchedMarker(
+                modifier = Modifier.align(Alignment.TopEnd).padding((10 * scale).dp),
+                size = (23 * scale).dp,
+                iconSize = (14 * scale).dp
             )
         }
         if (rating != null) {

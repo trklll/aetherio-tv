@@ -30,8 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
@@ -73,17 +71,13 @@ import dev.chrisbanes.haze.HazeState
 internal fun BigPictureHomeBackdrop(
     artwork: String?,
     mediaKey: String?,
-    scroll: Float,
-    scale: Float,
+    scroll: () -> Float,
     trailerUrl: String?,
     trailerAudioUrl: String?,
     trailerMuted: Boolean,
     onTrailerFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val blur = (scroll / 12f).coerceIn(0f, 28f)
-    val vignette = (1f - scroll / 240f).coerceIn(0f, 1f)
-    val dark = (scroll / 400f).coerceIn(0f, 0.55f)
     Box(modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
         AnimatedContent(
             targetState = mediaKey to artwork,
@@ -93,7 +87,7 @@ internal fun BigPictureHomeBackdrop(
                     expandFrom = Alignment.End
                 ) togetherWith fadeOut(tween(durationMillis = 0, delayMillis = 850))
             },
-            modifier = Modifier.fillMaxSize().blur((blur * scale).dp, BlurredEdgeTreatment.Unbounded),
+            modifier = Modifier.fillMaxSize(),
             label = "Big Picture backdrop"
         ) { (_, url) ->
             AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -116,16 +110,19 @@ internal fun BigPictureHomeBackdrop(
                 val ratio = size.height * 0.85f / xRadius
                 val shade = Brush.radialGradient(
                     0.44f to Color.Transparent,
-                    0.68f to Color.Black.copy(alpha = 0.28f * vignette),
-                    1f to Color.Black.copy(alpha = 0.9f * vignette),
+                    0.68f to Color.Black.copy(alpha = 0.28f),
+                    1f to Color.Black.copy(alpha = 0.9f),
                     center = Offset(size.width / 2f, size.height / 2f),
                     radius = xRadius
                 )
                 onDrawBehind {
+                    val progress = scroll()
+                    val vignette = (1f - progress / 240f).coerceIn(0f, 1f)
+                    val dark = (progress / 400f).coerceIn(0f, 0.55f)
                     if (vignette > 0f) {
                         scale(1f, ratio) {
                             val height = size.height / ratio
-                            drawRect(shade, Offset(0f, (size.height - height) / 2f), Size(size.width, height))
+                            drawRect(shade, Offset(0f, (size.height - height) / 2f), Size(size.width, height), alpha = vignette)
                         }
                     }
                     drawRect(Color.Black.copy(alpha = dark))

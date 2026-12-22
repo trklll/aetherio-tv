@@ -206,6 +206,12 @@ interface TmdbApi {
         @Query("language") language: String? = null
     ): Response<TmdbPersonCreditsResponse>
 
+    @GET("person/{person_id}/images")
+    suspend fun getPersonImages(
+        @Path("person_id") personId: Int,
+        @Query("api_key") apiKey: String
+    ): Response<TmdbPersonImagesResponse>
+
     @GET("company/{company_id}")
     suspend fun getCompanyDetails(
         @Path("company_id") companyId: Int,
@@ -752,6 +758,9 @@ data class TmdbRecommendationResult(
 )
 
 // ── Person / Cast Detail DTOs ──
+
+@JsonClass(generateAdapter = true)
+data class TmdbPersonImagesResponse(val profiles: List<TmdbImage>? = null)
 
 @JsonClass(generateAdapter = true)
 data class TmdbPersonResponse(

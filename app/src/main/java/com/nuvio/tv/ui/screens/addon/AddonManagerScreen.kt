@@ -119,6 +119,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.ManagementPageHeading
+import com.nuvio.tv.ui.components.ManagementPageBackground
+import com.nuvio.tv.ui.components.ManagementCardBackground
+import com.nuvio.tv.ui.components.ManagementCardFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 
@@ -136,7 +140,6 @@ private enum class AddonManagerFocusTarget {
 @Composable
 fun AddonManagerScreen(
     viewModel: AddonManagerViewModel = hiltViewModel(),
-    showBuiltInHeader: Boolean = true,
     onBackPress: () -> Unit = {},
     onNavigateToCatalogOrder: () -> Unit = {},
     onNavigateToCollections: () -> Unit = {}
@@ -157,7 +160,7 @@ fun AddonManagerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(NuvioTheme.colors.Background),
+                .background(ManagementPageBackground),
             contentAlignment = Alignment.Center
         ) {
             LoadingIndicator()
@@ -317,7 +320,7 @@ fun AddonManagerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NuvioTheme.colors.Background)
+            .background(ManagementPageBackground)
     ) {
         LazyColumn(
             state = listState,
@@ -330,14 +333,13 @@ fun AddonManagerScreen(
                         null -> surfaceFocusRequester
                     }
                 ),
-            contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+            contentPadding = PaddingValues(horizontal = 46.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.addon_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = if (showBuiltInHeader) NuvioTheme.colors.TextPrimary else Color.Transparent
+            item(key = "addon_heading") {
+                ManagementPageHeading(
+                    stringResource(R.string.addon_title),
+                    stringResource(R.string.bp_settings_addons_help)
                 )
             }
 
@@ -364,7 +366,7 @@ fun AddonManagerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateContentSize(),
-                        colors = CardDefaults.cardColors(containerColor = NuvioTheme.colors.BackgroundCard),
+                        colors = CardDefaults.cardColors(containerColor = ManagementCardBackground),
                         shape = RoundedCornerShape(NuvioTheme.radii.md)
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
@@ -461,9 +463,9 @@ fun AddonManagerScreen(
                                         .focusRequester(installButtonFocusRequester)
                                         .semantics { role = Role.Button },
                                     colors = ButtonDefaults.colors(
-                                        containerColor = NuvioTheme.colors.BackgroundCard,
+                                        containerColor = ManagementCardBackground,
                                         contentColor = NuvioTheme.colors.TextPrimary,
-                                        focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                                        focusedContainerColor = ManagementCardFocus,
                                         focusedContentColor = NuvioTheme.colors.Primary
                                     ),
                                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
@@ -730,8 +732,8 @@ private fun ManageFromPhoneCard(
             }
             .semantics { role = Role.Button },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.FocusBackground
+            containerColor = ManagementCardBackground,
+            focusedContainerColor = ManagementCardFocus
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
@@ -796,8 +798,8 @@ private fun CatalogOrderEntryCard(
             .onFocusChanged { isFocused = it.isFocused }
             .semantics { role = Role.Button },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.FocusBackground
+            containerColor = ManagementCardBackground,
+            focusedContainerColor = ManagementCardFocus
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
@@ -862,8 +864,8 @@ private fun CollectionsEntryCard(
             .onFocusChanged { isFocused = it.isFocused }
             .semantics { role = Role.Button },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.FocusBackground
+            containerColor = ManagementCardBackground,
+            focusedContainerColor = ManagementCardFocus
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
@@ -928,8 +930,8 @@ private fun RefreshAddonsEntryCard(
             .onFocusChanged { isFocused = it.isFocused }
             .semantics { role = Role.Button },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.FocusBackground
+            containerColor = ManagementCardBackground,
+            focusedContainerColor = ManagementCardFocus
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
@@ -1046,7 +1048,7 @@ internal fun QrCodeOverlay(
                     .semantics { role = Role.Button },
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = NuvioTheme.colors.Surface,
-                    focusedContainerColor = NuvioTheme.colors.FocusBackground
+                    focusedContainerColor = ManagementCardFocus
                 ),
                 border = ClickableSurfaceDefaults.border(
                     focusedBorder = Border(
@@ -1309,7 +1311,7 @@ internal fun ConfirmAddonChangesDialog(
                             modifier = Modifier.semantics { role = Role.Button },
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = NuvioTheme.colors.Surface,
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground
+                                focusedContainerColor = ManagementCardFocus
                             ),
                             border = ClickableSurfaceDefaults.border(
                                 focusedBorder = Border(
@@ -1390,7 +1392,7 @@ private fun AddonCard(
                 .fillMaxWidth()
                 .animateContentSize(),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
+                containerColor = ManagementCardBackground,
                 focusedContainerColor = NuvioTheme.colors.BackgroundCard
             ),
             border = ClickableSurfaceDefaults.border(
@@ -1415,7 +1417,7 @@ private fun AddonCard(
                 .focusProperties {
                     enter = { effectiveToggleFocusRequester }
                 },
-            colors = CardDefaults.cardColors(containerColor = NuvioTheme.colors.BackgroundCard),
+            colors = CardDefaults.cardColors(containerColor = ManagementCardBackground),
             shape = RoundedCornerShape(NuvioTheme.radii.md)
         ) {
             AddonCardContent(
@@ -1499,7 +1501,7 @@ private fun AddonCardContent(
                             },
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Color.Transparent,
-                            focusedContainerColor = NuvioTheme.colors.FocusBackground
+                            focusedContainerColor = ManagementCardFocus
                         ),
                         border = ClickableSurfaceDefaults.border(
                             focusedBorder = Border(
@@ -1530,9 +1532,9 @@ private fun AddonCardContent(
                             enabled = canMoveUp,
                             modifier = Modifier.semantics { role = Role.Button },
                             colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
+                                containerColor = ManagementCardBackground,
                                 contentColor = NuvioTheme.colors.TextSecondary,
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                                focusedContainerColor = ManagementCardFocus,
                                 focusedContentColor = NuvioTheme.colors.Primary
                             ),
                             shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
@@ -1544,9 +1546,9 @@ private fun AddonCardContent(
                             enabled = canMoveDown,
                             modifier = Modifier.semantics { role = Role.Button },
                             colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
+                                containerColor = ManagementCardBackground,
                                 contentColor = NuvioTheme.colors.TextSecondary,
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                                focusedContainerColor = ManagementCardFocus,
                                 focusedContentColor = NuvioTheme.colors.Primary
                             ),
                             shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
@@ -1558,9 +1560,9 @@ private fun AddonCardContent(
                         onClick = onRemove,
                         modifier = Modifier.semantics { role = Role.Button },
                         colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
+                            containerColor = ManagementCardBackground,
                             contentColor = NuvioTheme.colors.TextSecondary,
-                            focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                            focusedContainerColor = ManagementCardFocus,
                             focusedContentColor = NuvioTheme.colors.Error
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))

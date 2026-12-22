@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -22,11 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -43,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -72,6 +69,9 @@ import com.nuvio.tv.domain.model.PersonDetail
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
 import com.nuvio.tv.ui.screens.detail.DetailSynopsisDialog
+import com.nuvio.tv.ui.screens.detail.DetailHeroSynopsis
+import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
+import com.nuvio.tv.ui.screens.detail.LocalBigPictureDetailLayout
 import com.nuvio.tv.ui.screens.detail.detailScrollDistanceToFit
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
@@ -95,6 +95,7 @@ fun CastDetailScreen(
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val gallery by viewModel.gallery.collectAsStateWithLifecycle()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsStateWithLifecycle()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsStateWithLifecycle()
     val posterOptionsState by viewModel.posterOptions.state.collectAsStateWithLifecycle()
@@ -103,11 +104,14 @@ fun CastDetailScreen(
     Box(Modifier.fillMaxSize().background(CastPageBackground)) {
         Crossfade(targetState = uiState, label = "Cast detail") { state ->
             when (state) {
-                CastDetailUiState.Loading -> LoadingIndicator()
+                CastDetailUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LoadingIndicator()
+                }
                 is CastDetailUiState.Error -> CastDetailError(state.message, viewModel::retry)
                 is CastDetailUiState.Success -> key(state.personDetail.tmdbId) {
                     CastDetailContent(
                         person = state.personDetail,
+                        gallery = gallery,
                         onItemClick = { onNavigateToDetail(it.id, it.apiType, null) },
                         onItemLongPress = { item, anchor -> viewModel.posterOptions.show(item, null, anchor) },
                         isItemWatched = {
@@ -134,6 +138,7 @@ private data class CastCreditShelf(val key: String, val title: Int, val credits:
 @Composable
 private fun CastDetailContent(
     person: PersonDetail,
+    gallery: List<CastPortrait>,
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview, Rect?) -> Unit,
     isItemWatched: (MetaPreview) -> Boolean
@@ -141,24 +146,15 @@ private fun CastDetailContent(
     val shelves = remember(person.tvCredits, person.movieCredits) {
         listOf(
             CastCreditShelf("series", R.string.type_series, person.tvCredits.forCastShelf()),
-            CastCreditShelf("movies", R.string.type_movies, person.movieCredits.forCastShelf()),
-            CastCreditShelf(
-                "family",
-                R.string.cast_detail_family,
-                (person.tvCredits + person.movieCredits).filter { "Family" in it.genres }.forCastShelf()
-            )
+            CastCreditShelf("movies", R.string.type_movies, person.movieCredits.forCastShelf())
         ).filter { it.credits.isNotEmpty() }
     }
     val pageState = rememberLazyListState()
     val seriesState = rememberLazyListState()
     val movieState = rememberLazyListState()
-    val familyState = rememberLazyListState()
-    fun rowState(shelf: CastCreditShelf) = when (shelf.key) {
-        "series" -> seriesState
-        "movies" -> movieState
-        else -> familyState
-    }
+    fun rowState(shelf: CastCreditShelf) = if (shelf.key == "series") seriesState else movieState
     val restoreFocus = remember { FocusRequester() }
+    val portraitFocus = remember { FocusRequester() }
     var selectedShelf by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCredit by rememberSaveable { mutableStateOf<String?>(null) }
     var focusTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -176,6 +172,10 @@ private fun CastDetailContent(
     }
 
     LaunchedEffect(resumeToken, shelves) {
+        if (!openedCredit) {
+            portraitFocus.requestFocusAfterFrames()
+            return@LaunchedEffect
+        }
         if (shelves.isEmpty()) return@LaunchedEffect
         val shelfIndex = shelves.indexOfFirst { it.key == selectedShelf }.coerceAtLeast(0)
         val shelf = shelves[shelfIndex]
@@ -217,7 +217,7 @@ private fun CastDetailContent(
             ) {
                 item("person") {
                     CastPersonHeader(
-                        person, scale, onShowBiography = { showBiography = true },
+                        person, gallery, scale, portraitFocus, onShowBiography = { showBiography = true },
                         modifier = Modifier.frameActorSection(onHeight = { headerHeight = it })
                     )
                 }
@@ -257,6 +257,7 @@ private fun CastDetailContent(
                                         artwork = credit.poster,
                                         title = credit.name,
                                         scale = scale,
+                                        media = credit,
                                         watchedLabel = if (isItemWatched(credit)) {
                                             stringResource(R.string.big_picture_watched)
                                         } else {
@@ -312,81 +313,83 @@ private val MetaPreview.castCreditKey: String
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CastPersonHeader(person: PersonDetail, scale: Float, onShowBiography: () -> Unit, modifier: Modifier = Modifier) {
+private fun CastPersonHeader(
+    person: PersonDetail,
+    gallery: List<CastPortrait>,
+    scale: Float,
+    portraitFocus: FocusRequester,
+    onShowBiography: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val biography = person.biography?.takeIf { it.isNotBlank() }
-    var portraitFocused by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier.fillMaxWidth()
-            .padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)
-            .padding(top = (120 * scale).dp),
-        contentAlignment = Alignment.Center
+    val initialPortrait = CastPortrait(person.name, person.profilePhoto)
+    val portraits = gallery.ifEmpty { listOf(initialPortrait) }
+    var selected by remember(person.tmdbId) { mutableStateOf(initialPortrait) }
+    var synopsisFocused by remember { mutableStateOf(false) }
+    val synopsisShape = RoundedCornerShape((18 * scale).dp)
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = (BIG_PICTURE_GUTTER * scale).dp)
+            .padding(top = (112 * scale).dp, bottom = (26 * scale).dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((34 * scale).dp)
     ) {
-        Row(
-            modifier = Modifier.widthIn(max = (1144 * scale).dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((48 * scale).dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy((12 * scale).dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size((250 * scale).dp)
-                    .shadow((14 * scale).dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color(0xFF38393B))
-                    .then(
-                        if (biography != null) {
-                            Modifier
-                                .onFocusChanged { portraitFocused = it.isFocused }
-                                .clickable(onClick = onShowBiography)
-                        } else {
-                            Modifier
-                        }
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                horizontalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = person.name.firstOrNull()?.uppercase() ?: "?",
-                    color = Color.White,
-                    fontFamily = InterFamily,
-                    fontSize = (68 * scale).sp
-                )
-                AsyncImage(
-                    model = person.profilePhoto,
-                    contentDescription = person.name,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                if (portraitFocused) {
-                    Box(Modifier.fillMaxSize().border((2 * scale).dp, Color.White, CircleShape))
+                portraits.forEach { portrait ->
+                    key(portrait.imageUrl, portrait.label) {
+                        val isActor = portrait == initialPortrait
+                        BigPictureCard(
+                            width = ((if (isActor) 152 else 104) * scale).dp,
+                            height = ((if (isActor) 210 else 144) * scale).dp,
+                            scale = scale,
+                            modifier = if (isActor) Modifier.focusRequester(portraitFocus) else Modifier,
+                            focusedScale = 1.08f,
+                            onClick = { selected = portrait },
+                            onFocused = { selected = portrait }
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Color(0xFF39393E)), contentAlignment = Alignment.Center) {
+                                Text(portrait.label.take(1).uppercase(), color = Color.White, fontSize = (32 * scale).sp)
+                                AsyncImage(
+                                    model = portrait.imageUrl, contentDescription = portrait.label,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
+                    }
                 }
             }
-
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((30 * scale).dp)) {
-                Text(
-                    text = person.name,
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFamily = InterFamily,
-                        fontSize = (56 * scale).sp,
-                        lineHeight = (65 * scale).sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textDirection = person.name.contentTextDirection()
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
-                )
-                if (biography != null) {
-                    Text(
-                        text = biography,
-                        color = Color.White.copy(alpha = 0.94f),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = InterFamily,
-                            fontSize = (23 * scale).sp,
-                            lineHeight = (30 * scale).sp,
-                            textDirection = biography.contentTextDirection()
-                        ),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+            if (selected.label != person.name) {
+                Text(selected.label, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((16 * scale).dp)) {
+            Text(
+                person.name,
+                modifier = Modifier.semantics { heading() },
+                color = Color.White,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = InterFamily, fontSize = (48 * scale).sp, lineHeight = (54 * scale).sp,
+                    fontWeight = FontWeight.SemiBold, textDirection = person.name.contentTextDirection()
+                ),
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            if (biography != null) {
+                CompositionLocalProvider(LocalBigPictureDetailLayout provides BigPictureDetailLayout(scale)) {
+                    DetailHeroSynopsis(
+                        description = biography,
+                        focused = synopsisFocused,
+                        modifier = Modifier.onFocusChanged { synopsisFocused = it.isFocused }
+                            .clip(synopsisShape)
+                            .background(if (synopsisFocused) Color.White else Color.Transparent)
+                            .clickable(onClick = onShowBiography)
+                            .padding(horizontal = (12 * scale).dp, vertical = (8 * scale).dp)
                     )
                 }
             }

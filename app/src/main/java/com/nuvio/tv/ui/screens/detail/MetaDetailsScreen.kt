@@ -396,7 +396,7 @@ fun MetaDetailsScreen(
     playOnLoadManually: Boolean = false,
     onBackPress: () -> Unit,
     onReturnFocusConsumed: () -> Unit = {},
-    onNavigateToCastDetail: (personId: Int, personName: String, preferCrew: Boolean) -> Unit = { _, _, _ -> },
+    onNavigateToCastDetail: (Int, String, Boolean, String?, String?) -> Unit = { _, _, _, _, _ -> },
     onNavigateToTmdbEntityBrowse: (entityKind: String, entityId: Int, entityName: String, sourceType: String) -> Unit = { _, _, _, _ -> },
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit = { _, _, _ -> },
     onPlayClick: (
@@ -1357,7 +1357,7 @@ private fun MetaDetailsContent(
     onPlayFocusAfterTrailerRestored: () -> Unit,
     restoreSharedTrailerFocusToken: Int,
     onSharedTrailerFocusRestored: () -> Unit,
-    onNavigateToCastDetail: (personId: Int, personName: String, preferCrew: Boolean) -> Unit = { _, _, _ -> },
+    onNavigateToCastDetail: (Int, String, Boolean, String?, String?) -> Unit = { _, _, _, _, _ -> },
     onNavigateToTmdbEntityBrowse: (entityKind: String, entityId: Int, entityName: String, sourceType: String) -> Unit = { _, _, _, _ -> },
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit = { _, _, _ -> },
     onPosterLongPress: (MetaPreview, Rect?) -> Unit = { _, _ -> }
@@ -3011,10 +3011,14 @@ private fun MetaDetailsContent(
                                     },
                                     windowResetKey = meta.id,
                                     onCastMemberClick = { member ->
-                                        member.tmdbId?.let { id ->
-                                            markCastMemberRestore(id)
-                                            val actorName = if (animeCast != null) member.character ?: member.name else member.name
-                                            onNavigateToCastDetail(id, actorName, animeCast == null && isLeadCreditRole(member.character))
+                                        val actorName = if (animeCast != null) member.character else member.name
+                                        if (!actorName.isNullOrBlank() && (member.tmdbId != null || animeCast != null)) {
+                                            member.tmdbId?.let(::markCastMemberRestore)
+                                            onNavigateToCastDetail(
+                                                member.tmdbId ?: 0, actorName, animeCast == null && isLeadCreditRole(member.character),
+                                                member.name.takeIf { animeCast != null },
+                                                member.photo.takeIf { animeCast != null }
+                                            )
                                         }
                                     }
                                 )

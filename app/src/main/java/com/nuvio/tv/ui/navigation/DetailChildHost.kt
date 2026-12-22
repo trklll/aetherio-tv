@@ -142,7 +142,9 @@ internal fun DetailChildHost(
                         navArgument("preferCrew") {
                             type = NavType.BoolType
                             defaultValue = false
-                        }
+                        },
+                        navArgument("roleName") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("rolePhoto") { type = NavType.StringType; nullable = true; defaultValue = null }
                     )
                 ) {
                     Box(modifier = Modifier.fillMaxSize().background(NuvioTheme.colors.Background)) {
@@ -225,8 +227,8 @@ internal fun DetailChildHost(
                         playOnLoad = nestedArgs?.getString("playOnLoad")?.toBooleanStrictOrNull() == true,
                         playOnLoadManually = nestedArgs?.getString("manualSelection")?.toBooleanStrictOrNull() == true,
                         onBackPress = { childNav.popBackStack() },
-                        onNavigateToCastDetail = { personId, personName, preferCrew ->
-                            childNav.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew))
+                        onNavigateToCastDetail = { personId, personName, preferCrew, roleName, rolePhoto ->
+                            childNav.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew, roleName, rolePhoto))
                         },
                         onNavigateToTmdbEntityBrowse = { entityKind, entityId, entityName, sourceType ->
                             childNav.navigate(

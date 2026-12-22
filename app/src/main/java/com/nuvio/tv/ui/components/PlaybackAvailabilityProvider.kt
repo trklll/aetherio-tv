@@ -17,6 +17,9 @@ import com.nuvio.tv.data.mediaserver.ServerRepository
 import com.nuvio.tv.data.mediaserver.ServerStreams
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.MetaRepository
+import com.nuvio.tv.domain.repository.WatchProgressRepository
+import com.nuvio.tv.data.local.WatchedSeriesStateHolder
+import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +29,21 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 internal val LocalPlaybackAvailability = compositionLocalOf { PlaybackAvailability() }
+internal val LocalWatchedTitles = compositionLocalOf { WatchedTitles() }
+
+internal data class WatchedTitles(
+    val movies: Set<String> = emptySet(),
+    val series: Set<String> = emptySet()
+) {
+    fun contains(item: MetaPreview): Boolean {
+        val watched = when (item.apiType) {
+            "movie" -> movies
+            "series", "tv", "anime" -> series
+            else -> return false
+        }
+        return item.id in watched || item.imdbId?.let { it in watched } == true
+    }
+}
 
 @HiltViewModel
 internal class PlaybackAvailabilityViewModel @Inject constructor(
@@ -33,8 +51,16 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
     pluginDataStore: PluginDataStore,
     metaRepository: MetaRepository,
     serverRepository: ServerRepository,
-    serverStreams: ServerStreams
+    serverStreams: ServerStreams,
+    watchProgressRepository: WatchProgressRepository,
+    watchedSeriesStateHolder: WatchedSeriesStateHolder
 ) : ViewModel() {
+    val watchedTitles = combine(
+        watchProgressRepository.observeWatchedMovieIds(),
+        watchedSeriesStateHolder.fullyWatchedSeriesIds,
+        ::WatchedTitles
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WatchedTitles())
+
     private val enabledScrapers = if (AppFeaturePolicy.pluginsEnabled) {
         combine(pluginDataStore.scrapers, pluginDataStore.pluginsEnabled) { scrapers, enabled ->
             if (enabled) scrapers.filter { it.enabled } else emptyList()
@@ -62,7 +88,12 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
 internal fun PlaybackAvailabilityProvider(content: @Composable () -> Unit) {
     val viewModel: PlaybackAvailabilityViewModel = hiltViewModel()
     val availability by viewModel.availability.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalPlaybackAvailability provides availability, content = content)
+    val watchedTitles by viewModel.watchedTitles.collectAsStateWithLifecycle()
+    CompositionLocalProvider(
+        LocalPlaybackAvailability provides availability,
+        LocalWatchedTitles provides watchedTitles,
+        content = content
+    )
 }
 
 internal fun PlaybackAvailability.canStream(item: ContinueWatchingItem): Boolean = when (item) {

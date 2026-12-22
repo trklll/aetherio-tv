@@ -585,6 +585,7 @@ private fun LibraryPoster(
                 title = item.title,
                 scale = scale,
                 rating = rating,
+                watchedLabel = stringResource(R.string.big_picture_watched).takeIf { item.watched },
                 fallbackArtwork = item.fallbackPoster
             )
         }

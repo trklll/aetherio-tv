@@ -204,16 +204,20 @@ sealed class Screen(val route: String) {
 
     data object ProfileSelection : Screen("profile_selection")
 
-    data object CastDetail : Screen("cast_detail/{personId}/{personName}?preferCrew={preferCrew}") {
+    data object CastDetail : Screen("cast_detail/{personId}/{personName}?preferCrew={preferCrew}&roleName={roleName}&rolePhoto={rolePhoto}") {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
         fun createRoute(
             personId: Int,
             personName: String,
-            preferCrew: Boolean = false
-        ): String {
-            return "cast_detail/$personId/${encode(personName)}?preferCrew=$preferCrew"
+            preferCrew: Boolean = false,
+            roleName: String? = null,
+            rolePhoto: String? = null
+        ): String = buildString {
+            append("cast_detail/$personId/${encode(personName)}?preferCrew=$preferCrew")
+            roleName?.let { append("&roleName=${encode(it)}") }
+            rolePhoto?.let { append("&rolePhoto=${encode(it)}") }
         }
     }
 

@@ -82,8 +82,10 @@ internal data class PlaybackAvailability(
         val selectedVideo = video?.takeIf { it.id == videoId }
         val cachedVideo = cachedMeta(type, contentId)?.videos?.firstOrNull { it.id == videoId }
         val episode = selectedVideo ?: cachedVideo
-        if (episode?.episode != null && isEpisodeStreamSelectionLocked(episode.released ?: cachedVideo?.released)) {
-            return false
+        if (episode?.episode != null) {
+            val addonRelease = episode.released ?: cachedVideo?.released
+            val tmdbRelease = episode.tmdbAirDate ?: cachedVideo?.tmdbAirDate
+            if (isEpisodeStreamSelectionLocked(addonRelease) || isEpisodeStreamSelectionLocked(tmdbRelease)) return false
         }
         return selectedVideo?.streams?.isNotEmpty() == true ||
             cachedVideo?.streams?.isNotEmpty() == true ||

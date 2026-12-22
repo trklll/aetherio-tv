@@ -16,9 +16,28 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+internal data class AnimeRolePhoto(val name: String, val imageUrl: String)
+
 @Singleton
 class AnimeCastRepository @Inject constructor(client: OkHttpClient) {
     private val http = client.newBuilder().callTimeout(4, TimeUnit.SECONDS).build()
+
+    internal suspend fun loadVoiceRolePhotos(personName: String): List<AnimeRolePhoto> = withContext(Dispatchers.IO) {
+        val name = personName.trim().takeIf { it.isNotEmpty() } ?: return@withContext emptyList()
+        fun nameKey(value: String) = normalizeSearchTitle(value).split(' ').filter(String::isNotBlank).sorted()
+        val target = nameKey(name)
+        val staff = aniList(STAFF_QUERY, JSONObject().put("name", name))
+            ?.optJSONObject("Page")?.optJSONArray("staff").objects()
+            .filter { entry ->
+                val names = entry.optJSONObject("name")
+                listOfNotNull(names?.text("full"), names?.text("native")).any { nameKey(it) == target }
+            }.toList().singleOrNull() ?: return@withContext emptyList()
+        staff.optJSONObject("characters")?.optJSONArray("nodes").objects().mapNotNull { character ->
+            val title = character.optJSONObject("name")?.text("full") ?: return@mapNotNull null
+            val image = character.optJSONObject("image")?.text("large") ?: return@mapNotNull null
+            AnimeRolePhoto(title, image)
+        }.distinctBy { it.name }.take(3).toList()
+    }
 
     suspend fun load(
         contentIds: List<String>,
@@ -135,6 +154,19 @@ class AnimeCastRepository @Inject constructor(client: OkHttpClient) {
 }
 
 private const val CAST_LIMIT = 20
+private val STAFF_QUERY = """
+    query (${'$'}name: String!) {
+        Page(perPage: 8) {
+            staff(search: ${'$'}name, sort: SEARCH_MATCH) {
+                name { full native }
+                characters(perPage: 6, sort: FAVOURITES_DESC) {
+                    nodes { name { full } image { large } }
+                }
+            }
+        }
+    }
+""".trimIndent()
+
 private val CAST_QUERY = """
     query (${'$'}id: Int, ${'$'}mal: Int) {
         Media(type: ANIME, id: ${'$'}id, idMal: ${'$'}mal) {

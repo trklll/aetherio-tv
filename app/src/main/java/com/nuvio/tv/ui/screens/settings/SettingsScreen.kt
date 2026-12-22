@@ -100,7 +100,10 @@ fun SettingsScreen(
         val style = remember(width, page) { PcSettingsStyle(width) { help = it } }
         PcSettingsBackdrop(activeAvatarUrl ?: profile?.avatarUrl)
 
-        CompositionLocalProvider(LocalPcSettingsStyle provides style) {
+        CompositionLocalProvider(
+            LocalPcSettingsStyle provides style,
+            com.nuvio.tv.ui.components.LocalSettingsDetailDialogs provides true
+        ) {
             val identityModifier = Modifier.align(Alignment.TopStart)
                 .padding(start = width * 0.04f, top = height * 0.122f).fillMaxWidth(0.488f)
             SettingsIdentityPanel(

@@ -271,11 +271,13 @@ internal fun DetailHeroCopy(
 internal fun DetailHeroSynopsis(
     description: String,
     modifier: Modifier = Modifier,
-    moreLabel: String? = null
+    moreLabel: String? = null,
+    focused: Boolean = false
 ) {
     if (moreLabel == null) {
         SoftShadowText(
-            description, modifier = modifier, color = Color.White.copy(alpha = 0.75f),
+            description, modifier = modifier,
+            color = if (focused) Color(0xFF202023) else Color.White.copy(alpha = 0.75f),
             style = detailTextStyle(15, 20), maxLines = 4, overflow = TextOverflow.Ellipsis
         )
         return

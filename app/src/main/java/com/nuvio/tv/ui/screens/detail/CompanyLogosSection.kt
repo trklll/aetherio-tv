@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,10 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.nuvio.tv.bigPictureRailFocusTarget
@@ -54,15 +53,12 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.nuvio.tv.domain.model.MetaCompany
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
-import com.nuvio.tv.ui.theme.NuvioTheme
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -135,9 +131,7 @@ fun CompanyLogosSection(
 
     Column(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(layout.dp(18)))
-            .heightIn(min = layout.dp(138))
-            .padding(horizontal = layout.dp(24), vertical = layout.dp(22))
+            .padding(vertical = layout.dp(12))
     ) {
         Text(
             title, color = contentRowTitleColor(rowHasFocus),
@@ -162,7 +156,7 @@ fun CompanyLogosSection(
                 }
                 .focusGroup(),
             state = listState,
-            contentPadding = PaddingValues(vertical = layout.dp(3)),
+            contentPadding = PaddingValues(horizontal = layout.dp(7), vertical = layout.dp(7)),
             horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
         ) {
             itemsIndexed(
@@ -237,7 +231,6 @@ private fun CompanyLogoCard(
         company.logo?.let { logo ->
             ImageRequest.Builder(context)
                 .data(logo)
-                .crossfade(true)
                 .size(width = logoWidthPx, height = logoHeightPx)
                 .build()
         }
@@ -251,8 +244,7 @@ private fun CompanyLogoCard(
             }
         },
         modifier = Modifier
-            .width(layout.dp(132))
-            .height(layout.dp(60))
+            .width(layout.dp(168))
             .bigPictureRailFocusTarget(focusRequester)
             .focusProperties { if (downFocusRequester != null) down = downFocusRequester }
             .onPreviewKeyEvent { event ->
@@ -271,40 +263,42 @@ private fun CompanyLogoCard(
             },
         shape = CardDefaults.shape(shape = RoundedCornerShape(layout.dp(14))),
         colors = CardDefaults.colors(
-            containerColor = Color.White,
-            focusedContainerColor = Color.White
+            containerColor = Color(0xFF29292D),
+            focusedContainerColor = Color(0xFF55555C)
         ),
         border = CardDefaults.border(focusedBorder = Border.None),
         scale = CardDefaults.scale(focusedScale = 1.03f)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(layout.dp(60))
-                .clip(RoundedCornerShape(layout.dp(14)))
-                .background(Color.White),
-        contentAlignment = Alignment.Center
+        Column(
+            Modifier.fillMaxWidth().padding(layout.dp(10)),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (logoModel != null && !logoLoadFailed) {
-                AsyncImage(
-                    model = logoModel,
-                    contentDescription = company.name,
-                    onError = { logoLoadFailed = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = layout.dp(15), vertical = layout.dp(10)),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                Text(
-                    text = company.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = NuvioTheme.extendedColors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.lg)
-                )
+            Box(
+                Modifier.fillMaxWidth().height(layout.dp(58))
+                    .background(Color(0xFFF3F3F5), RoundedCornerShape(layout.dp(10))),
+                contentAlignment = Alignment.Center
+            ) {
+                if (logoModel != null && !logoLoadFailed) {
+                    AsyncImage(
+                        model = logoModel,
+                        contentDescription = null,
+                        onError = { logoLoadFailed = true },
+                        modifier = Modifier.fillMaxSize().padding(horizontal = layout.dp(14), vertical = layout.dp(9)),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Text(company.name.take(1).uppercase(), color = Color(0xFF242428),
+                        style = detailTextStyle(25, 28, androidx.compose.ui.text.font.FontWeight.SemiBold))
+                }
             }
+            Text(
+                text = company.name,
+                style = detailTextStyle(14, 16, androidx.compose.ui.text.font.FontWeight.Medium),
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = layout.dp(8))
+            )
         }
     }
 }

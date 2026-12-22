@@ -68,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import com.nuvio.tv.ui.components.NuvioScrollDefaults
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -963,6 +965,7 @@ private fun EmptyState() {
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun StreamsList(
     streams: List<Stream>,
@@ -1123,6 +1126,7 @@ private fun StreamsList(
         }
     }
 
+    CompositionLocalProvider(LocalBringIntoViewSpec provides NuvioScrollDefaults.smoothScrollSpec) {
     LazyColumn(
         state = streamListState,
         modifier = Modifier
@@ -1217,6 +1221,7 @@ private fun StreamsList(
                 }} else null
             )
         }
+    }
     }
 }
 

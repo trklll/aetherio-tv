@@ -247,7 +247,9 @@ internal fun SettingsStandaloneScaffold(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
             ) {
-                content()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.nuvio.tv.ui.components.LocalSettingsDetailDialogs provides true
+                ) { content() }
             }
         }
     }
