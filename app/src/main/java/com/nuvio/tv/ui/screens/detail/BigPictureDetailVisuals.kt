@@ -3,6 +3,8 @@
 package com.nuvio.tv.ui.screens.detail
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -54,7 +57,10 @@ import coil3.compose.AsyncImage
 import com.nuvio.tv.R
 import com.nuvio.tv.data.remote.api.FeaturedDetailAward
 import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.StreamingPlatform
+import com.nuvio.tv.ui.screens.platform.titleArt
 import com.nuvio.tv.ui.components.TvMediaRows
+import com.nuvio.tv.ui.components.SoftShadowText
 import com.nuvio.tv.ui.util.localizedGenreLabel
 
 /** Responsive detail layout; popup surfaces share the same app-wide UI scale. */
@@ -72,13 +78,9 @@ internal data class BigPictureDetailLayout(val scale: Float) {
     val episodeCardHeight get() = mediaDp(232f)
     val episodeCardFocusScale get() = 1.10f
     val rowGap get() = mediaDp(TvMediaRows.ROW_GAP)
-    /** Big Picture detail heroes leave the first content row peeking below. */
-    fun heroHeight(viewportHeight: Dp): Dp =
-        (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
+    fun heroHeight(viewportHeight: Dp): Dp = viewportHeight * 0.905f
 
-    /** Big Picture series use the PC detail hero height, leaving the episode row peeking below. */
-    fun seriesHeroHeight(viewportHeight: Dp): Dp =
-        (viewportHeight * 0.78f - dp(60)).coerceIn(viewportHeight * 0.66f, viewportHeight * 0.82f)
+    fun seriesHeroHeight(viewportHeight: Dp): Dp = heroHeight(viewportHeight)
 }
 
 internal class DetailMenuPosition(
@@ -124,6 +126,13 @@ internal fun currentBigPictureDetailLayout(): BigPictureDetailLayout =
         ?: BigPictureDetailLayout(LocalConfiguration.current.screenWidthDp / 1600f)
 
 @Composable
+internal fun detailViewportHeight(): Dp {
+    val height = LocalWindowInfo.current.containerSize.height
+    return if (height > 0) with(LocalDensity.current) { height.toDp() }
+    else LocalConfiguration.current.screenHeightDp.dp
+}
+
+@Composable
 internal fun detailTextStyle(size: Number, lineHeight: Number, weight: FontWeight = FontWeight.Normal): TextStyle {
     val layout = currentBigPictureDetailLayout()
     val density = LocalDensity.current
@@ -150,16 +159,21 @@ internal fun DetailHeroArtworkTitle(
     title: String,
     logo: String?,
     modifier: Modifier = Modifier,
-    contentHeader: Boolean = false
+    contentHeader: Boolean = false,
+    fullScreenHero: Boolean = false
 ) {
     val layout = currentBigPictureDetailLayout()
     var failed by remember(logo) { mutableStateOf(false) }
     val displayLogo = remember(logo) { logo?.let(::tmdbLogoUrlForDisplay) }
     if (!displayLogo.isNullOrBlank() && !failed) {
-        val alignment = if (contentHeader) Alignment.Center else Alignment.CenterStart
+        val alignment = when {
+            contentHeader -> Alignment.Center
+            fullScreenHero -> Alignment.BottomStart
+            else -> Alignment.CenterStart
+        }
         Box(
             modifier.height(layout.dp(if (contentHeader) 81 else 100))
-                .widthIn(max = layout.dp(if (contentHeader) 504 else 300)),
+                .widthIn(max = layout.dp(if (contentHeader) 504 else if (fullScreenHero) 280 else 300)),
             contentAlignment = alignment
         ) {
             AsyncImage(
@@ -172,7 +186,7 @@ internal fun DetailHeroArtworkTitle(
             )
         }
     } else {
-        Text(
+        SoftShadowText(
             title, modifier = modifier, color = Color.White,
             style = if (contentHeader) detailTextStyle(22, 24, FontWeight.ExtraBold)
             else detailTextStyle(41.6, 44, FontWeight.Black),
@@ -191,21 +205,47 @@ internal fun DetailHeroCopy(
     year: String?,
     runtime: String?,
     modifier: Modifier = Modifier,
+    fullScreenHero: Boolean = false,
+    platform: StreamingPlatform? = null,
+    ageRating: String? = null,
     synopsis: (@Composable (String) -> Unit)? = null,
     ratings: @Composable () -> Unit = {},
     reveal: @Composable (Int) -> Modifier = { Modifier },
     actions: @Composable () -> Unit
 ) {
     val layout = currentBigPictureDetailLayout()
-    Column(modifier.widthIn(max = layout.dp(456))) {
-        DetailHeroArtworkTitle(title, logo, modifier = reveal(0))
-        Spacer(Modifier.height(layout.dp(17)))
+    Column(modifier.widthIn(max = layout.dp(if (fullScreenHero) 440 else 456))) {
+        DetailHeroArtworkTitle(title, logo, modifier = reveal(0), fullScreenHero = fullScreenHero)
+        Spacer(Modifier.height(layout.dp(if (fullScreenHero) 9 else 17)))
         val metadata = listOf(typeLabel) + genres.take(2).map { localizedGenreLabel(it) }
-        Text(
-            metadata.joinToString(" · "), modifier = reveal(0), color = Color.White.copy(alpha = 0.8f),
-            style = detailTextStyle(15, 22, FontWeight.Medium),
-            maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
+        Row(reveal(0), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(layout.dp(8))) {
+            if (platform != null) {
+                AsyncImage(
+                    model = platform.titleArt,
+                    contentDescription = platform.title,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.height(layout.dp(17)).widthIn(max = layout.dp(78)),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            SoftShadowText(
+                metadata.joinToString(" · "), modifier = Modifier.weight(1f, fill = false),
+                color = Color.White.copy(alpha = 0.8f),
+                style = if (fullScreenHero) detailTextStyle(16, 22, FontWeight.Medium)
+                else detailTextStyle(15, 22, FontWeight.Medium),
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (!ageRating.isNullOrBlank()) {
+                val textColor = Color.White.copy(alpha = 0.84f)
+                SoftShadowText(
+                    ageRating,
+                    color = textColor,
+                    style = detailTextStyle(12, 13, FontWeight.Bold),
+                    modifier = Modifier.border(layout.dp(1), textColor, RoundedCornerShape(layout.dp(2)))
+                        .padding(horizontal = layout.dp(4), vertical = layout.dp(1))
+                )
+            }
+        }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(layout.dp(19)))
             Box(reveal(120)) {
@@ -217,9 +257,9 @@ internal fun DetailHeroCopy(
         val timing = listOfNotNull(year?.takeIf(String::isNotBlank), runtime).joinToString(" · ")
         Spacer(Modifier.height(layout.dp(8)))
         if (timing.isNotEmpty()) {
-            Text(
+            SoftShadowText(
                 timing, modifier = reveal(120), color = Color.White.copy(alpha = 0.7f),
-                style = detailTextStyle(13, 19)
+                style = if (fullScreenHero) detailTextStyle(16, 21) else detailTextStyle(13, 19)
             )
         }
         Spacer(Modifier.height(layout.dp(18)))
@@ -233,6 +273,13 @@ internal fun DetailHeroSynopsis(
     modifier: Modifier = Modifier,
     moreLabel: String? = null
 ) {
+    if (moreLabel == null) {
+        SoftShadowText(
+            description, modifier = modifier, color = Color.White.copy(alpha = 0.75f),
+            style = detailTextStyle(15, 20), maxLines = 4, overflow = TextOverflow.Ellipsis
+        )
+        return
+    }
     val shortened = description.length > 180
     val synopsis = if (shortened) "${description.take(180)}..." else description
     val moreStyle = detailTextStyle(11, 24, FontWeight.Bold).toSpanStyle()

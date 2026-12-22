@@ -85,6 +85,7 @@ import com.nuvio.tv.domain.model.EpisodeShuffleSettings
 import com.nuvio.tv.domain.model.MDBListRatings
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.NextToWatch
+import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.ui.components.MDBListRatingsRow
 import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -128,14 +129,15 @@ internal fun HeroContentSection(
     restorePlayFocusToken: Int,
     onHeroActionFocused: () -> Unit,
     onPlayFocusRestored: () -> Unit,
-    onShowFullDescription: () -> Unit,
+    onShowFullDescription: (FocusRequester) -> Unit,
     scrollFade: () -> Float,
     onEnterContent: () -> Boolean,
-    onPlayManually: (() -> Unit)? = null
+    onPlayManually: (() -> Unit)? = null,
+    sourcePlatform: StreamingPlatform? = null
 ) {
     val layout = currentBigPictureDetailLayout()
-    val heroContentBottomPadding = layout.dp(50)
-    val viewportHeight = LocalConfiguration.current.screenHeightDp.dp
+    val heroContentBottomPadding = layout.dp(37)
+    val viewportHeight = detailViewportHeight()
     val detailHeroHeight = if (isSeries) {
         layout.seriesHeroHeight(viewportHeight)
     } else {
@@ -163,7 +165,7 @@ internal fun HeroContentSection(
     val menuFocus = remember { FocusRequester() }
     val firstMenuItem = remember { FocusRequester() }
     val synopsisFocus = remember { FocusRequester() }
-    val canReadMore = (meta.description?.length ?: 0) > 180
+    val canReadMore = !meta.description.isNullOrBlank()
     var menuAnchor by remember(meta.id) { mutableStateOf<Rect?>(null) }
     var menuOpen by remember(meta.id) { mutableStateOf(false) }
     var pickLogo by remember(meta.id) { mutableStateOf<Boolean?>(null) }
@@ -212,11 +214,18 @@ internal fun HeroContentSection(
             DetailHeroCopy(
                 title = meta.name, logo = meta.logo,
                 typeLabel = detailMediaType(meta.type, meta.apiType), genres = meta.genres,
-                description = meta.description, year = detailReleaseYear(meta.releaseInfo ?: meta.released),
+                description = meta.description, year = formatDetailReleaseDate(
+                    meta.released, meta.releaseInfo, LocalConfiguration.current.locales[0]
+                ) ?: detailReleaseYear(meta.releaseInfo ?: meta.released),
                 runtime = meta.runtime?.let(::formatRuntime),
+                fullScreenHero = true,
+                ageRating = meta.ageRating,
+                platform = sourcePlatform ?: StreamingPlatform.entries.firstOrNull { platform ->
+                    meta.networks.any { it.name.equals(platform.title, ignoreCase = true) }
+                },
                 modifier = Modifier.align(Alignment.BottomStart)
                     .padding(
-                        start = layout.gutter,
+                        start = layout.dp(53),
                         bottom = heroContentBottomPadding + (heroHeight - detailHeroHeight).coerceAtLeast(0.dp)
                     )
                     .onPlaced { coordinates ->
@@ -226,8 +235,7 @@ internal fun HeroContentSection(
                 synopsis = { description ->
                     DetailHeroSynopsis(
                         description = description,
-                        moreLabel = stringResource(R.string.big_picture_detail_more),
-                        modifier = if (description.length > 180) {
+                        modifier = if (canReadMore) {
                     Modifier.bigPictureRailFocusTarget(synopsisFocus).onFocusChanged {
                                 synopsisFocused = it.isFocused
                                 if (it.isFocused) onHeroActionFocused()
@@ -236,7 +244,7 @@ internal fun HeroContentSection(
                                     if (synopsisFocused) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                                     RoundedCornerShape(layout.dp(5))
                                 )
-                                .clickable(role = Role.Button, onClick = onShowFullDescription)
+                                .clickable(role = Role.Button, onClick = { onShowFullDescription(synopsisFocus) })
                         } else Modifier
                     )
                 },
@@ -362,7 +370,7 @@ internal fun HeroContentSection(
                 }).distinct(),
                 directors = meta.director, awards = meta.awards, featuredAward = featuredAward,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = layout.gutter, bottom = heroContentBottomPadding).then(titleFade)
+                    .padding(end = layout.dp(53), bottom = heroContentBottomPadding).then(titleFade)
             )
         }
     }

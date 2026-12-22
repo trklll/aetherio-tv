@@ -20,6 +20,6 @@ class SeriesDetailEntryPolicyTest {
     fun `series hero leaves the first episode row peeking at 1080p`() {
         val layout = BigPictureDetailLayout(scale = 0.6f)
 
-        assertEquals(385.2f, layout.seriesHeroHeight(540.dp).value, 0.01f)
+        assertEquals(488.7f, layout.seriesHeroHeight(540.dp).value, 0.01f)
     }
 }

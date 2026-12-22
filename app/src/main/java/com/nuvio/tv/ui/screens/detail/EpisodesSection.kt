@@ -88,6 +88,7 @@ import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.NuvioLazyRow
+import com.nuvio.tv.ui.components.revealAdjacentShelfItem
 import androidx.compose.ui.draw.shadow
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
@@ -573,13 +574,8 @@ internal fun EpisodesRow(
                 val requesters = if (descriptions) descriptionFocusRequesters else episodeFocusRequesters
                 // A clipped neighbor may not be placed yet. Keep horizontal focus
                 // in this row while the lazy list brings that episode into view.
-                val targetVisible = lazyListState.layoutInfo.visibleItemsInfo.any { it.key == target.id }
-                if (targetVisible && requesters[target.id]?.requestFocus() == true) {
-                    return@navigate
-                }
                 horizontalFocusJob = coroutineScope.launch {
-                    // Keep the current card laid out until its neighbor can take focus.
-                    lazyListState.animateScrollToItem(minOf(index, targetIndex))
+                    lazyListState.revealAdjacentShelfItem(index, targetIndex)
                     requesters[target.id]?.requestFocusAfterFrames(frames = 1)
                 }
             }

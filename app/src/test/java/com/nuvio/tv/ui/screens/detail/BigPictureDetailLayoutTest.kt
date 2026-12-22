@@ -10,6 +10,6 @@ class BigPictureDetailLayoutTest {
         val layout = BigPictureDetailLayout(scale = 0.6f)
         val viewportHeight = 540.dp
 
-        assertEquals(385.2f, layout.heroHeight(viewportHeight).value, 0.01f)
+        assertEquals(488.7f, layout.heroHeight(viewportHeight).value, 0.01f)
     }
 }

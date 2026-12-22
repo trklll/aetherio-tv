@@ -7,7 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +65,7 @@ import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -144,6 +145,7 @@ internal fun EpisodeDescriptionContent(
     ageRating: String?,
     modifier: Modifier = Modifier,
     overviewMaxLines: Int = 5,
+    highlighted: Boolean = false,
 ) {
     val layout = currentBigPictureDetailLayout()
     val context = LocalContext.current
@@ -151,6 +153,8 @@ internal fun EpisodeDescriptionContent(
     val date = remember(episode.released, episode.tmdbAirDate, locale) {
         formatEpisodeCardDate(episode, locale)
     }
+    val primary = if (highlighted) Color.Black else Color.White
+    val secondary = if (highlighted) Color.Black.copy(alpha = 0.72f) else episodeSecondary
 
     Column(
         modifier.fillMaxWidth().padding(horizontal = layout.dp(12), vertical = layout.dp(6)),
@@ -159,18 +163,18 @@ internal fun EpisodeDescriptionContent(
         val label = stringResource(R.string.episodes_episode)
         SoftShadowText(
             (episode.episode?.let { "$label $it" } ?: label).uppercase(),
-            style = detailTextStyle(15, 18), color = episodeSecondary
+            style = detailTextStyle(15, 18), color = secondary, drawShadow = !highlighted
         )
         SoftShadowText(
             episode.title.localizeEpisodeTitle(context),
-            style = detailTextStyle(16, 20, FontWeight.Medium), color = Color.White,
+            style = detailTextStyle(16, 20, FontWeight.Medium), color = primary, drawShadow = !highlighted,
             maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         val overview = if (episode.available == false) stringResource(R.string.episodes_unavailable)
         else episode.overview?.trim().orEmpty()
         if (overview.isNotEmpty()) {
             SoftShadowText(
-                overview, style = detailTextStyle(15, 20), color = episodeSecondary,
+                overview, style = detailTextStyle(15, 20), color = secondary, drawShadow = !highlighted,
                 maxLines = overviewMaxLines, overflow = TextOverflow.Ellipsis
             )
         }
@@ -178,13 +182,13 @@ internal fun EpisodeDescriptionContent(
         if (date != null || rating != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(layout.dp(8)), verticalAlignment = Alignment.CenterVertically) {
                 if (date != null) {
-                    SoftShadowText(date, style = detailTextStyle(14, 18), color = episodeSecondary)
+                    SoftShadowText(date, style = detailTextStyle(14, 18), color = secondary, drawShadow = !highlighted)
                 }
                 if (rating != null) {
                     SoftShadowText(
-                        rating, modifier = Modifier.border(layout.dp(1), episodeSecondary, RoundedCornerShape(layout.dp(2)))
+                        rating, modifier = Modifier.border(layout.dp(1), secondary, RoundedCornerShape(layout.dp(2)))
                             .padding(horizontal = layout.dp(4)),
-                        style = detailTextStyle(14, 17), color = episodeSecondary
+                        style = detailTextStyle(14, 17), color = secondary, drawShadow = !highlighted
                     )
                 }
             }
@@ -194,7 +198,7 @@ internal fun EpisodeDescriptionContent(
 
 @Composable
 internal fun EpisodeDescriptionOverlay(
-    episode: Video,
+    episode: Video?,
     meta: Meta,
     haze: HazeState?,
     onDismiss: () -> Unit
@@ -205,12 +209,17 @@ internal fun EpisodeDescriptionOverlay(
     val focus = remember { FocusRequester() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val title = episode.title.localizeEpisodeTitle(context)
+    var scrollJob by remember { mutableStateOf<Job?>(null) }
+    var scrollTarget by remember { mutableStateOf(0) }
+    val title = episode?.title?.localizeEpisodeTitle(context) ?: meta.name
     val locale = LocalConfiguration.current.locales[0]
-    val date = remember(episode.released, episode.tmdbAirDate, locale) {
-        formatEpisodeCardDate(episode, locale)
+    val date = remember(episode, meta.released, meta.releaseInfo, locale) {
+        if (episode != null) formatEpisodeCardDate(episode, locale)
+        else formatDetailReleaseDate(meta.released, meta.releaseInfo, locale)
+            ?: detailReleaseYear(meta.releaseInfo ?: meta.released)
     }
-    val runtime = episode.runtime?.takeIf { it > 0 }?.let { formatRuntime(it.toString()) }
+    val runtime = if (episode != null) episode.runtime?.takeIf { it > 0 }?.let { formatRuntime(it.toString()) }
+        else meta.runtime?.let(::formatRuntime)
     val rating = meta.ageRating?.takeIf { it.isNotBlank() }
     val country = remember(meta.country, context) {
         val locale = context.resources.configuration.locales[0]
@@ -227,12 +236,12 @@ internal fun EpisodeDescriptionOverlay(
         country?.let { stringResource(R.string.episode_details_origin) to it }
     )
     val genres = meta.genres.joinToString(" · ") { localizedGenreLabel(context, it) }
-    val code = if (episode.season != null && episode.episode != null) {
+    val code = if (episode?.season != null && episode.episode != null) {
         stringResource(R.string.season_episode_format, episode.season, episode.episode)
     } else {
         null
     }
-    val overview = episode.overview?.trim().orEmpty()
+    val overview = (if (episode != null) episode.overview else meta.description)?.trim().orEmpty()
     val backdropDim by animateFloatAsState(
         targetValue = 0.44f,
         animationSpec = tween(180),
@@ -240,14 +249,14 @@ internal fun EpisodeDescriptionOverlay(
     )
 
     BackHandler(onBack = onDismiss)
-    LaunchedEffect(episode.id) { focus.requestFocusAfterFrames() }
+    LaunchedEffect(episode?.id ?: meta.id) { focus.requestFocusAfterFrames() }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = backdropDim)),
         contentAlignment = Alignment.Center
     ) {
         val shape = RoundedCornerShape(layout.dp(54))
         Box(
-            Modifier.width(minOf(layout.dp(730), maxWidth * 0.9f))
+            Modifier.width(minOf(layout.dp(600), maxWidth * 0.9f))
                 .heightIn(max = maxHeight * 0.86f)
                 .playerGlassSurface(haze, shape, layout.scale)
                 .background(Color.Black.copy(alpha = if (haze != null) 0.38f else 0.20f))
@@ -267,17 +276,23 @@ internal fun EpisodeDescriptionOverlay(
                         KeyEvent.KEYCODE_DPAD_DOWN -> 1
                         else -> return@onPreviewKeyEvent false
                     }
-                    scope.launch { scroll.scrollBy(with(density) { layout.dp(96).toPx() } * sign) }
+                    val start = if (scrollJob?.isActive == true) scrollTarget else scroll.value
+                    val step = with(density) { layout.dp(96).roundToPx() }
+                    scrollTarget = (start + step * sign).coerceIn(0, scroll.maxValue)
+                    scrollJob?.cancel()
+                    scrollJob = scope.launch {
+                        scroll.animateScrollTo(scrollTarget, tween(320, easing = LinearOutSlowInEasing))
+                    }
                     true
                 }
                 .focusable()
         ) {
             Column(
-                Modifier.verticalScroll(scroll).padding(horizontal = layout.dp(62), vertical = layout.dp(56))
+                Modifier.verticalScroll(scroll).padding(horizontal = layout.dp(53), vertical = layout.dp(49))
             ) {
-                Text(title, style = detailTextStyle(30, 36, FontWeight.Bold), color = Color.White)
+                Text(title, style = detailTextStyle(26, 31, FontWeight.Bold), color = Color.White)
                 if (genres.isNotEmpty()) {
-                    Text(genres, style = detailTextStyle(20, 25), color = episodeSecondary)
+                    Text(genres, style = detailTextStyle(16, 20), color = episodeSecondary)
                 }
                 if (overview.isNotEmpty()) {
                     Spacer(Modifier.height(layout.dp(24)))
@@ -286,24 +301,24 @@ internal fun EpisodeDescriptionOverlay(
                             if (code != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("$code: ") }
                             append(overview)
                         },
-                        style = detailTextStyle(23, 30), color = Color.White,
+                        style = detailTextStyle(20, 25), color = Color.White,
                         maxLines = Int.MAX_VALUE,
                         overflow = TextOverflow.Clip
                     )
                 }
                 if (date != null || runtime != null) {
                     Spacer(Modifier.height(layout.dp(10)))
-                    Text(listOfNotNull(date, runtime).joinToString(" · "), style = detailTextStyle(20, 25),
+                    Text(listOfNotNull(date, runtime).joinToString(" · "), style = detailTextStyle(16, 20),
                         color = episodeSecondary)
                 }
                 if (facts.isNotEmpty()) {
                     Spacer(Modifier.height(layout.dp(24)))
                     Text(stringResource(R.string.episode_details_information),
-                        style = detailTextStyle(25, 31, FontWeight.Bold), color = Color.White)
+                        style = detailTextStyle(21, 26, FontWeight.Bold), color = Color.White)
                     facts.forEach { (label, value) ->
                         Spacer(Modifier.height(layout.dp(17)))
-                        Text(label, style = detailTextStyle(20, 25, FontWeight.Medium), color = Color.White)
-                        Text(value, style = detailTextStyle(20, 25), color = episodeSecondary)
+                        Text(label, style = detailTextStyle(16, 20, FontWeight.Medium), color = Color.White)
+                        Text(value, style = detailTextStyle(16, 20), color = episodeSecondary)
                     }
                 }
             }

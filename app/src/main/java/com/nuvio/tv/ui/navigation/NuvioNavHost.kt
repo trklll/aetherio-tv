@@ -7,7 +7,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.nuvio.tv.R
 
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -57,10 +57,10 @@ import com.nuvio.tv.ui.screens.home.HeroBackdropState
 private const val NAVIGATION_FADE_MS = 300
 
 internal fun navigationPageFadeIn(): EnterTransition =
-    fadeIn(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = LinearEasing))
+    fadeIn(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = FastOutSlowInEasing))
 
 internal fun navigationPageFadeOut(): ExitTransition =
-    fadeOut(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = LinearEasing))
+    fadeOut(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = FastOutSlowInEasing))
 
 @Composable
 fun NuvioNavHost(
@@ -102,7 +102,7 @@ private fun PlaybackNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        // Apple TV page navigation is a 300 ms linear cross-dissolve:
+        // Use the same 300 ms dissolve as the nested detail navigator:
         // - push: the outgoing page stays opaque underneath and the incoming page fades in on top.
         // - pop: the incoming page is already opaque underneath and the outgoing page fades out on top.
         enterTransition = {
@@ -263,14 +263,17 @@ private fun PlaybackNavHost(
                 navArgument("platformId") { type = NavType.StringType },
                 navArgument("sagaId") { type = NavType.IntType; defaultValue = 0 }
             )
-        ) {
+        ) { platformEntry ->
             com.nuvio.tv.ui.screens.platform.StreamingPlatformScreen(
                 onOpenSaga = { platform, sagaId ->
                     navController.navigate(Screen.Platform.createRoute(platform, sagaId))
                 },
                 onOpenTitle = { item ->
                     navController.navigate(
-                        Screen.Detail.createRoute(item.id, item.apiType, heroBackdropUrl = item.background)
+                        Screen.Detail.createRoute(
+                            item.id, item.apiType, heroBackdropUrl = item.background,
+                            platformId = platformEntry.arguments?.getString("platformId")
+                        )
                     )
                 }
             )
@@ -302,6 +305,11 @@ private fun PlaybackNavHost(
                     defaultValue = "false"
                 },
                 navArgument("heroBackdropUrl") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("platformId") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
@@ -345,6 +353,9 @@ private fun PlaybackNavHost(
                 returnFocusEpisode = returnFocusEpisode,
                 heroRestoreToken = heroRestoreToken,
                 heroBackdropUrl = heroBackdropUrl,
+                sourcePlatform = com.nuvio.tv.domain.model.StreamingPlatform.entries.firstOrNull {
+                    it.id == detailArgs?.getString("platformId")
+                },
                 playOnLoad = playOnLoad,
                 playOnLoadManually = manualSelection,
                 onReturnFocusConsumed = {

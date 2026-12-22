@@ -1174,7 +1174,7 @@ fun PlayerScreen(
                 val subtitleWidthKey = listOf(uiState.selectedSubtitleTrackIndex, uiState.selectedAddonSubtitle, subtitleTextMetrics)
                 var widestSubtitleBlockPx by remember(subtitleWidthKey) { mutableStateOf<Float?>(null) }
                 val subtitleMeasureTypeface = remember(context, subtitleTextMetrics?.bold) {
-                    playerSubtitleTypeface(context, subtitleTextMetrics?.bold == true)
+                    playerSubtitleTypeface(subtitleTextMetrics?.bold == true)
                 }
                 val subtitleMeasurePaint = remember(subtitleMeasureTypeface) {
                     android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -2557,7 +2557,7 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
         setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, scaledFontSize)
         setApplyEmbeddedFontSizes(false)
 
-        val typeface = playerSubtitleTypeface(context, subtitleStyle.bold)
+        val typeface = playerSubtitleTypeface(subtitleStyle.bold)
 
         val edgeType = if (subtitleStyle.outlineEnabled) {
             androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE

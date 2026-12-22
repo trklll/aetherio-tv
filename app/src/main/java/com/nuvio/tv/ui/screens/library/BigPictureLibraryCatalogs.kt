@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.library
 
+import android.util.LruCache
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.nuvio.tv.BuildConfig
@@ -13,13 +14,20 @@ import com.nuvio.tv.domain.model.skipStep
 import com.nuvio.tv.domain.model.supportsExtra
 import com.nuvio.tv.domain.repository.CatalogRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 internal data class LibraryDiscoverCatalog(
     val key: String,
@@ -44,6 +52,9 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
     private val catalogs: CatalogRepository,
     private val client: OkHttpClient
 ) {
+    private val animeMappings = LruCache<Int, Int>(400)
+    private val animeMappingRequests = Semaphore(6)
+
     fun available(addons: List<Addon>): List<LibraryDiscoverCatalog> {
         val installed = addons.filter { it.enabled && !it.id.equals("com.cncverse.stremiobridge.p1hym8x62am7m", true) }
             .flatMap { addon ->
@@ -154,14 +165,69 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
                 val name = title?.text("userPreferred") ?: title?.text("english") ?: title?.text("romaji")
                     ?: return@mapNotNull null
                 val cover = media.getAsJsonObject("coverImage")
-                BigPictureLibraryItem(
-                    "anilist:$id", "anime", name, cover?.text("extraLarge") ?: cover?.text("large"),
-                    0, false
-                )
-            }
+                val titles = listOfNotNull(name, title?.text("english"), title?.text("romaji"), title?.text("native")).distinct()
+                val movie = media.text("format") == "MOVIE"
+                val year = media.getAsJsonObject("startDate")?.text("year")?.toIntOrNull()
+                async {
+                    val tmdbId = animeMappingRequests.withPermit { resolveAnimeTmdbId(id, titles, movie, year) }
+                    BigPictureLibraryItem(
+                        id = tmdbId?.let { "tmdb:$it" } ?: "anilist:$id",
+                        type = if (movie) "movie" else if (tmdbId != null) "series" else "anime",
+                        title = name,
+                        poster = cover?.text("extraLarge") ?: cover?.text("large"),
+                        addedAt = 0,
+                        watched = false
+                    )
+                }
+            }.awaitAll().distinctBy(BigPictureLibraryItem::key)
             val more = responsePage.getAsJsonObject("pageInfo")?.get("hasNextPage")?.asBoolean == true
             LibraryDiscoverPage(items, (page + 1).takeIf { more })
         }
+
+    private suspend fun resolveAnimeTmdbId(id: Int, titles: List<String>, movie: Boolean, year: Int?): Int? {
+        animeMappings.get(id)?.let { return it }
+        val request = Request.Builder().url("https://api.ani.zip/mappings?anilist_id=$id").build()
+        val mappedId = mappingOrNull {
+            val call = client.newCall(request)
+            call.timeout().timeout(3, TimeUnit.SECONDS)
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val mapping = response.body?.string()?.let(JsonParser::parseString)?.asJsonObject
+                    ?.getAsJsonObject("mappings")
+                mapping?.text("themoviedb_id")?.toIntOrNull()?.takeIf { it > 0 }
+            }
+        }
+        val tmdbId = mappedId ?: searchAnimeTmdbId(titles, movie, year)
+        if (tmdbId != null) animeMappings.put(id, tmdbId)
+        return tmdbId
+    }
+
+    private suspend fun searchAnimeTmdbId(titles: List<String>, movie: Boolean, year: Int?): Int? {
+        fun key(title: String) = title.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
+        val names = titles.mapTo(mutableSetOf(), ::key)
+        for (title in titles.take(2)) {
+            val matches = mappingOrNull {
+                tmdb.searchMedia(BuildConfig.TMDB_API_KEY, title, "en-US").body()?.results
+            }.orEmpty().filter { result ->
+                val date = if (movie) result.releaseDate else result.firstAirDate
+                result.id > 0 && result.mediaType == (if (movie) "movie" else "tv") &&
+                    result.genreIds?.contains(16) == true &&
+                    (year == null || date?.take(4)?.toIntOrNull() == year) &&
+                    listOfNotNull(result.title, result.name, result.originalTitle, result.originalName)
+                        .any { key(it) in names }
+            }
+            if (matches.size == 1) return matches.single().id
+        }
+        return null
+    }
+
+    private inline fun <T> mappingOrNull(block: () -> T): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
 
     private fun JsonObject.text(key: String): String? =
         get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf(String::isNotBlank)
@@ -175,7 +241,8 @@ private val animeQuery = """
       Page(page: ${'$'}page, perPage: 25) {
         pageInfo { hasNextPage }
         media(type: ANIME, genre: ${'$'}genre, sort: ${'$'}sort, isAdult: false) {
-          id title { userPreferred english romaji } coverImage { extraLarge large }
+          id format startDate { year }
+          title { userPreferred english romaji native } coverImage { extraLarge large }
         }
       }
     }

@@ -5,6 +5,7 @@ import com.nuvio.tv.core.util.episodeLocalPremiereInstant
 import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
+import androidx.compose.ui.graphics.Brush
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
 import com.nuvio.tv.ui.navigation.LocalDetailChildOverlayVisible
@@ -392,6 +393,7 @@ fun MetaDetailsScreen(
     returnFocusEpisode: Int? = null,
     heroRestoreToken: Int = 0,
     heroBackdropUrl: String? = null,
+    sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform? = null,
     playOnLoad: Boolean = false,
     playOnLoadManually: Boolean = false,
     onBackPress: () -> Unit,
@@ -903,6 +905,7 @@ fun MetaDetailsScreen(
                     backdropRevealAlpha = detailEntryBackdropAlpha,
                     onBackdropReady = { detailEntryBackdropStarted = true },
                     heroBackdropUrl = entryBackdropUrl,
+                    sourcePlatform = sourcePlatform,
                     meta = meta,
                     animeCast = uiState.animeCast,
                     personalRating = customization.rating,
@@ -1258,6 +1261,7 @@ private fun MetaDetailsContent(
     backdropRevealAlpha: State<Float>? = null,
     onBackdropReady: () -> Unit,
     heroBackdropUrl: String? = null,
+    sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform?,
     meta: Meta,
     animeCast: List<MetaCastMember>?,
     personalRating: Int?,
@@ -1489,6 +1493,7 @@ private fun MetaDetailsContent(
     var initialHeroFocusRequested by rememberSaveable(meta.id) { mutableStateOf(false) }
     var showHeroPlayOptionsDialog by rememberSaveable(meta.id) { mutableStateOf(false) }
     var showSynopsisOverlay by rememberSaveable(meta.id) { mutableStateOf(false) }
+    var synopsisReturnFocus by remember(meta.id) { mutableStateOf<FocusRequester?>(null) }
     var showRandomEpisodeOverlay by rememberSaveable(meta.id) { mutableStateOf(false) }
     var randomEpisodePlaybackPending by rememberSaveable(meta.id) { mutableStateOf(false) }
     var stoppingShuffle by remember(meta.id) { mutableStateOf(false) }
@@ -1973,9 +1978,9 @@ private fun MetaDetailsContent(
     val fullContentHeaderHeight = layout.dp(if (isSeries) 132 else 159)
     var seasonRowHeight by remember(meta.id, showSeasonTabs, showSingleSeasonTitle) { mutableIntStateOf(0) }
 
+    val viewportHeight = detailViewportHeight()
     val heroHeightPx = with(localDensity) {
-        (if (isSeries) layout.seriesHeroHeight(configuration.screenHeightDp.dp)
-        else layout.heroHeight(configuration.screenHeightDp.dp)).toPx()
+        (if (isSeries) layout.seriesHeroHeight(viewportHeight) else layout.heroHeight(viewportHeight)).toPx()
     }
 
     fun detailRowOffset(index: Int): Int? {
@@ -2370,7 +2375,8 @@ private fun MetaDetailsContent(
     val heroGlassHaze = remember { HazeState() }
     val glassOverlayRegistry = remember { DetailGlassOverlayRegistry() }
     val supportsDetailGlass = NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)
-    val detailGlassVisible = openEpisodeDescription != null || glassOverlayRegistry.hasActiveOverlay
+    val descriptionVisible = openEpisodeDescription != null || showSynopsisOverlay
+    val detailGlassVisible = descriptionVisible || glassOverlayRegistry.hasActiveOverlay
     val detailGlassHazeForOverlay = detailGlassHaze.takeIf { supportsDetailGlass && detailGlassVisible }
     val detailHeroHaze = heroGlassHaze.takeIf {
         supportsDetailGlass && !isScrolledPastHero && !isTrailerPlaying && !listState.isScrollInProgress
@@ -2390,9 +2396,9 @@ private fun MetaDetailsContent(
         Box(
             Modifier.fillMaxSize()
                 .then(if (detailGlassHazeForOverlay != null) Modifier.hazeSource(detailGlassHaze) else Modifier)
-                .then(if (openEpisodeDescription != null) Modifier.clearAndSetSemantics {} else Modifier)
+                .then(if (descriptionVisible) Modifier.clearAndSetSemantics {} else Modifier)
                 .onPreviewKeyEvent { event ->
-                    openEpisodeDescription != null && event.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_BACK
+                    descriptionVisible && event.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_BACK
                 }
         ) {
         // Sticky background — backdrop or trailer
@@ -2666,6 +2672,7 @@ private fun MetaDetailsContent(
                 Box(modifier = Modifier.bringIntoViewResponder(heroNoScrollResponder)) {
                     HeroContentSection(
                         meta = meta,
+                        sourcePlatform = sourcePlatform,
                         isSeries = isSeries,
                         nextToWatch = nextToWatch,
                         onPlayClick = { if (shufflePoolEmpty) showRandomEpisodeOverlay = true else heroPlayClick() },
@@ -2740,7 +2747,10 @@ private fun MetaDetailsContent(
                             if (restorePlayFocusAfterTrailerBackToken > 0) onPlayFocusAfterTrailerRestored()
                             clearPendingRestore()
                         },
-                        onShowFullDescription = { showSynopsisOverlay = true },
+                        onShowFullDescription = { requester ->
+                            synopsisReturnFocus = requester
+                            showSynopsisOverlay = true
+                        },
                         scrollFade = heroScrollFade,
                         onEnterContent = ::enterDetailContent
                     )
@@ -3361,8 +3371,12 @@ private fun MetaDetailsContent(
             )
         }
 
-        meta.description?.takeIf { showSynopsisOverlay && it.isNotBlank() }?.let { synopsis ->
-            DetailSynopsisDialog(synopsis) { showSynopsisOverlay = false }
+        if (showSynopsisOverlay && !meta.description.isNullOrBlank()) {
+            EpisodeDescriptionOverlay(null, meta, detailGlassHazeForOverlay) {
+                showSynopsisOverlay = false
+                val requester = synopsisReturnFocus ?: heroPlayButtonFocusRequester
+                coroutineScope.launch { requester.requestFocusAfterFrames() }
+            }
         }
         if (randomEpisodePlaybackPending) {
             PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl ?: meta.backdropUrl)
@@ -3528,11 +3542,15 @@ private fun BackdropLayer(
                 .fillMaxSize()
                 .graphicsLayer { alpha = contentRevealAlpha?.value ?: 1f }
                 .drawWithCache {
-                    val vignette = detailVignetteBrush(size)
+                    val heroShade = Brush.verticalGradient(
+                        0.34f to Color.Transparent,
+                        0.64f to Color.Black.copy(alpha = 0.28f),
+                        1f to Color.Black.copy(alpha = 0.94f)
+                    )
                     onDrawBehind {
                         if (!isTrailerPlaying || !isTrailerRendered) {
                             val scroll = scrollCssPx()
-                            drawDetailVignette((1f - scroll / 240f).coerceIn(0f, 1f), vignette)
+                            drawRect(heroShade, alpha = (1f - scroll / 240f).coerceIn(0f, 1f))
                             drawRect(Color.Black.copy(alpha = (scroll / 400f).coerceIn(0f, 0.55f)))
                         }
                     }

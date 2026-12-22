@@ -26,11 +26,12 @@ internal fun SoftShadowText(
     modifier: Modifier = Modifier,
     minLines: Int = 1,
     maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip
+    overflow: TextOverflow = TextOverflow.Clip,
+    drawShadow: Boolean = true
 ) {
-    val shadow = with(LocalDensity.current) {
+    val shadow = if (drawShadow) with(LocalDensity.current) {
         Shadow(Color.Black.copy(alpha = 0.48f), Offset(0f, 1.dp.toPx()), 3.dp.toPx())
-    }
+    } else Shadow.None
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
         text = text,

@@ -37,7 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Hard ceiling for next-episode stream search to prevent hanging forever. */
 private const val NEXT_EPISODE_HARD_TIMEOUT_MS = 120_000L
-private const val NEXT_EPISODE_IMMEDIATE_SETTLE_MS = 1_500L
+private const val NEXT_EPISODE_IMMEDIATE_SETTLE_MS = 5_000L
 private const val NEXT_EPISODE_MAX_SOURCE_ATTEMPTS = 3
 private const val NEXT_EPISODE_SOURCE_RESOLVE_TIMEOUT_MS = 8_000L
 private const val CLOUD_LIBRARY_AUTO_NEXT_TIMEOUT_MS = 65_000L
@@ -2186,6 +2186,9 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             val selectedAudio = (state.audioTracks + state.serverAudioTracks)
                 .firstOrNull { it.isSelected && !it.language.isNullOrBlank() }
                 ?.language ?: state.audioTracks.firstOrNull { it.index == state.selectedAudioTrackIndex }?.language
+            val selectedSubtitle = state.selectedAddonSubtitle?.lang ?: (state.subtitleTracks + state.serverSubtitleTracks)
+                .firstOrNull { it.isSelected && !it.language.isNullOrBlank() }?.language
+                ?: state.subtitleTracks.firstOrNull { it.index == state.selectedSubtitleTrackIndex && it.index >= 0 }?.language
             val currentNames = listOfNotNull(currentFilename, state.currentStreamName, currentStreamDescription?.lineSequence()?.firstOrNull())
             val preference = StreamAutoPlaySelector.NextEpisodePreference(
                 expectedNames = currentNames.mapNotNull { name ->
@@ -2201,7 +2204,9 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 previousStreamLabel = currentNames.joinToString(" "),
                 videoWidth = currentVideoWidth,
                 selectedAudioLanguage = selectedAudio,
-                bingeGroup = currentStreamBingeGroup.takeIf { playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode }
+                bingeGroup = currentStreamBingeGroup.takeIf { playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode },
+                initialAddon = navigationArgs.addonName?.takeIf(String::isNotBlank) ?: state.currentStreamAddonName,
+                selectedSubtitleLanguage = selectedSubtitle
             )
             var availableSources = emptyList<AddonStreams>()
             val firstResults = CompletableDeferred<Unit>()

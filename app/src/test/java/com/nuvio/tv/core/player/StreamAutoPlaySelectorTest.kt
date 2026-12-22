@@ -447,6 +447,38 @@ class StreamAutoPlaySelectorTest {
     }
 
     @Test
+    fun `next episode keeps Spanish subtitles before initial addon and prefers HTTPS within it`() {
+        val originalTorrent = stream("Original", infoHash = "a".repeat(40), languages = listOf("en"), subtitleLanguages = listOf("es-419"))
+        val originalHttps = stream("Original", url = "https://example.com/original.mkv", languages = listOf("en"), subtitleLanguages = listOf("es-419"))
+        val otherHttps = originalHttps.copy(addonName = "Other", url = "https://example.com/other.mkv")
+        val wrongSubtitles = stream("Original", url = "https://example.com/wrong.mkv", languages = listOf("en"), subtitleLanguages = listOf("en"))
+        val preference = StreamAutoPlaySelector.NextEpisodePreference(
+            expectedNames = emptyList(),
+            previousStreamLabel = "",
+            videoWidth = null,
+            selectedAudioLanguage = "en",
+            bingeGroup = null,
+            initialAddon = "Original",
+            selectedSubtitleLanguage = "es-419"
+        )
+
+        val ranked = StreamAutoPlaySelector.rankNextEpisodeStreams(
+            streams = listOf(otherHttps, wrongSubtitles, originalTorrent, originalHttps),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("Original", "Other"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredLanguages = StreamAutoPlaySelector.PreferredLanguages(emptyList(), emptyList()),
+            preference = preference,
+            bingeGroupOnly = false
+        )
+
+        assertEquals(listOf(originalHttps, originalTorrent, otherHttps), ranked)
+    }
+
+    @Test
     fun `next episode prefers matching audio quality and release across addons`() {
         val low = stream("Own addon", name = "720p WEB-DL", url = "https://example.com/low.mkv", languages = listOf("es-419"))
         val english = stream("Own addon", name = "1080p WEB-DL", url = "https://example.com/en.mkv", languages = listOf("en"))

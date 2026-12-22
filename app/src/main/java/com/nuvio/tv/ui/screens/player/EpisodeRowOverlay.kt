@@ -1,11 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.view.KeyEvent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -53,6 +48,7 @@ import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioLazyRow
+import com.nuvio.tv.ui.components.revealAdjacentShelfItem
 import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
 import com.nuvio.tv.ui.screens.detail.EpisodeCard
 import com.nuvio.tv.ui.screens.detail.EpisodeDescriptionContent
@@ -94,7 +90,6 @@ internal fun EpisodeRowOverlay(
     val ids = remember(episodes) { episodes.map { it.shelfKey() } }
     val requesters = remember(ids) { ids.associateWith { FocusRequester() } }
     var lastFocusedKey by remember(selectedSeason) { mutableStateOf<String?>(null) }
-    var headerFocused by remember { mutableStateOf(false) }
     var horizontalScroll by remember { mutableStateOf<Job?>(null) }
     var entryFocusAssigned by remember { mutableStateOf(false) }
     val inset = layout.mediaDp(80f)
@@ -129,11 +124,8 @@ internal fun EpisodeRowOverlay(
         val episode = episodes.getOrNull(index) ?: return
         if (horizontalScroll?.isActive == true) return
         val requester = requesters.getValue(episode.shelfKey())
-        if (listState.layoutInfo.visibleItemsInfo.any { it.index == index } &&
-            runCatching { requester.requestFocus() }.getOrDefault(false)
-        ) return
         horizontalScroll = scope.launch {
-            listState.animateScrollToItem(minOf(index, fromIndex))
+            listState.revealAdjacentShelfItem(fromIndex, index)
             withFrameNanos { }
             runCatching { requester.requestFocus() }
         }
@@ -149,7 +141,6 @@ internal fun EpisodeRowOverlay(
             Row(
                 modifier = Modifier.padding(start = inset - 16.dp * scale, end = inset)
                     .focusRequester(headerRequester)
-                    .onFocusChanged { headerFocused = it.isFocused }
                     .onPreviewKeyEvent { event ->
                         val key = event.nativeKeyEvent
                         if (key.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
@@ -170,7 +161,7 @@ internal fun EpisodeRowOverlay(
                 horizontalArrangement = Arrangement.spacedBy(layout.dp(14)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EpisodeShelfTitle(scale = scale, focused = headerFocused)
+                EpisodeShelfTitle(scale = scale, focused = active)
                 if (selectedSeason != null) {
                     Text(
                         stringResource(R.string.episodes_season, selectedSeason),
@@ -246,23 +237,18 @@ internal fun EpisodeRowOverlay(
                                     if (it) lastFocusedKey = episode.shelfKey()
                                 },
                             )
-                            AnimatedVisibility(
-                                visible = focused,
-                                enter = fadeIn(tween(220, delayMillis = 45, easing = EpisodeShelfEasing)),
-                                exit = fadeOut(tween(120)),
+                            EpisodeDescriptionContent(
+                                episode = episode,
+                                ageRating = uiState.playbackAgeRating ?: "NR",
+                                overviewMaxLines = 3,
+                                highlighted = focused,
                                 modifier = Modifier.padding(
                                     top = layout.episodeCardHeight * ((layout.episodeCardFocusScale - 1f) / 2f) + layout.dp(6)
-                                ),
-                            ) {
-                                EpisodeDescriptionContent(
-                                    episode = episode,
-                                    ageRating = uiState.playbackAgeRating ?: "NR",
-                                    modifier = Modifier.background(
-                                        Color.White.copy(alpha = 0.10f), RoundedCornerShape(layout.dp(16))
-                                    ),
-                                    overviewMaxLines = 3,
+                                ).background(
+                                    Color.White.copy(alpha = if (focused) 1f else 0.10f),
+                                    RoundedCornerShape(layout.dp(16))
                                 )
-                            }
+                            )
                         }
                     }
                 }

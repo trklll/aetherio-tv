@@ -14,8 +14,12 @@ fun formatReleaseDate(isoDate: String): String {
 }
 
 internal fun formatEpisodeCardDate(episode: Video, locale: Locale): String? {
-    val date = parseEpisodeReleaseLocalDate(episode.released)
-        ?: parseEpisodeReleaseLocalDate(episode.tmdbAirDate)
+    return formatDetailReleaseDate(episode.released, episode.tmdbAirDate, locale)
+}
+
+internal fun formatDetailReleaseDate(released: String?, fallback: String?, locale: Locale): String? {
+    val date = parseEpisodeReleaseLocalDate(released)
+        ?: parseEpisodeReleaseLocalDate(fallback)
         ?: return null
     val pattern = DateFormat.getBestDateTimePattern(locale, "dMMMy")
     return DateTimeFormatter.ofPattern(pattern, locale).format(date)

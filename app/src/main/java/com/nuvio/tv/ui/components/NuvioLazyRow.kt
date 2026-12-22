@@ -1,11 +1,14 @@
 package com.nuvio.tv.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListScope
@@ -27,6 +30,27 @@ private val horizontalFocusScrollAnimation = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = 16f
 )
+
+/** Make an adjacent card fully visible before transferring focus to its lazy item. */
+internal suspend fun LazyListState.revealAdjacentShelfItem(currentIndex: Int, targetIndex: Int) {
+    val info = layoutInfo
+    val current = info.visibleItemsInfo.firstOrNull { it.index == currentIndex }
+    val target = info.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+    if (current == null || target == null && kotlin.math.abs(targetIndex - currentIndex) != 1) {
+        animateScrollToItem(targetIndex)
+        return
+    }
+    val step = current.size + info.mainAxisItemSpacing
+    val offset = target?.offset ?: current.offset + if (targetIndex > currentIndex) step else -step
+    val size = target?.size ?: current.size
+    val viewportEnd = info.viewportEndOffset - info.afterContentPadding
+    val distance = when {
+        offset < 0 -> offset
+        offset + size > viewportEnd -> offset + size - viewportEnd
+        else -> 0
+    }
+    if (distance != 0) animateScrollBy(distance.toFloat(), tween(300, easing = LinearOutSlowInEasing))
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

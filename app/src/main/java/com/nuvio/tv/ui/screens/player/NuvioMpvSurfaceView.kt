@@ -752,11 +752,7 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         // Preserve native ASS/SSA styling behavior on MPV.
         mpv.setOptionString("sub-ass-override", "no")
         mpv.setOptionString("sub-codepage", "auto:utf-8")
-        val subtitleFontDirectory = playerSubtitleFontDirectory(context)
-        if (subtitleFontDirectory != null) {
-            mpv.setOptionString("sub-fonts-dir", subtitleFontDirectory.absolutePath)
-        }
-        mpv.setOptionString("sub-font", if (subtitleFontDirectory != null) PLAYER_SUBTITLE_FONT_FAMILY else "Roboto")
+        mpv.setOptionString("sub-font", "Roboto")
         mpv.setOptionString("sub-use-margins", "yes")
         mpv.setOptionString("sub-ass-force-margins", "yes")
         mpv.setOptionString(

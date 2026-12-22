@@ -24,7 +24,9 @@ object StreamAutoPlaySelector {
         val previousStreamLabel: String,
         val videoWidth: Int?,
         val selectedAudioLanguage: String?,
-        val bingeGroup: String?
+        val bingeGroup: String?,
+        val initialAddon: String? = null,
+        val selectedSubtitleLanguage: String? = null
     )
 
     data class PreferredLanguages(
@@ -312,9 +314,11 @@ object StreamAutoPlaySelector {
         val candidates = autoPlayCandidates(streams, mode, regexPattern, source, installedAddonNames, selectedAddons, selectedPlugins)
         val group = preference.bingeGroup.orEmpty()
         val groupMatch = selectBingeGroupMatch(candidates, group)
-        val selectedAudio = normalizeLanguageCode(preference.selectedAudioLanguage)
-            ?.takeUnless { it in setOf("und", "mul", "zxx", "unknown") }
+        val selectedAudio = normalizeKnownLanguage(preference.selectedAudioLanguage)
+        val selectedSubtitle = normalizeKnownLanguage(preference.selectedSubtitleLanguage)
         val preferredAudio = selectedAudio ?: preferredLanguages.audio.firstOrNull()
+        val subtitleFirst = selectedSubtitle?.substringBefore('-') == "es" &&
+            selectedAudio?.substringBefore('-') != "es"
         val targetResolution = DirectDebridStreamFilter.streamResolution(preference.previousStreamLabel).value
             .takeIf { it > 0 } ?: resolutionForWidth(preference.videoWidth)
         val targetQuality = DirectDebridStreamFilter.streamQuality(null, preference.previousStreamLabel)
@@ -330,21 +334,34 @@ object StreamAutoPlaySelector {
             val declaredAudio = declaredAudioLanguages(stream)
             val audio = declaredAudio.ifEmpty { facts.languages.mapNotNull { normalizeLanguageCode(it.code) } }
             val audioRank = audioContinuityRank(audio, preferredAudio)
-            if (selectedAudio != null && audioRank == 3) return@mapNotNull null
+            val subtitles = stream.subtitles.mapNotNull { normalizeKnownLanguage(it.lang) }
+            val subtitleRank = audioContinuityRank(subtitles, selectedSubtitle)
+            if (subtitleFirst && subtitleRank == 3 || !subtitleFirst && selectedAudio != null && audioRank == 3) {
+                return@mapNotNull null
+            }
 
             val candidateNames = listOfNotNull(
                 stream.behaviorHints?.filename, stream.clientResolve?.stream?.raw?.filename,
                 stream.title, stream.name
             )
             val matchesName = candidateNames.any { releaseNameKey(it) in expectedNames }
-            if (selectedAudio != null && audioRank == 2 && !matchesName && !matchesGroup) return@mapNotNull null
+            if (!subtitleFirst && selectedAudio != null && audioRank == 2 && !matchesName && !matchesGroup) {
+                return@mapNotNull null
+            }
             val resolution = facts.resolution.value.takeIf { it > 0 }
                 ?: DirectDebridStreamFilter.streamResolution(*candidateNames.toTypedArray()).value
             val quality = facts.quality.takeUnless { it == DebridStreamQuality.UNKNOWN }
                 ?: DirectDebridStreamFilter.streamQuality(null, candidateNames.joinToString(" "))
             RankedNextEpisodeStream(
                 stream = stream,
-                audioRank = audioRank,
+                primaryLanguageRank = if (subtitleFirst) subtitleRank else audioRank,
+                secondaryLanguageRank = if (subtitleFirst) audioRank else subtitleRank,
+                initialAddon = stream.addonName.equals(preference.initialAddon, ignoreCase = true),
+                transportRank = when {
+                    stream.getStreamUrl()?.startsWith("https://", ignoreCase = true) == true -> 0
+                    stream.isTorrent() -> 2
+                    else -> 1
+                },
                 languageScore = preferredLanguageScore(stream, preferredLanguages.audio, preferredLanguages.subtitles, audio),
                 matchesName = matchesName,
                 matchesTitle = nextTitle != null && candidateNames.any { releaseNameKey(it).contains(nextTitle) },
@@ -359,7 +376,10 @@ object StreamAutoPlaySelector {
                 matchesGroup = matchesGroup
             )
         }.sortedWith(
-            compareBy<RankedNextEpisodeStream> { it.audioRank }
+            compareBy<RankedNextEpisodeStream> { it.primaryLanguageRank }
+                .thenBy { it.secondaryLanguageRank }
+                .thenByDescending { it.initialAddon }
+                .thenBy { it.transportRank }
                 .thenBy { it.languageScore }
                 .thenBy { it.resolutionDistance }
                 .thenBy { it.exceedsResolution }
@@ -373,7 +393,10 @@ object StreamAutoPlaySelector {
 
     private data class RankedNextEpisodeStream(
         val stream: Stream,
-        val audioRank: Int,
+        val primaryLanguageRank: Int,
+        val secondaryLanguageRank: Int,
+        val initialAddon: Boolean,
+        val transportRank: Int,
         val languageScore: LanguageScore,
         val matchesName: Boolean,
         val matchesTitle: Boolean,
@@ -461,9 +484,11 @@ object StreamAutoPlaySelector {
 
     private fun declaredAudioLanguages(stream: Stream): List<String> =
         (stream.languages.orEmpty() + stream.clientResolve?.stream?.raw?.parsed?.languages.orEmpty())
-            .mapNotNull(::normalizeLanguageCode)
-            .filterNot { it in setOf("und", "mul", "zxx", "unknown") }
+            .mapNotNull(::normalizeKnownLanguage)
             .distinct()
+
+    private fun normalizeKnownLanguage(language: String?): String? =
+        normalizeLanguageCode(language)?.takeUnless { it in setOf("und", "mul", "zxx", "unknown") }
 
     private fun MutableList<LanguageScore>.addLanguageScores(
         availableLanguages: List<String>,
