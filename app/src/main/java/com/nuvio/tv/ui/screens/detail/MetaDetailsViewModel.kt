@@ -24,7 +24,6 @@ import com.nuvio.tv.data.local.PlayerSettingsDataStore
 import com.nuvio.tv.data.local.TraktAuthDataStore
 import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
-import com.nuvio.tv.data.repository.ImdbEpisodeRatingsRepository
 import com.nuvio.tv.data.repository.MDBListRepository
 import com.nuvio.tv.data.repository.TraktCommentsService
 import com.nuvio.tv.data.repository.TraktRelatedService
@@ -110,7 +109,6 @@ class MetaDetailsViewModel @Inject constructor(
     private val tmdbService: TmdbService,
     private val tmdbMetadataService: TmdbMetadataService,
     private val animeCastRepository: AnimeCastRepository,
-    private val imdbEpisodeRatingsRepository: ImdbEpisodeRatingsRepository,
     private val mdbListRepository: MDBListRepository,
     private val mdbListSettingsDataStore: MDBListSettingsDataStore,
     private val libraryRepository: LibraryRepository,
@@ -222,7 +220,6 @@ class MetaDetailsViewModel @Inject constructor(
     private var collectionJob: Job? = null
 
     val lastFocusedEpisodeIdBySeason = androidx.compose.runtime.mutableStateMapOf<Int, String>()
-    private var episodeRatingsJob: Job? = null
     private var nextToWatchJob: Job? = null
     private var commentsJob: Job? = null
     private var animeCastJob: Job? = null
@@ -263,7 +260,6 @@ class MetaDetailsViewModel @Inject constructor(
         observeBlurUnwatchedEpisodes()
         observeEpisodeOptionsOverlayStyle()
         observeOverallRatingsVisibility()
-        observeDetailImdbRatingsVisibility()
         viewModelScope.launch {
             layoutPreferenceDataStore.posterCardCornerRadiusDp
                 .collect { _posterCardCornerRadiusDp.value = it }
@@ -799,22 +795,6 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun observeDetailImdbRatingsVisibility() {
-        viewModelScope.launch {
-            layoutPreferenceDataStore.detailImdbRatingsVisibility
-                .distinctUntilChanged()
-                .collectLatest { visibility ->
-                    _uiState.update { state ->
-                        if (state.detailImdbRatingsVisibility == visibility) {
-                            state
-                        } else {
-                            state.copy(detailImdbRatingsVisibility = visibility)
-                        }
-                    }
-                }
-        }
-    }
-
     private fun observeOverallRatingsVisibility() {
         viewModelScope.launch {
             layoutPreferenceDataStore.homeImdbRatingsVisibility
@@ -876,9 +856,6 @@ class MetaDetailsViewModel @Inject constructor(
                     isLoading = true,
                     meta = null,
                     error = null,
-                    episodeImdbRatings = emptyMap(),
-                    isEpisodeRatingsLoading = false,
-                    episodeRatingsError = null,
                     mdbListRatings = null,
                     isMdbListRatingsActive = isMdbListActive,
                     tmdbRating = null,
@@ -1197,7 +1174,6 @@ class MetaDetailsViewModel @Inject constructor(
         // Ratings don't depend on watch progress, so start them before the remote
         // progress wait below, which can take long or never finish if the sync keeps failing.
         if (!isServerItem) {
-            loadEpisodeRatingsAsync(enriched)
             viewModelScope.launch { loadMDBListRatings(enriched) }
         }
 
@@ -1723,116 +1699,6 @@ class MetaDetailsViewModel @Inject constructor(
                 mdbListRatingOrder = settings.enabledRatingOrder(),
                 isMdbListRatingsActive = isMdbListActive
             )
-        }
-    }
-
-    private fun loadEpisodeRatingsAsync(meta: Meta) {
-        episodeRatingsJob?.cancel()
-
-        val isSeries = meta.type == ContentType.SERIES || meta.type == ContentType.TV || meta.apiType in listOf("series", "tv")
-        if (!isSeries) {
-            _uiState.update {
-                it.copy(
-                    episodeImdbRatings = emptyMap(),
-                    isEpisodeRatingsLoading = false,
-                    episodeRatingsError = null
-                )
-            }
-            return
-        }
-
-        episodeRatingsJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    episodeImdbRatings = emptyMap(),
-                    isEpisodeRatingsLoading = true,
-                    episodeRatingsError = null
-                )
-            }
-
-            // Ratings the addon supplied on meta.videos[].rating. The repository below
-            // still wins wherever it has an entry.
-            val addonRatings: Map<Pair<Int, Int>, Double> = meta.videos.mapNotNull { video ->
-                val season = video.season ?: return@mapNotNull null
-                val episode = video.episode ?: return@mapNotNull null
-                val rating = video.rating ?: return@mapNotNull null
-                (season to episode) to rating
-            }.toMap()
-
-            try {
-                val tmdbContentType = resolveTmdbContentType(meta)
-                if (tmdbContentType == null || tmdbContentType !in listOf(ContentType.SERIES, ContentType.TV)) {
-                    _uiState.update {
-                        it.copy(
-                            episodeImdbRatings = addonRatings,
-                            isEpisodeRatingsLoading = false,
-                            episodeRatingsError = null
-                        )
-                    }
-                    return@launch
-                }
-
-                val tmdbLookupType = tmdbContentType.toApiString()
-                val tmdbIdString = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
-                    ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-                val tmdbId = tmdbIdString?.toIntOrNull()
-                val imdbId = extractImdbId(meta.id) ?: extractImdbId(itemId) ?: meta.imdbId
-
-                if (tmdbId == null && imdbId == null) {
-                    _uiState.update { state ->
-                        if (state.meta == null || state.meta.id != meta.id) {
-                            state
-                        } else {
-                            state.copy(
-                                episodeImdbRatings = addonRatings,
-                                isEpisodeRatingsLoading = false,
-                                episodeRatingsError = if (addonRatings.isEmpty()) {
-                                    localizedContext.getString(R.string.ratings_unavailable)
-                                } else {
-                                    null
-                                }
-                            )
-                        }
-                    }
-                    return@launch
-                }
-
-                val ratings = imdbEpisodeRatingsRepository.getEpisodeRatings(
-                    imdbId = imdbId,
-                    tmdbId = tmdbId
-                )
-
-                _uiState.update { state ->
-                    if (state.meta == null || state.meta.id != meta.id) {
-                        state
-                    } else {
-                        state.copy(
-                            episodeImdbRatings = addonRatings + ratings,
-                            isEpisodeRatingsLoading = false,
-                            episodeRatingsError = null
-                        )
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Failed to load episode ratings for ${meta.id}: ${error.message}")
-                _uiState.update { state ->
-                    if (state.meta == null || state.meta.id != meta.id) {
-                        state
-                    } else {
-                        state.copy(
-                            episodeImdbRatings = addonRatings,
-                            isEpisodeRatingsLoading = false,
-                            episodeRatingsError = if (addonRatings.isEmpty()) {
-                                localizedContext.getString(R.string.ratings_load_error)
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                }
-            }
         }
     }
 

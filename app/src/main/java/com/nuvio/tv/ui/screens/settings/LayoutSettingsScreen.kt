@@ -53,8 +53,7 @@ internal fun LayoutSettingsContent(
     viewModel: LayoutSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null,
     essentialMode: Boolean = false,
-    sectionFilter: (LayoutSection) -> Boolean = { true },
-    extraContent: (@Composable () -> Unit)? = null
+    sectionFilter: (LayoutSection) -> Boolean = { true }
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamBadgeUiState by viewModel.streamBadgeUiState.collectAsStateWithLifecycle()
@@ -101,7 +100,6 @@ internal fun LayoutSettingsContent(
                         contentPadding = PaddingValues(bottom = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                     ) {
-                        if (extraContent != null) item(key = "extra") { extraContent() }
                         items(items = sections, key = { it.name }) { section ->
                             val content: @Composable () -> Unit = {
                                 LayoutSectionContent(

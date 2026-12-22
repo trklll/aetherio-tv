@@ -1250,10 +1250,7 @@ private fun PlaybackNavHost(
                 onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
                 onManageProfile = { id -> navController.navigate(Screen.ManageProfiles.createRoute(id)) },
                 onCreateProfile = { navController.navigate(Screen.CreateProfile.route) },
-                onSwitchProfile = onSwitchProfile,
-                onNavigateToLicensesAttributions = {
-                    navController.navigate(Screen.LicensesAttributions.route)
-                },
+                onSwitchProfile = onSwitchProfile
             )
         }
 
@@ -1307,10 +1304,7 @@ private fun PlaybackNavHost(
 
         composable(Screen.About.route) {
             AboutScreen(
-                onBackPress = { navController.popBackStack() },
-                onNavigateToLicensesAttributions = {
-                    navController.navigate(Screen.LicensesAttributions.route)
-                }
+                onBackPress = { navController.popBackStack() }
             )
         }
 

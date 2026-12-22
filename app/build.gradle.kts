@@ -140,15 +140,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 47
-        versionName = "0.1.46"
+        versionCode = 48
+        versionName = "0.1.47"
 
         buildConfigField("String", "AETHERIO_API_BASE_URL", buildConfigString(localProperties.getProperty("AETHERIO_API_BASE_URL", AETHERIO_API_PROXY_BASE_URL)))
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", buildConfigString(localProperties.getProperty("INTRODB_API_URL", DEFAULT_INTRODB_API_URL)))
         buildConfigField("String", "TRAILER_API_URL", "\"${localProperties.getProperty("TRAILER_API_URL", "")}\"")
-        buildConfigField("String", "IMDB_RATINGS_API_BASE_URL", "\"${localProperties.getProperty("IMDB_RATINGS_API_BASE_URL", "")}\"")
-        buildConfigField("String", "IMDB_TAPFRAME_API_BASE_URL", "\"${localProperties.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}\"")
         buildConfigField("String", "TRAKT_CLIENT_ID", "\"${localProperties.getProperty("TRAKT_CLIENT_ID", "")}\"")
         buildConfigField("String", "TRAKT_CLIENT_SECRET", "\"${localProperties.getProperty("TRAKT_CLIENT_SECRET", "")}\"")
         buildConfigField("String", "TRAKT_API_URL", "\"${localProperties.getProperty("TRAKT_API_URL", "https://api.trakt.tv/")}\"")
@@ -250,8 +248,6 @@ android {
             buildConfigField("String", "TMDB_API_URL", buildConfigString(resolveProperty(devProperties, localProperties, "TMDB_API_URL", DEFAULT_TMDB_API_URL)))
             buildConfigField("String", "ANIMESKIP_API_URL", buildConfigString(resolveProperty(devProperties, localProperties, "ANIMESKIP_API_URL", DEFAULT_ANIMESKIP_API_URL)))
             buildConfigField("String", "TRAILER_API_URL", "\"${devProperties.getProperty("TRAILER_API_URL", "")}\"")
-            buildConfigField("String", "IMDB_RATINGS_API_BASE_URL", "\"${devProperties.getProperty("IMDB_RATINGS_API_BASE_URL", "")}\"")
-            buildConfigField("String", "IMDB_TAPFRAME_API_BASE_URL", "\"${devProperties.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}\"")
             buildConfigField("String", "SUPPORTERS_API_BASE_URL", buildConfigString(resolveProperty(devProperties, localProperties, "SUPPORTERS_API_BASE_URL", "https://nuvio.tv/")))
             buildConfigField("String", "SUPPORT_URL", buildConfigString(resolveProperty(devProperties, localProperties, "SUPPORT_URL", "https://nuvio.tv/support")))
             buildConfigField("String", "AETHERIO_API_BASE_URL", buildConfigString(resolveProperty(devProperties, localProperties, "AETHERIO_API_BASE_URL", AETHERIO_API_PROXY_BASE_URL)))
@@ -288,8 +284,6 @@ android {
             buildConfigField("String", "TMDB_API_URL", buildConfigString(localProperties.getProperty("TMDB_API_URL", DEFAULT_TMDB_API_URL)))
             buildConfigField("String", "ANIMESKIP_API_URL", buildConfigString(localProperties.getProperty("ANIMESKIP_API_URL", DEFAULT_ANIMESKIP_API_URL)))
             buildConfigField("String", "TRAILER_API_URL", "\"${localProperties.getProperty("TRAILER_API_URL", "")}\"")
-            buildConfigField("String", "IMDB_RATINGS_API_BASE_URL", "\"${localProperties.getProperty("IMDB_RATINGS_API_BASE_URL", "")}\"")
-            buildConfigField("String", "IMDB_TAPFRAME_API_BASE_URL", "\"${localProperties.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}\"")
             buildConfigField("String", "SUPPORTERS_API_BASE_URL", buildConfigString(localProperties.getProperty("SUPPORTERS_API_BASE_URL", "https://nuvio.tv/")))
             buildConfigField("String", "SUPPORT_URL", buildConfigString(localProperties.getProperty("SUPPORT_URL", "https://github.com/trklll/aetherio-tv/issues")))
             buildConfigField("String", "AETHERIO_API_BASE_URL", buildConfigString(localProperties.getProperty("AETHERIO_API_BASE_URL", AETHERIO_API_PROXY_BASE_URL)))

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bp_settings_account">Cuenta</string>
-    <string name="bp_settings_account_help">Gestiona tu cuenta, tus perfiles locales y las integraciones de tu biblioteca.</string>
-    <string name="bp_settings_design_help">Personaliza la pantalla de inicio, los pósters y las imágenes de cada título.</string>
+    <string name="bp_settings_account_help">Gestiona tu cuenta y tus perfiles locales.</string>
+    <string name="bp_settings_design_help">Personaliza los catálogos de Inicio y las fichas de los títulos.</string>
     <string name="bp_settings_appearance_language">Idioma</string>
     <string name="bp_settings_appearance_app_icon">Icono de la app</string>
     <string name="bp_settings_addons">Complementos</string>
@@ -16,9 +16,9 @@
     <string name="bp_settings_integrations_help">Configurar servicios, bibliotecas y sincronización.</string>
     <string name="bp_settings_switch_help">Elige otro perfil de este dispositivo.</string>
     <string name="bp_settings_home">Pantalla de inicio</string>
-    <string name="bp_settings_home_help">Posters, orden y visibilidad de catálogos.</string>
+    <string name="bp_settings_home_help">Orden y visibilidad de catálogos.</string>
     <string name="bp_settings_detail">Pantalla de detalle</string>
-    <string name="bp_settings_detail_help">Fuente de banners y hero.</string>
+    <string name="bp_settings_detail_help">Ajustes de episodios y tráilers.</string>
     <string name="bp_settings_catalog_order">Orden y visibilidad de catálogos</string>
     <string name="bp_settings_addon_manager">Gestor de complementos</string>
     <string name="bp_settings_addon_counts">%1$d activos de %2$d instalados.</string>

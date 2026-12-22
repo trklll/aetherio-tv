@@ -46,8 +46,7 @@ fun SettingsScreen(
     onNavigateToCatalogOrder: () -> Unit,
     onManageProfile: (Int) -> Unit,
     onCreateProfile: () -> Unit,
-    onSwitchProfile: () -> Unit,
-    onNavigateToLicensesAttributions: () -> Unit
+    onSwitchProfile: () -> Unit
 ) {
     val profilesViewModel: ProfileSelectionViewModel = hiltViewModel()
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
@@ -60,7 +59,13 @@ fun SettingsScreen(
     val experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel()
     val mode by experienceModeViewModel.mode.collectAsStateWithLifecycle(initialValue = null)
     val essential = mode == ExperienceMode.ESSENTIAL
-    var page by rememberSaveable { mutableStateOf(PcSettingsPage.ROOT) }
+    var savedPage by rememberSaveable { mutableStateOf(PcSettingsPage.ROOT) }
+    val page = when (savedPage) {
+        PcSettingsPage.INTEGRATIONS, PcSettingsPage.MDBLIST, PcSettingsPage.ANIME_SKIP,
+        PcSettingsPage.LIBRARY_SYNC, PcSettingsPage.DEBRID, PcSettingsPage.TMDB -> PcSettingsPage.ACCOUNT
+        PcSettingsPage.APPEARANCE -> PcSettingsPage.DESIGN
+        else -> savedPage
+    }
     var rootCategory by rememberSaveable { mutableStateOf(PcSettingsCategory.ACCOUNT) }
     var serverId by rememberSaveable { mutableStateOf<String?>(null) }
     // The row that opened a page or external destination is the return target.
@@ -73,12 +78,12 @@ fun SettingsScreen(
 
     fun open(next: PcSettingsPage) {
         returnRow = null
-        page = next
+        savedPage = next
     }
 
     fun leave() {
         returnRow = page.name
-        page = page.parent ?: PcSettingsPage.ROOT
+        savedPage = page.parent ?: PcSettingsPage.ROOT
     }
 
     BackHandler(enabled = page != PcSettingsPage.ROOT && !LocalSidebarExpanded.current) { leave() }
@@ -110,7 +115,7 @@ fun SettingsScreen(
                 PcSettingsPage.ROOT, PcSettingsPage.ACCOUNT, PcSettingsPage.CONNECTION,
                 PcSettingsPage.AETHERIO_CLOUD,
                 PcSettingsPage.PROFILES, PcSettingsPage.MANAGE_PROFILES,
-                PcSettingsPage.INTEGRATIONS, PcSettingsPage.DESIGN,
+                PcSettingsPage.DESIGN, PcSettingsPage.HOME_DESIGN,
                 PcSettingsPage.ADDONS, PcSettingsPage.ABOUT, PcSettingsPage.UPDATES -> true
                 else -> false
             }
@@ -153,8 +158,7 @@ fun SettingsScreen(
                         onNavigateToCatalogOrder = onNavigateToCatalogOrder,
                         onManageProfile = onManageProfile,
                         onCreateProfile = onCreateProfile,
-                        onSwitchProfile = onSwitchProfile,
-                        onNavigateToLicensesAttributions = onNavigateToLicensesAttributions
+                        onSwitchProfile = onSwitchProfile
                     )
                 }
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bp_settings_account">Account</string>
-    <string name="bp_settings_account_help">Manage your account, local profiles, and library integrations.</string>
-    <string name="bp_settings_design_help">Customize Home, posters, and artwork for each title.</string>
+    <string name="bp_settings_account_help">Manage your account and local profiles.</string>
+    <string name="bp_settings_design_help">Customize Home catalogs and title details.</string>
     <string name="bp_settings_appearance_language">Language</string>
     <string name="bp_settings_appearance_app_icon">App icon</string>
     <string name="bp_settings_addons">Add-ons</string>
@@ -16,9 +16,9 @@
     <string name="bp_settings_integrations_help">Configure services, libraries, and synchronization.</string>
     <string name="bp_settings_switch_help">Choose another profile on this device.</string>
     <string name="bp_settings_home">Home screen</string>
-    <string name="bp_settings_home_help">Posters, catalog order and visibility.</string>
+    <string name="bp_settings_home_help">Catalog order and visibility.</string>
     <string name="bp_settings_detail">Detail screen</string>
-    <string name="bp_settings_detail_help">Banner and hero artwork sources.</string>
+    <string name="bp_settings_detail_help">Episode and trailer settings.</string>
     <string name="bp_settings_catalog_order">Catalog order and visibility</string>
     <string name="bp_settings_addon_manager">Add-on manager</string>
     <string name="bp_settings_addon_counts">%1$d active out of %2$d installed.</string>

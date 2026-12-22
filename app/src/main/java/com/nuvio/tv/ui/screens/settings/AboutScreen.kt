@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -40,7 +38,6 @@ import com.nuvio.tv.core.build.AppFeaturePolicy
 
 @Composable
 fun AboutScreen(
-    onNavigateToLicensesAttributions: () -> Unit = {},
     onBackPress: () -> Unit = {}
 ) {
     BackHandler { onBackPress() }
@@ -49,15 +46,12 @@ fun AboutScreen(
         title = stringResource(R.string.about_title),
         subtitle = stringResource(R.string.about_subtitle)
     ) {
-        AboutSettingsContent(
-            onNavigateToLicensesAttributions = onNavigateToLicensesAttributions
-        )
+        AboutSettingsContent()
     }
 }
 
 @Composable
 fun AboutSettingsContent(
-    onNavigateToLicensesAttributions: () -> Unit = {},
     initialFocusRequester: FocusRequester? = null
 ) {
     val aboutScrollState = rememberScrollState()
@@ -121,13 +115,6 @@ fun AboutSettingsContent(
                             if (AppFeaturePolicy.inAppUpdatesEnabled) {
                                 UpdateChannelSettings(initialFocusRequester = null)
                             }
-
-                            SettingsActionRow(
-                                title = stringResource(R.string.about_licenses_attributions),
-                                subtitle = stringResource(R.string.about_licenses_attributions_subtitle),
-                                trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                onClick = onNavigateToLicensesAttributions
-                            )
                         }
                     }
                 }

@@ -50,8 +50,7 @@ internal fun PcSettingsPageContent(
     onNavigateToCatalogOrder: () -> Unit,
     onManageProfile: (Int) -> Unit,
     onCreateProfile: () -> Unit,
-    onSwitchProfile: () -> Unit,
-    onNavigateToLicensesAttributions: () -> Unit
+    onSwitchProfile: () -> Unit
 ) {
     @Composable
     fun link(
@@ -113,7 +112,6 @@ internal fun PcSettingsPageContent(
                 )
             )
             link(PcSettingsPage.PROFILES, R.string.settings_profiles, R.string.bp_settings_profiles_help)
-            link(PcSettingsPage.INTEGRATIONS, R.string.settings_integrations_section, R.string.bp_settings_integrations_help)
         }
 
         PcSettingsPage.CONNECTION, PcSettingsPage.AETHERIO_CLOUD ->
@@ -148,40 +146,17 @@ internal fun PcSettingsPageContent(
             )
         }
 
-        PcSettingsPage.INTEGRATIONS -> {
-            link(PcSettingsPage.MDBLIST, R.string.bp_settings_mdblist, R.string.settings_mdblist_subtitle)
-            link(PcSettingsPage.ANIME_SKIP, R.string.bp_settings_anime_skip, R.string.settings_animeskip_subtitle)
-            link(PcSettingsPage.LIBRARY_SYNC, R.string.bp_settings_library_sync, R.string.settings_tracking_description)
-            link(PcSettingsPage.DEBRID, R.string.debrid_title, R.string.settings_debrid_subtitle)
-            link(PcSettingsPage.TMDB, R.string.bp_settings_tmdb, R.string.settings_tmdb_subtitle)
-        }
-
-        PcSettingsPage.DEBRID -> DebridSettingsContent()
-        PcSettingsPage.TMDB -> TmdbSettingsContent()
-        PcSettingsPage.MDBLIST -> MDBListSettingsContent()
-        PcSettingsPage.ANIME_SKIP -> AnimeSkipSettingsContent()
-        PcSettingsPage.LIBRARY_SYNC -> TrackingSettingsContent()
-
         PcSettingsPage.DESIGN -> {
             link(PcSettingsPage.HOME_DESIGN, R.string.bp_settings_home, R.string.bp_settings_home_help)
             link(PcSettingsPage.DETAIL_DESIGN, R.string.bp_settings_detail, R.string.bp_settings_detail_help)
-            link(PcSettingsPage.APPEARANCE, R.string.appearance_title, R.string.appearance_subtitle)
         }
 
-        PcSettingsPage.HOME_DESIGN -> LayoutSettingsContent(
-            essentialMode = essential,
-            sectionFilter = { it != LayoutSection.DETAIL_PAGE && it != LayoutSection.STREAMS },
-            extraContent = {
-                action("catalogs", R.string.bp_settings_catalog_order, R.string.catalog_order_subtitle, navigate = onNavigateToCatalogOrder)
-            }
-        )
-        PcSettingsPage.DETAIL_DESIGN -> LayoutSettingsContent(
-            sectionFilter = { it == LayoutSection.DETAIL_PAGE },
-            extraContent = { TmdbArtworkSettingsRow() }
-        )
-        PcSettingsPage.STREAM_DESIGN -> LayoutSettingsContent(sectionFilter = { it == LayoutSection.STREAMS })
+        PcSettingsPage.HOME_DESIGN ->
+            action("catalogs", R.string.bp_settings_catalog_order, R.string.catalog_order_subtitle, navigate = onNavigateToCatalogOrder)
 
-        PcSettingsPage.APPEARANCE -> ThemeSettingsContent()
+        PcSettingsPage.DETAIL_DESIGN -> LayoutSettingsContent(sectionFilter = { it == LayoutSection.DETAIL_PAGE })
+
+        PcSettingsPage.STREAM_DESIGN -> LayoutSettingsContent(sectionFilter = { it == LayoutSection.STREAMS })
 
         PcSettingsPage.ADDONS -> {
             val viewModel: PcAddonSummaryViewModel = hiltViewModel()
@@ -228,14 +203,16 @@ internal fun PcSettingsPageContent(
         PcSettingsPage.ABOUT -> PcAboutPanel(
             essential = essential,
             rowFocus = rowFocus,
-            onOpen = onOpen,
-            onExternal = onExternal,
-            onLicenses = onNavigateToLicensesAttributions
+            onOpen = onOpen
         )
         PcSettingsPage.UPDATES -> if (AppFeaturePolicy.inAppUpdatesEnabled) {
             UpdateChannelSettings(initialFocusRequester = rowFocus("channel"))
         }
         PcSettingsPage.SYSTEM -> AdvancedSettingsContent(showExperienceMode = false, showNetworkTests = false)
+        // Saved Settings state from older versions may still contain these pages.
+        PcSettingsPage.INTEGRATIONS, PcSettingsPage.MDBLIST, PcSettingsPage.ANIME_SKIP,
+        PcSettingsPage.LIBRARY_SYNC, PcSettingsPage.DEBRID, PcSettingsPage.TMDB,
+        PcSettingsPage.APPEARANCE -> Unit
         PcSettingsPage.DEBUG -> if (showPcSettingsDebug(BuildConfig.IS_DEBUG_BUILD, essential)) DebugSettingsContent()
     }
 }
@@ -244,9 +221,7 @@ internal fun PcSettingsPageContent(
 private fun PcAboutPanel(
     essential: Boolean,
     rowFocus: (String) -> FocusRequester,
-    onOpen: (PcSettingsPage) -> Unit,
-    onExternal: (String, () -> Unit) -> Unit,
-    onLicenses: () -> Unit
+    onOpen: (PcSettingsPage) -> Unit
 ) {
     var showVersion by remember { mutableStateOf(false) }
     val version = stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
@@ -277,12 +252,6 @@ private fun PcAboutPanel(
                     onClick = { onOpen(PcSettingsPage.SYSTEM) }
                 )
             }
-            PcPillRow(
-                title = stringResource(R.string.about_licenses_attributions),
-                description = stringResource(R.string.about_licenses_attributions_subtitle),
-                modifier = Modifier.focusRequester(rowFocus("licenses")),
-                onClick = { onExternal("licenses", onLicenses) }
-            )
             if (showPcSettingsDebug(BuildConfig.IS_DEBUG_BUILD, essential)) {
                 PcPillRow(
                     title = stringResource(R.string.settings_debug),

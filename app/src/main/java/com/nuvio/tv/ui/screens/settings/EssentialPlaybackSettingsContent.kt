@@ -103,13 +103,7 @@ fun EssentialPlaybackSettingsContent(
                         },
                         enabled = settings != null
                     )
-                    SettingsToggleRow(
-                        title = stringResource(R.string.essential_p2p_streams),
-                        subtitle = stringResource(R.string.p2p_always_enabled_subtitle),
-                        checked = true,
-                        onToggle = {},
-                        enabled = false
-                    )
+                    SettingsNote(text = stringResource(R.string.p2p_always_enabled_subtitle))
                 }
             }
             item(key = "subtitles_audio") {

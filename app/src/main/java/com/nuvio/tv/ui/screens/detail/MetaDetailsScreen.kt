@@ -128,7 +128,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import com.nuvio.tv.domain.model.ContentType
-import com.nuvio.tv.domain.model.DetailImdbRatingsVisibility
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.localizedMembershipTitle
@@ -180,8 +179,7 @@ private enum class DetailShelf(val key: String) {
     CAST("cast"),
     COMPANIES("companies"),
     COLLECTION("collection_section"),
-    RELATED("more_like_this"),
-    RATINGS("episode_ratings")
+    RELATED("more_like_this")
 }
 
 private const val DETAIL_CONTENT_HEADER_INDEX = 1
@@ -934,7 +932,6 @@ fun MetaDetailsScreen(
                     episodeShuffle = uiState.episodeShuffle,
                     shufflePoolEmpty = uiState.shufflePoolEmpty,
                     onEpisodeShuffleChange = viewModel::setEpisodeShuffle,
-                    detailImdbRatingsVisibility = uiState.detailImdbRatingsVisibility,
                     isMovieWatched = uiState.isMovieWatched,
                     isMovieWatchedPending = uiState.isMovieWatchedPending,
                     moreLikeThis = uiState.moreLikeThis,
@@ -942,9 +939,6 @@ fun MetaDetailsScreen(
                     collection = uiState.collection,
                     collectionName = uiState.collectionName,
                     relatedWatchedStatus = uiState.relatedWatchedStatus,
-                    episodeImdbRatings = uiState.episodeImdbRatings,
-                    isEpisodeRatingsLoading = uiState.isEpisodeRatingsLoading,
-                    episodeRatingsError = uiState.episodeRatingsError,
                     mdbListRatings = uiState.mdbListRatings,
                     mdbListRatingOrder = uiState.mdbListRatingOrder,
                     isMdbListRatingsActive = uiState.isMdbListRatingsActive,
@@ -1287,7 +1281,6 @@ private fun MetaDetailsContent(
     episodeShuffle: com.nuvio.tv.domain.model.EpisodeShuffleSettings,
     shufflePoolEmpty: Boolean,
     onEpisodeShuffleChange: suspend (com.nuvio.tv.domain.model.EpisodeShuffleSettings) -> Boolean,
-    detailImdbRatingsVisibility: DetailImdbRatingsVisibility,
     isMovieWatched: Boolean,
     isMovieWatchedPending: Boolean,
     moreLikeThis: List<MetaPreview>,
@@ -1295,9 +1288,6 @@ private fun MetaDetailsContent(
     collection: List<MetaPreview>,
     collectionName: String?,
     relatedWatchedStatus: Map<String, Boolean> = emptyMap(),
-    episodeImdbRatings: Map<Pair<Int, Int>, Double>,
-    isEpisodeRatingsLoading: Boolean,
-    episodeRatingsError: String?,
     mdbListRatings: MDBListRatings?,
     mdbListRatingOrder: List<String> = com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER,
     isMdbListRatingsActive: Boolean,
@@ -1468,8 +1458,6 @@ private fun MetaDetailsContent(
     }
     val selectedSeasonFocusRequester = remember { FocusRequester() }
     val heroPlayButtonFocusRequester = remember { FocusRequester() }
-    val ratingsContentFocusRequester = remember { FocusRequester() }
-    val ratingsGridFocusRequester = remember { FocusRequester() }
     val castSectionFocusRequester = remember { FocusRequester() }
     val moreLikeSectionFocusRequester = remember { FocusRequester() }
     val trailerSectionFocusRequester = remember { FocusRequester() }
@@ -1882,31 +1870,11 @@ private fun MetaDetailsContent(
             ?.sortedBy { isLeadCreditRole(it.character) }
             ?: meta.cast.map { name -> MetaCastMember(name = name) }
     }
-    val isTvShow = remember(meta.type, meta.apiType) {
-        meta.type == ContentType.SERIES ||
-            meta.type == ContentType.TV ||
-            meta.apiType in listOf("series", "tv")
-    }
     val seriesMarkedWatched = isSeries && regularSeasons.isNotEmpty() && regularSeasons.all(isSeasonFullyWatched)
     val hasCastSection = castMembersToShow.isNotEmpty()
     val hasMoreLikeThisSection = moreLikeThis.isNotEmpty()
     val hasTrailerSection = !isSeries && meta.trailers.any { !it.ytId.isNullOrBlank() }
-    val showEpisodeImdbRatings = detailImdbRatingsVisibility.showEpisodeRatings
-    val visibleEpisodeImdbRatings = remember(
-        episodeImdbRatings,
-        detailImdbRatingsVisibility,
-        episodeProgressMap,
-        watchedEpisodes
-    ) {
-        episodeImdbRatings.filterKeys { episodeKey ->
-            val isWatched = episodeProgressMap[episodeKey]?.isCompleted() == true ||
-                watchedEpisodes.contains(episodeKey)
-            detailImdbRatingsVisibility.showEpisodeRating(isWatched)
-        }
-    }
     val visibleMdbListRatings = mdbListRatings.takeIf { isMdbListRatingsActive }
-    val hasRatingsSection = isTvShow && showEpisodeImdbRatings &&
-        (visibleEpisodeImdbRatings.isNotEmpty() || isEpisodeRatingsLoading || episodeRatingsError != null)
     val shelves = buildList {
         if (hasTrailerSection) add(DetailShelf.TRAILERS)
         if (shouldShowCommentsSection) add(DetailShelf.COMMENTS)
@@ -1914,7 +1882,6 @@ private fun MetaDetailsContent(
         if (hasCastSection) add(DetailShelf.CAST)
         if (meta.networks.isNotEmpty() || meta.productionCompanies.isNotEmpty()) add(DetailShelf.COMPANIES)
         if (collection.isNotEmpty()) add(DetailShelf.COLLECTION)
-        if (hasRatingsSection) add(DetailShelf.RATINGS)
     }
     val firstShelfKey = shelves.firstOrNull()?.key
     val firstMovieContentRowKey = firstShelfKey
@@ -1967,7 +1934,6 @@ private fun MetaDetailsContent(
         DetailShelf.COMPANIES -> if (meta.networks.isNotEmpty()) networkSectionFocusRequester else productionSectionFocusRequester
         DetailShelf.COLLECTION -> collectionSectionFocusRequester
         DetailShelf.RELATED -> moreLikeSectionFocusRequester
-        DetailShelf.RATINGS -> ratingsContentFocusRequester
     }
 
     val episodesDownFocusRequester = shelves.firstOrNull()?.let(::shelfFocus)
@@ -3121,25 +3087,6 @@ private fun MetaDetailsContent(
                                     },
                                     windowResetKey = meta.id,
                                     onItemLongPress = { item -> onPosterLongPress(item, null) }
-                                )
-                            }
-                            DetailShelf.RATINGS -> {
-                                DetailRowTitle(
-                                    stringResource(R.string.detail_tab_ratings),
-                                    modifier = Modifier.padding(bottom = layout.dp(12))
-                                        .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key
-                                )
-                                EpisodeRatingsSection(
-                                    episodes = meta.videos,
-                                    ratings = visibleEpisodeImdbRatings,
-                                    isLoading = isEpisodeRatingsLoading,
-                                    error = episodeRatingsError,
-                                    upFocusRequester = previousFocus,
-                                    downFocusRequester = nextFocus,
-                                    firstItemFocusRequester = ratingsContentFocusRequester,
-                                    ratingsGridFocusRequester = ratingsGridFocusRequester,
-                                    onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) }
                                 )
                             }
                             DetailShelf.COMMENTS -> {

@@ -26,13 +26,7 @@ internal fun PlaybackP2pSection(
     onOpenDialog: (PlaybackDialog) -> Unit,
     onClearTorrentCache: () -> Unit
 ) {
-    SettingsToggleRow(
-        title = stringResource(R.string.essential_p2p_streams),
-        subtitle = stringResource(R.string.p2p_always_enabled_subtitle),
-        checked = true,
-        onToggle = {},
-        enabled = false
-    )
+    SettingsNote(text = stringResource(R.string.p2p_always_enabled_subtitle))
     SettingsToggleRow(
         title = stringResource(R.string.settings_p2p_hide_stats_title),
         subtitle = stringResource(R.string.settings_p2p_hide_stats_subtitle),

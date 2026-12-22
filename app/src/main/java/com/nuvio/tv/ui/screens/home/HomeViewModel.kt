@@ -86,7 +86,6 @@ class HomeViewModel @Inject constructor(
     internal val homeTmdbCatalogRepository: HomeTmdbCatalogRepository,
     internal val kidsContentGate: com.nuvio.tv.core.profile.KidsContentGate,
     internal val mdbListRepository: MDBListRepository,
-    internal val imdbEpisodeRatingsRepository: com.nuvio.tv.data.repository.ImdbEpisodeRatingsRepository,
     internal val trailerService: TrailerService,
     internal val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     internal val cwEnrichmentCache: ContinueWatchingEnrichmentCache,
