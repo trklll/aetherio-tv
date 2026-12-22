@@ -144,7 +144,8 @@ internal fun BigPictureHomeContent(
     onOpenPlatform: (StreamingPlatform) -> Unit,
     isCatalogItemWatched: (MetaPreview) -> Boolean
 ) {
-    val heroes = if (uiState.heroSectionEnabled) uiState.heroItems else emptyList()
+    // The old Hero visibility switch is no longer part of Big Picture Settings.
+    val heroes = remember(uiState.heroItems, uiState.catalogRows) { uiState.bigPictureHeroItems() }
     var heroIndex by rememberSaveable { mutableIntStateOf(0) }
     var rotation by remember { mutableIntStateOf(0) }
     val hero = heroes.getOrNull(heroIndex) ?: heroes.firstOrNull()
@@ -303,7 +304,7 @@ internal fun BigPictureHomeContent(
             }
         }
         val menuHaze = heroHaze.takeIf { optionsKey != null }
-        val backdrop = hero?.background ?: hero?.landscapePoster ?: hero?.poster
+        val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
         val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !pastHero && !showPreview }
         BigPictureHomeBackdrop(
             artwork = backdrop,
