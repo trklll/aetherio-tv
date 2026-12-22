@@ -572,8 +572,11 @@ internal fun EpisodesRow(
                 }
 
                 val requesters = if (descriptions) descriptionFocusRequesters else episodeFocusRequesters
-                // A clipped neighbor may not be placed yet. Keep horizontal focus
-                // in this row while the lazy list brings that episode into view.
+                // Let the row follow focus when the neighbor is already placed.
+                if (runCatching { requesters[target.id]?.requestFocus() == true }.getOrDefault(false)) {
+                    return@navigate
+                }
+                // Offscreen neighbors need to be brought into the lazy window first.
                 horizontalFocusJob = coroutineScope.launch {
                     lazyListState.revealAdjacentShelfItem(index, targetIndex)
                     requesters[target.id]?.requestFocusAfterFrames(frames = 1)

@@ -121,10 +121,10 @@ internal fun PcSettingsPageContent(
 
         PcSettingsPage.PROFILES -> {
             if (activeProfileId == 1) {
-                link(PcSettingsPage.MANAGE_PROFILES, R.string.profile_manage_title, R.string.profile_subtitle)
                 if (canCreateProfile) {
                     action("create", R.string.profile_create_title, R.string.bp_settings_profiles_help, navigate = onCreateProfile)
                 }
+                link(PcSettingsPage.MANAGE_PROFILES, R.string.profile_manage_title, R.string.profile_subtitle)
             }
             action("switch", R.string.bp_rail_switch_profile, R.string.bp_settings_switch_help, navigate = onSwitchProfile)
         }

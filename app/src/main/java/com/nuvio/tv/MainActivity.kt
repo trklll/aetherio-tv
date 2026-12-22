@@ -352,7 +352,7 @@ open class MainActivity : ComponentActivity() {
                 profilePinStates[activeProfileId] == true
             }
 
-            var profileSwitchedManually by remember { mutableStateOf(false) }
+            var profileSwitchedManually by rememberSaveable { mutableStateOf(false) }
             var selectingAfterLastProfileRemoved by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(profiles.isEmpty()) {
                 if (profiles.isEmpty()) selectingAfterLastProfileRemoved = true
@@ -641,7 +641,8 @@ open class MainActivity : ComponentActivity() {
 
                     val shouldShowProfileSelection =
                         profiles.isEmpty() || selectingAfterLastProfileRemoved ||
-                            (!hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin)) ||
+                            (!hasSelectedProfileThisSession &&
+                                (profileSwitchedManually || profiles.size > 1 || activeProfileHasPin)) ||
                             (!hasEverSelectedProfile && activeProfileHasPin)
 
                     if (shouldShowProfileSelection) {

@@ -1,10 +1,8 @@
 package com.nuvio.tv.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -31,12 +29,7 @@ private val horizontalFocusScrollAnimation = spring<Float>(
     stiffness = 16f
 )
 
-private val episodeShelfScrollAnimation = tween<Float>(
-    durationMillis = 440,
-    easing = CubicBezierEasing(0.25f, 0.55f, 0.40f, 1f)
-)
-
-/** Make an adjacent card fully visible before transferring focus to its lazy item. */
+/** Bring a lazy item into range when it cannot receive focus yet. */
 internal suspend fun LazyListState.revealAdjacentShelfItem(currentIndex: Int, targetIndex: Int) {
     val info = layoutInfo
     val current = info.visibleItemsInfo.firstOrNull { it.index == currentIndex }
@@ -57,7 +50,7 @@ internal suspend fun LazyListState.revealAdjacentShelfItem(currentIndex: Int, ta
         offset + size > viewportEnd -> offset + size - viewportEnd
         else -> 0
     }
-    if (distance != 0) animateScrollBy(distance.toFloat(), episodeShelfScrollAnimation)
+    if (distance != 0) animateScrollBy(distance.toFloat(), horizontalFocusScrollAnimation)
 }
 
 @OptIn(ExperimentalFoundationApi::class)

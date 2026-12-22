@@ -47,6 +47,7 @@ import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.LoadingIndicator
+import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.revealAdjacentShelfItem
 import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
@@ -124,6 +125,7 @@ internal fun EpisodeRowOverlay(
         val episode = episodes.getOrNull(index) ?: return
         if (horizontalScroll?.isActive == true) return
         val requester = requesters.getValue(episode.shelfKey())
+        if (runCatching { requester.requestFocus() }.getOrDefault(false)) return
         horizontalScroll = scope.launch {
             listState.revealAdjacentShelfItem(fromIndex, index)
             withFrameNanos { }
@@ -131,7 +133,10 @@ internal fun EpisodeRowOverlay(
         }
     }
 
-    CompositionLocalProvider(LocalBigPictureDetailLayout provides layout) {
+    CompositionLocalProvider(
+        LocalBigPictureDetailLayout provides layout,
+        LocalKeepShelfFocusInsidePadding provides true
+    ) {
         Column(
             modifier.fillMaxWidth().background(
                 Brush.verticalGradient(0f to Color.Transparent, 0.36f to Color.Black.copy(alpha = 0.59f),
