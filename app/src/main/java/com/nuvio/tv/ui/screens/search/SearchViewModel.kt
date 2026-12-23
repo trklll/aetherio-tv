@@ -578,6 +578,10 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    internal fun removeRecentTitle(item: MetaPreview) {
+        viewModelScope.launch { searchHistoryDataStore.removeRecentTitle(item) }
+    }
+
     private fun removeRecentSearch(query: String) {
         viewModelScope.launch {
             searchHistoryDataStore.removeRecentSearch(query)

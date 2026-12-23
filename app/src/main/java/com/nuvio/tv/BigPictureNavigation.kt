@@ -57,7 +57,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -93,7 +92,6 @@ import com.nuvio.tv.ui.navigation.LocalReportShelfHandoff
 import com.nuvio.tv.ui.navigation.NuvioNavHost
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.domain.model.StreamingPlatform
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.screens.platform.railArt
 import com.nuvio.tv.ui.util.rememberDrawerItemFocusRequesters
 import com.nuvio.tv.ui.theme.InterFamily
@@ -111,7 +109,9 @@ internal val LocalBigPictureOpenRail = compositionLocalOf<() -> Unit> { {} }
 internal val LocalBigPictureNavigationKeyIsRepeat = compositionLocalOf<() -> Boolean> { { false } }
 
 // BigPictureRail.css uses a 1920×1080 reference. Scale its geometry with the viewport.
-private val RailEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+private val RailEase = CubicBezierEasing(0.16f, 0.72f, 0.28f, 1f)
+private const val RAIL_OPEN_MS = 330
+private const val RAIL_CLOSE_MS = 250
 private val RailSlideEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private val RailWhite = Color(0xFFF6F6F7).copy(alpha = 0.96f)
 
@@ -265,8 +265,8 @@ internal fun BigPictureNavigation(
         }
     ) {
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
-        val railTop = maxHeight * 0.05f + 4.dp * scale
-        val railStart = BIG_PICTURE_GUTTER.dp * scale
+        val railTop = (36.dp * scale).coerceAtMost(maxHeight * 0.05f)
+        val railStart = 33.dp * scale
         BackHandler(enabled = currentRoute == Screen.Home.route && !expanded) {
             if (!longPressBackHeld.value) {
                 if (contentHasFocus) onExitApp() else open()
@@ -319,7 +319,7 @@ internal fun BigPictureNavigation(
             if (!longPressBackHeld.value) close()
         }
 
-        if (showRail && (!hideRailPill || expanded)) {
+        if (showRail) {
             BigPictureRail(
                 items = items,
                 selectedItem = selectedItem,
@@ -329,6 +329,7 @@ internal fun BigPictureNavigation(
                 profileAvatar = activeProfileAvatarImageUrl,
                 expanded = expanded,
                 pastHero = railPastHero,
+                hidePill = hideRailPill,
                 pillModifier = Modifier.focusRequester(pillFocus)
                     .focusProperties { canFocus = needsPillFocus }
                     .onPreviewKeyEvent { event ->
@@ -385,6 +386,7 @@ private fun BigPictureRail(
     profileAvatar: String?,
     expanded: Boolean,
     pastHero: Boolean,
+    hidePill: Boolean,
     pillModifier: Modifier,
     hazeState: HazeState?,
     scale: Float,
@@ -413,13 +415,15 @@ private fun BigPictureRail(
 
     val transition = updateTransition(expanded, label = "Big Picture rail")
     val reveal by transition.animateFloat(
-        transitionSpec = { tween(if (targetState) 240 else 180, easing = RailEase) },
+        transitionSpec = { tween(if (targetState) RAIL_OPEN_MS else RAIL_CLOSE_MS, easing = RailEase) },
         label = "Menu reveal"
     ) { if (it) 1f else 0f }
     val shade by transition.animateFloat(
-        transitionSpec = { tween(if (targetState) 240 else 180, easing = RailEase) },
+        transitionSpec = { tween(if (targetState) RAIL_OPEN_MS else RAIL_CLOSE_MS, easing = RailEase) },
         label = "Backdrop shade"
-    ) { if (it) 0.38f else 0f }
+    ) { if (it) 0.27f else 0f }
+
+    if (hidePill && !expanded && reveal <= 0f) return
 
     if (expanded || transition.currentState) {
         Box(
@@ -433,15 +437,15 @@ private fun BigPictureRail(
         )
     }
 
-    val pillHeight = 48.dp * scale
-    val railWidth = 300.dp * scale
-    val padding = 14.dp * scale
-    val profileHeight = 68.dp * scale
-    val gap = 9.dp * scale
-    val itemHeight = 66.dp * scale
-    val platformItemHeight = 53.dp * scale
-    val platformGap = 5.dp * scale
-    val platformSectionHeight = 53.dp * scale
+    val pillHeight = 55.dp * scale
+    val railWidth = 360.dp * scale
+    val padding = 16.dp * scale
+    val profileHeight = 92.dp * scale
+    val gap = 7.dp * scale
+    val itemHeight = 69.dp * scale
+    val platformItemHeight = itemHeight
+    val platformGap = gap
+    val platformSectionHeight = 40.dp * scale
     val firstPlatform = items.indexOfFirst { it.platform != null }.let { if (it < 0) items.size else it }
     val hasPlatformItems = firstPlatform < items.size
     val expandedHeight = (padding * 2 + profileHeight + (itemHeight + gap) * firstPlatform +
@@ -452,7 +456,7 @@ private fun BigPictureRail(
     val measuredText = rememberTextMeasurer().measure(selectedItem.label, labelSize, maxLines = 1)
     val textWidth = with(density) { measuredText.size.width.toDp() }
     val width by transition.animateDp(
-        transitionSpec = { tween(380, easing = RailEase) }, label = "Rail width"
+        transitionSpec = { tween(if (targetState) RAIL_OPEN_MS else RAIL_CLOSE_MS, easing = RailEase) }, label = "Rail width"
     ) {
         when {
             it -> railWidth
@@ -461,17 +465,17 @@ private fun BigPictureRail(
         }
     }
     val height by transition.animateDp(
-        transitionSpec = { tween(320, easing = RailEase) }, label = "Rail height"
+        transitionSpec = { tween(if (targetState) RAIL_OPEN_MS else RAIL_CLOSE_MS, easing = RailEase) }, label = "Rail height"
     ) { if (it) expandedHeight else pillHeight }
     val corner by transition.animateDp(
-        transitionSpec = { tween(360, easing = RailEase) }, label = "Rail corner"
-    ) { (if (it) 31 else 50).dp * scale }
+        transitionSpec = { tween(if (targetState) RAIL_OPEN_MS else RAIL_CLOSE_MS, easing = RailEase) }, label = "Rail corner"
+    ) { (if (it) 46 else 50).dp * scale }
     val shape = RoundedCornerShape(corner)
 
     Box(modifier.graphicsLayer {
         translationX = slide.value * (width + 88.dp).toPx() * if (layoutDirection == LayoutDirection.Ltr) -1 else 1
     }) {
-        if (!expanded) {
+        if (!expanded && !hidePill && reveal < 0.08f) {
             Icon(
                 painterResource(R.drawable.bp_rail_back), null,
                 Modifier.offset(x = (if (iconOnly) -18 else -14).dp * scale, y = 9.dp * scale)
@@ -491,7 +495,7 @@ private fun BigPictureRail(
                 .background(Color.White.copy(alpha = 0.12f))
                 .border(1.dp * scale, Color(0xFFE1E6EE).copy(alpha = 0.09f), shape)
         ) {
-            if (!expanded) {
+            if (!expanded && !hidePill && reveal < 0.18f) {
                 Row(
                     Modifier.height(pillHeight).fillMaxWidth()
                         .then(pillModifier)
@@ -519,16 +523,14 @@ private fun BigPictureRail(
                 }
                 val focusTop by animateDpAsState(
                     targetValue = highlightTop,
-                    animationSpec = tween(220, easing = RailEase),
+                    animationSpec = tween(160, easing = RailEase),
                     label = "Focus position"
                 )
                 Column(
                     Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(railWidth, expandedHeight)
                         .graphicsLayer {
-                            alpha = reveal
-                            scaleX = 0.88f + reveal * 0.12f
-                            scaleY = scaleX
-                            transformOrigin = TransformOrigin(0f, 0f)
+                            alpha = ((reveal - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                            translationX = (-10.dp * scale).toPx() * (1f - reveal)
                         }
                         .padding(padding)
                         .onPreviewKeyEvent { event ->
@@ -582,9 +584,12 @@ private fun BigPictureRail(
                                         }
                                     }
                                     val highlighted = indicatorIndex == index
-                                    val tint = if (highlighted) Color(0xFF08080A) else Color.White.copy(alpha = 0.68f)
+                                    val tint = if (highlighted) Color(0xFF08080A) else Color.White.copy(alpha = 0.86f)
                                     Row(
                                         Modifier.fillMaxWidth().height(if (item.platform == null) itemHeight else platformItemHeight)
+                                            .then(if (item == selectedItem && !highlighted) {
+                                                Modifier.background(Color.White.copy(alpha = 0.10f), CircleShape)
+                                            } else Modifier)
                                             .focusRequester(itemFocus.getValue(item.route))
                                             .focusProperties { canFocus = expanded }
                                             .onFocusChanged { if (it.isFocused) focusedIndex = index }
@@ -602,7 +607,7 @@ private fun BigPictureRail(
                                         Box(Modifier.size(46.dp * scale), contentAlignment = Alignment.Center) {
                                             RailIcon(item, scale, tint)
                                         }
-                                        RailText(item.label, 19f, scale, FontWeight.Bold, tint, Modifier.padding(start = 5.dp * scale))
+                                        RailText(item.label, 23f, scale, if (highlighted) FontWeight.SemiBold else FontWeight.Medium, tint, Modifier.padding(start = 5.dp * scale))
                                     }
                                     if (index != items.lastIndex) {
                                         Spacer(Modifier.height(if (item.platform == null) gap else platformGap))
@@ -643,7 +648,6 @@ private fun RailProfile(
 ) {
     var focused by remember { mutableStateOf(false) }
     val switchProfileLabel = stringResource(R.string.bp_rail_switch_profile)
-    val shape = RoundedCornerShape(18.dp * scale)
     val context = LocalContext.current
     val clock = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     var time by remember(clock) { mutableStateOf(clock.format(Date())) }
@@ -660,7 +664,7 @@ private fun RailProfile(
                 onFocused(it.isFocused)
             }
             .semantics { contentDescription = switchProfileLabel }
-            .then(if (focused) Modifier.border(2.dp * scale, Color.White.copy(alpha = 0.6f), shape) else Modifier)
+            .then(if (focused) Modifier.background(RailWhite, CircleShape) else Modifier)
             .clickable(
                 enabled = expanded,
                 interactionSource = remember { MutableInteractionSource() },
@@ -681,10 +685,10 @@ private fun RailProfile(
             if (avatar != null) AsyncImage(avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         RailText(
-            profileName, 18f, scale, FontWeight.Bold, Color.White.copy(alpha = 0.78f),
+            profileName, 22f, scale, FontWeight.Medium, if (focused) Color.Black else Color.White.copy(alpha = 0.78f),
             Modifier.weight(1f).padding(start = 11.dp * scale, end = 4.dp * scale)
         )
-        RailText(time, 18f, scale, FontWeight.Bold, Color.White.copy(alpha = 0.48f))
+        RailText(time, 21f, scale, FontWeight.Medium, if (focused) Color.DarkGray else Color.White.copy(alpha = 0.48f))
     }
 }
 

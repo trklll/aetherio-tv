@@ -26,9 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
@@ -80,10 +85,10 @@ private val NavBackStackEntry.shelfSessionId: Int
 private val NavBackStackEntry.shelfIndex: Int
     get() = arguments?.getInt("shelfIndex") ?: -1
 
-private fun shelfStep(from: NavBackStackEntry, to: NavBackStackEntry): Int =
-    if (from.shelfSessionId > 0 && from.shelfSessionId == to.shelfSessionId) {
-        to.shelfIndex.compareTo(from.shelfIndex)
-    } else 0
+private fun shelfStep(from: NavBackStackEntry, to: NavBackStackEntry, session: HomeShelfSession?): Int =
+    if (session != null && from.shelfSessionId == session.id && to.shelfSessionId == session.id &&
+        from.shelfIndex != to.shelfIndex
+    ) session.stepDirection else 0
 
 internal fun navigationPageFadeIn(): EnterTransition =
     fadeIn(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = FastOutSlowInEasing))
@@ -173,7 +178,7 @@ private fun PlaybackNavGraph(
             val isAutoPlayNav = targetState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
-            val step = shelfStep(initialState, targetState)
+            val step = shelfStep(initialState, targetState, homeShelfNavigation.session)
             when {
                 step != 0 -> slideInHorizontally(tween(stepMillis, easing = shelfMotionEasing)) {
                     (it * step * SHELF_PAGE_STRIDE).toInt()
@@ -189,7 +194,7 @@ private fun PlaybackNavGraph(
             val isAutoPlayNav = targetState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
-            val step = shelfStep(initialState, targetState)
+            val step = shelfStep(initialState, targetState, homeShelfNavigation.session)
             when {
                 step != 0 -> slideOutHorizontally(tween(stepMillis, easing = shelfMotionEasing)) {
                     (-it * step * SHELF_PAGE_STRIDE).toInt()
@@ -435,6 +440,16 @@ private fun PlaybackNavGraph(
             val shelfIndex = backStackEntry.shelfIndex
             var expanded by rememberSaveable { mutableStateOf(shelf == null) }
             var shelfArtworkReady by remember(backStackEntry) { mutableStateOf(false) }
+            val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+            var mounted by rememberSaveable(backStackEntry.id) { mutableStateOf(shelf == null || expanded) }
+            LaunchedEffect(lifecycleState, expanded) {
+                if (expanded || lifecycleState == Lifecycle.State.RESUMED) mounted = true
+            }
+
+            fun backFromShelf(active: HomeShelfSession) {
+                if (navController.currentBackStackEntry != backStackEntry) return
+                if (expanded) expanded = false else homeShelfNavigation.close(active, shelfIndex)
+            }
             val detail: @Composable () -> Unit = {
                 DetailChildHost(parentNavController = navController) { childNav ->
                     MetaDetailsScreen(
@@ -456,13 +471,7 @@ private fun PlaybackNavGraph(
                         },
                         onBackPress = {
                             if (shelf != null) {
-                                if (navController.currentBackStackEntry == backStackEntry) {
-                                    if (expanded) {
-                                        expanded = false
-                                    } else {
-                                        homeShelfNavigation.close(shelf, shelfIndex)
-                                    }
-                                }
+                                backFromShelf(shelf)
                             } else if (returnToHomeOnBack) {
                                 val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
                                 if (!popped) {
@@ -570,23 +579,41 @@ private fun PlaybackNavGraph(
             if (shelf == null) {
                 detail()
             } else {
+                val outgoing = navController.currentBackStackEntryAsState().value?.let {
+                    it.shelfSessionId == shelf.id && it.id != backStackEntry.id
+                } == true
+                val showDetail = mounted && !outgoing
+                var pendingStep by remember { mutableIntStateOf(0) }
+                LaunchedEffect(pendingStep, lifecycleState, expanded) {
+                    if (pendingStep != 0 && !expanded && lifecycleState == Lifecycle.State.RESUMED &&
+                        navController.currentBackStackEntry == backStackEntry
+                    ) {
+                        val step = pendingStep
+                        pendingStep = 0
+                        val nextIndex = wrappedShelfIndex(shelfIndex, step, shelf.selection.cards.size)
+                            ?: return@LaunchedEffect
+                        shelf.stepDirection = step
+                        navController.navigate(shelf.selection.cards[nextIndex].route(shelf.id, nextIndex)) {
+                            popUpTo(shelf.sourceRoute)
+                        }
+                    }
+                }
+                androidx.activity.compose.BackHandler(enabled = !showDetail && !outgoing) { backFromShelf(shelf) }
                 HomeShelfPage(
                     session = shelf,
                     index = shelfIndex,
                     expanded = expanded,
                     artworkReady = shelfArtworkReady,
+                    settled = !outgoing && lifecycleState == Lifecycle.State.RESUMED,
+                    visibleNeighborSide = when {
+                        outgoing -> -shelf.stepDirection
+                        lifecycleState != Lifecycle.State.RESUMED -> shelf.stepDirection
+                        else -> 0
+                    },
                     navigation = homeShelfNavigation,
                     onExpand = { expanded = true },
-                    onStep = { step ->
-                        val nextIndex = shelfIndex + step
-                        val next = shelf.selection.cards.getOrNull(nextIndex)
-                        if (next != null && navController.currentBackStackEntry == backStackEntry) {
-                            navController.navigate(next.route(shelf.id, nextIndex)) {
-                                popUpTo(shelf.sourceRoute)
-                            }
-                        }
-                    },
-                    content = detail
+                    onStep = { step -> pendingStep = step },
+                    content = { if (showDetail) detail() }
                 )
             }
         }

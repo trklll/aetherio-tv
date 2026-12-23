@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Rect
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
+import com.nuvio.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
+import kotlinx.coroutines.CancellationException
 import com.nuvio.tv.core.tracking.mergeTrackingMembershipWithTabs
 import com.nuvio.tv.core.tracking.toggleTrackingMembershipSelection
 import com.nuvio.tv.data.local.WatchedSeriesStateHolder
@@ -195,6 +197,24 @@ class PosterOptionsController @Inject constructor(
         showJob = null
         targetFlow.value = null
         _state.update { it.copy(target = null) }
+    }
+
+    fun addToLibrary(item: MetaPreview) {
+        val scope = this.scope ?: return
+        scope.launch {
+            try {
+                val canonical = canonicalize(item)
+                libraryRepository.applyMembershipChanges(
+                    canonical.toLibraryEntryInput(item.sourceAddonBaseUrl),
+                    ListMembershipChanges(mapOf(LOCAL_LIBRARY_LIST_KEY to true))
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to add ${item.id} to the library", error)
+                android.widget.Toast.makeText(appContext, com.nuvio.tv.R.string.error_generic, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     fun toggleLibrary() {

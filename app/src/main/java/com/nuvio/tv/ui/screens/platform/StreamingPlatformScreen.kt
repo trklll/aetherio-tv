@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +71,11 @@ import com.nuvio.tv.core.tmdb.PlatformSaga
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.StreamingPlatform
 import com.nuvio.tv.ui.components.LoadingIndicator
+import com.nuvio.tv.ui.components.PrefetchDetailArtwork
+import com.nuvio.tv.ui.navigation.HomeShelfCard
+import com.nuvio.tv.ui.navigation.HomeShelfSelection
+import com.nuvio.tv.ui.navigation.LocalHomeShelfNavigation
+import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
@@ -99,6 +107,7 @@ internal fun StreamingPlatformScreen(
     val onTitleOptions: (MetaPreview, Rect?) -> Unit = { title, anchor ->
         viewModel.posterOptions.show(title, null, anchor)
     }
+    val shelfNavigation = LocalHomeShelfNavigation.current
     val sagaId = viewModel.sagaId
     // A fresh navigation entry plays the intro; returning from a title restores this entry.
     var intro by rememberSaveable(platform.id) { mutableStateOf(sagaId == null) }
@@ -141,17 +150,17 @@ internal fun StreamingPlatformScreen(
                             )
                         }
                         item("saga_movies") {
-                            val title = stringResource(R.string.type_movies)
-                            BigPictureShelf(title, scale, headingAlwaysBright = true) {
-                                itemsIndexed(available.movies, key = { _, movie -> movie.id }) { index, movie ->
-                                    BigPictureCard(
-                                        TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale), TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale), scale,
-                                        modifier = focusModifier(if (index == 0) "genres" else movie.id),
-                                        onClick = { onOpenTitle(movie) },
-                                        onContextMenu = { anchor -> onTitleOptions(movie, anchor) }
-                                    ) { BigPictureMediaArtwork(movie.poster, movie.name, scale, media = movie) }
-                                }
-                            }
+                            PlatformTitleShelf(
+                                rowKey = "platform:${platform.id}:saga:$sagaId",
+                                title = stringResource(R.string.type_movies),
+                                items = available.movies,
+                                platformId = platform.id,
+                                scale = scale,
+                                onOpenTitle = onOpenTitle,
+                                onTitleOptions = onTitleOptions,
+                                focusModifier = { index, movie -> focusModifier(if (index == 0) "genres" else movie.id) },
+                                headingAlwaysBright = true
+                            )
                         }
                     }
                     return@LazyColumn
@@ -221,7 +230,7 @@ internal fun StreamingPlatformScreen(
                         PlatformCatalogState(trending, scale, { viewModel.selectGenre(genre) })
                     }
                 } else {
-                    platformShelves(trending, scale, { viewModel.loadMore(it, trending = true) }, onOpenTitle, onTitleOptions, ::focusModifier)
+                    platformShelves(trending, platform.id, scale, { viewModel.loadMore(it, trending = true) }, onOpenTitle, onTitleOptions, ::focusModifier)
                 }
                 if (editorial.loading || editorial.failed || editorial.pages.values.none { it.items.isNotEmpty() }) {
                     item("editorial_state") {
@@ -232,13 +241,13 @@ internal fun StreamingPlatformScreen(
                     val editorialItems = firstRows.take(2).associate { it.key to it.value }
                     val laterItems = firstRows.drop(2).associate { it.key to it.value }
                     val more: (PlatformShelf) -> Unit = { viewModel.loadMore(it, trending = false) }
-                    platformShelves(editorial.copy(pages = editorialItems), scale, more, onOpenTitle, onTitleOptions, ::focusModifier)
+                    platformShelves(editorial.copy(pages = editorialItems), platform.id, scale, more, onOpenTitle, onTitleOptions, ::focusModifier)
                     if (sagas.isNotEmpty()) {
                         item("platform_sagas") {
                             BigPictureSagaShelf(sagas, scale, ::focusModifier) { onOpenSaga(platform, it) }
                         }
                     }
-                    platformShelves(editorial.copy(pages = laterItems), scale, more, onOpenTitle, onTitleOptions, ::focusModifier)
+                    platformShelves(editorial.copy(pages = laterItems), platform.id, scale, more, onOpenTitle, onTitleOptions, ::focusModifier)
                 }
             }
         }
@@ -248,8 +257,11 @@ internal fun StreamingPlatformScreen(
         PosterOptionsHost(posterOptionsState, viewModel.posterOptions, contextual = true) { _, _, _ ->
             posterOptionsState.target?.let(onOpenTitle)
         }
-        LaunchedEffect(intro, saga?.id, pendingFocus) {
-            if (!intro && pendingFocus != null && (sagaId == null || saga != null)) {
+        val returningFromShelf = shelfNavigation?.returnSelection?.rowKey?.startsWith("platform:${platform.id}:") == true
+        LaunchedEffect(intro, saga?.id, pendingFocus, returningFromShelf) {
+            if (returningFromShelf) {
+                pendingFocus = null
+            } else if (!intro && pendingFocus != null && (sagaId == null || saga != null)) {
                 repeat(2) { withFrameNanos { } }
                 if (!runCatching { restoreFocus.requestFocus() }.getOrDefault(false)) {
                     runCatching { leadingFocus.requestFocus() }
@@ -283,6 +295,7 @@ private fun Modifier.platformBackdrop(accent: Color): Modifier = drawWithCache {
 
 private fun LazyListScope.platformShelves(
     rows: PlatformRows,
+    platformId: String,
     scale: Float,
     onMore: (PlatformShelf) -> Unit,
     onOpenTitle: (MetaPreview) -> Unit,
@@ -303,27 +316,92 @@ private fun LazyListScope.platformShelves(
                         PlatformShelf.TRENDING_SERIES -> R.string.type_series
                     }
                 )
-                BigPictureShelf(title, scale) {
-                    itemsIndexed(page.items, key = { _, item -> item.id }) { index, item ->
-                        BigPictureCard(
-                            width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
-                            height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
-                            scale = scale,
-                            modifier = focusModifier("${shelf.name}:${item.id}"),
-                            onClick = { onOpenTitle(item) },
-                            onContextMenu = { anchor -> onTitleOptions(item, anchor) },
-                            onFocused = {
-                                if (page.hasMore && index >= page.items.lastIndex - 2) onMore(shelf)
-                            }
-                        ) {
-                            BigPictureMediaArtwork(
-                                item.poster, item.name, scale,
-                                media = item,
-                                rank = (index + 1).takeIf { shelf == PlatformShelf.ANIME_TOP || shelf == PlatformShelf.TOP_MOVIES }
+                PlatformTitleShelf(
+                    rowKey = "platform:$platformId:${shelf.name}",
+                    title = title,
+                    items = page.items,
+                    platformId = platformId,
+                    scale = scale,
+                    onOpenTitle = onOpenTitle,
+                    onTitleOptions = onTitleOptions,
+                    focusModifier = { _, item -> focusModifier("${shelf.name}:${item.id}") },
+                    ranked = shelf == PlatformShelf.ANIME_TOP || shelf == PlatformShelf.TOP_MOVIES,
+                    onFocused = { index ->
+                        if (page.hasMore && index >= page.items.lastIndex - 2) onMore(shelf)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlatformTitleShelf(
+    rowKey: String,
+    title: String,
+    items: List<MetaPreview>,
+    platformId: String,
+    scale: Float,
+    onOpenTitle: (MetaPreview) -> Unit,
+    onTitleOptions: (MetaPreview, Rect?) -> Unit,
+    focusModifier: (Int, MetaPreview) -> Modifier,
+    headingAlwaysBright: Boolean = false,
+    ranked: Boolean = false,
+    onFocused: (Int) -> Unit = {}
+) {
+    val navigation = LocalHomeShelfNavigation.current
+    val state = rememberLazyListState()
+    val cardFrames = remember(rowKey) { mutableMapOf<String, Rect>() }
+    val returnFocus = remember { FocusRequester() }
+    val returned = navigation?.returnSelection?.takeIf { it.rowKey == rowKey }
+    var focusedId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(returned, items) {
+        val target = returned ?: return@LaunchedEffect
+        val index = items.indexOfFirst { it.id == target.cardKey }
+        if (index >= 0) {
+            if (state.layoutInfo.visibleItemsInfo.none { it.index == index }) state.scrollToItem(index)
+            if (returnFocus.requestFocusAfterFrames()) navigation?.consumeReturn(target)
+        }
+    }
+
+    BigPictureShelf(title, scale, state = state, headingAlwaysBright = headingAlwaysBright) {
+        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+            PrefetchDetailArtwork(item.backdropUrl ?: item.poster, focusedId == item.id)
+            BigPictureCard(
+                width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
+                scale = scale,
+                modifier = (if (returned?.cardKey == item.id) Modifier.focusRequester(returnFocus)
+                    else focusModifier(index, item)).onGloballyPositioned {
+                    val frame = it.boundsInWindow()
+                    cardFrames[item.id] = frame
+                    navigation?.updateReturnFrame(rowKey, item.id, frame)
+                },
+                onClick = {
+                    if (navigation == null) {
+                        onOpenTitle(item)
+                    } else {
+                        val visible = state.layoutInfo.visibleItemsInfo.mapTo(hashSetOf()) { it.key }
+                        val cards = items.mapNotNull { candidate ->
+                            HomeShelfCard.fromPreview(
+                                candidate, candidate.id, candidate.poster,
+                                cardFrames[candidate.id]?.takeIf { candidate.id in visible },
+                                platformId
                             )
                         }
+                        if (!navigation.open(HomeShelfSelection(rowKey, item.id, cards))) onOpenTitle(item)
                     }
+                },
+                onContextMenu = { anchor -> onTitleOptions(item, anchor) },
+                onFocused = {
+                    focusedId = item.id
+                    onFocused(index)
                 }
+            ) {
+                BigPictureMediaArtwork(
+                    item.poster, item.name, scale, media = item,
+                    rank = (index + 1).takeIf { ranked }
+                )
             }
         }
     }

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
@@ -54,6 +55,22 @@ class SearchHistoryDataStore @Inject constructor(
             prefs[recentTitlesKey] = recentTitleAdapter.toJson(
                 (listOf(title) + current).distinctBy { it.type to (it.imdbId ?: it.id) }.take(DEFAULT_MAX_RECENT_SEARCHES)
             )
+        }
+    }
+
+    suspend fun removeRecentTitle(item: MetaPreview) {
+        val identity = item.imdbId ?: item.id
+        store().edit { prefs ->
+            val remaining = parseRecentTitles(prefs[recentTitlesKey]).filterNot {
+                it.type == item.apiType && (it.imdbId ?: it.id) == identity
+            }
+            prefs[recentTitlesKey] = recentTitleAdapter.toJson(remaining)
+            val name = normalizeSearchTitle(item.name)
+            if (name.isNotEmpty() && remaining.none { normalizeSearchTitle(it.name) == name }) {
+                val queries = parseRecentSearches(prefs[recentSearchesKey])
+                    .filterNot { normalizeSearchTitle(it) == name }
+                prefs[recentSearchesKey] = gson.toJson(queries)
+            }
         }
     }
 

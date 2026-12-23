@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -37,6 +38,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +120,9 @@ import com.nuvio.tv.ui.navigation.HomeShelfCard
 import com.nuvio.tv.ui.navigation.HomeShelfSelection
 import com.nuvio.tv.ui.navigation.LocalHomeShelfNavigation
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
+import com.nuvio.tv.ui.screens.detail.DetailContextMenu
+import com.nuvio.tv.ui.screens.detail.DetailMenuItem
+import com.nuvio.tv.ui.screens.detail.contextMenuScrim
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import kotlinx.coroutines.delay
@@ -206,6 +213,9 @@ fun SearchScreen(
                     viewportWidth = maxWidth,
                     recommendations = recommendations,
                     onLoadMore = viewModel::loadMoreBigPictureTitles,
+                    onRemoveRecentTitle = viewModel::removeRecentTitle,
+                    onRemoveRecentQuery = { viewModel.onEvent(SearchEvent.RemoveRecentSearch(it)) },
+                    onAddRecentTitle = viewModel.posterOptions::addToLibrary,
                     onQueryChange = viewModel::updateBigPictureQuery,
                     onTitleFocused = { viewModel.prefetchMetaOnFocus(it.id, it.apiType) },
                     onOpen = { item ->
@@ -239,6 +249,9 @@ private fun SearchLayout(
     viewportWidth: Dp,
     recommendations: SearchRecommendationsViewModel,
     onLoadMore: (Boolean) -> Unit,
+    onRemoveRecentTitle: (MetaPreview) -> Unit,
+    onRemoveRecentQuery: (String) -> Unit,
+    onAddRecentTitle: (MetaPreview) -> Unit,
     onQueryChange: (String) -> Unit,
     onTitleFocused: (MetaPreview) -> Unit,
     onOpen: (MetaPreview) -> Unit,
@@ -247,6 +260,8 @@ private fun SearchLayout(
     val query = rawQuery.trim()
     var tab by rememberSaveable { mutableStateOf(SearchTab.Top) }
     var keyboardVisible by rememberSaveable { mutableStateOf(true) }
+    var recentMenu by remember(rawQuery, kidsProfileEnabled) { mutableStateOf<Pair<ResultCard, Rect?>?>(null) }
+    var recentRemoval by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var keyboardReturnToResults by rememberSaveable { mutableStateOf(false) }
     var keyboardMode by rememberSaveable { mutableStateOf(BigPictureKeyboardMode.Lowercase) }
     var lastKey by rememberSaveable { mutableStateOf("a") }
@@ -284,6 +299,14 @@ private fun SearchLayout(
         val titleNames = recentTitles.mapTo(mutableSetOf()) { normalizeSearchTitle(it.name) }
         recentTitles.map { ResultCard(title = it) } +
             recentQueries.filterNot { normalizeSearchTitle(it) in titleNames }.map { ResultCard(query = it) }
+    }
+    LaunchedEffect(recentRemoval, recentCards) {
+        val (removedKey, index) = recentRemoval ?: return@LaunchedEffect
+        if (recentCards.none { it.id == removedKey }) {
+            recentRemoval = null
+            val target = recentCards.getOrNull(index) ?: recentCards.lastOrNull()
+            if (target != null) resultAnchor = target.id else keyboardVisible = true
+        }
     }
     val shelfNavigation = LocalHomeShelfNavigation.current
     val shelfReturn = shelfNavigation?.returnSelection?.takeIf { it.rowKey == RECENT_SEARCH_SHELF }
@@ -430,8 +453,9 @@ private fun SearchLayout(
         keyboardFocus.getValue(validSearchKeyboardKey(keyboardMode, target)).requestFocusSafely()
         pendingFocus = null
     }
-    LaunchedEffect(resultAnchor, panelTitles, panelPeople, recentCards, loading, peopleLoading) {
+    LaunchedEffect(resultAnchor, panelTitles, panelPeople, loading, peopleLoading) {
         val anchor = resultAnchor ?: return@LaunchedEffect
+        if (query.isEmpty()) return@LaunchedEffect
         if (query.isNotEmpty()) {
             val index = resultCards.indexOfFirst { it.id == anchor }
             val row = when {
@@ -473,6 +497,7 @@ private fun SearchLayout(
 
     Box(
         Modifier.fillMaxSize()
+            .contextMenuScrim(recentMenu?.second)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isCtrlPressed || event.isMetaPressed) {
                     return@onPreviewKeyEvent false
@@ -585,8 +610,13 @@ private fun SearchLayout(
                                 first = recentFocus,
                                 restoreId = resultAnchor,
                                 restoreFocus = restoreFocus,
+                                onRestored = {
+                                    resultAnchor = null
+                                    openedResult = null
+                                },
                                 onReturn = { showKeyboard() },
                                 onFocus = { keyboardVisible = false },
+                                onOptions = { card, frame -> recentMenu = card to frame },
                                 onOpen = { card ->
                                     if (card.title != null) {
                                         openedResult = card.id
@@ -760,6 +790,33 @@ private fun SearchLayout(
             }
         }
     }
+
+    recentMenu?.let { (card, frame) ->
+        fun dismiss() {
+            recentMenu = null
+            resultAnchor = card.id
+        }
+        RecentSearchMenu(
+            card = card,
+            frame = frame,
+            onDismiss = ::dismiss,
+            onDetails = { item ->
+                recentMenu = null
+                openedResult = card.id
+                onOpen(item)
+            },
+            onRemove = {
+                recentMenu = null
+                recentRemoval = card.id to recentCards.indexOf(card).coerceAtLeast(0)
+                card.title?.let(onRemoveRecentTitle) ?: card.query?.let(onRemoveRecentQuery)
+                if (recentCards.size == 1) showKeyboard()
+            },
+            onAdd = { item ->
+                onAddRecentTitle(item)
+                dismiss()
+            }
+        )
+    }
 }
 
 private fun validSearchKeyboardKey(mode: BigPictureKeyboardMode, id: String): String {
@@ -856,8 +913,10 @@ private fun RecentSearches(
     first: FocusRequester,
     restoreId: String?,
     restoreFocus: FocusRequester,
+    onRestored: () -> Unit,
     onReturn: () -> Unit,
     onFocus: () -> Unit,
+    onOptions: (ResultCard, Rect?) -> Unit,
     onOpen: (ResultCard) -> Unit
 ) {
     val list = rememberLazyListState()
@@ -868,7 +927,7 @@ private fun RecentSearches(
         if (index >= 0) {
             if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
             repeat(2) { withFrameNanos { } }
-            restoreFocus.requestFocusSafely()
+            if (restoreFocus.requestFocusSafely()) onRestored()
         }
     }
     Spacer(Modifier.padding(horizontal = horizontalInset).fillMaxWidth().height(1.dp * scale)
@@ -897,13 +956,14 @@ private fun RecentSearches(
                             shelfNavigation?.updateReturnFrame(RECENT_SEARCH_SHELF, card.id, frame)
                         },
                     showWatchedMarker = false,
+                    onOptions = { onOptions(card, frames[card.id]) },
                     onFocus = onFocus,
                     onOpen = {
                         val opened = if (card.title != null && shelfNavigation != null) {
                             val visibleKeys = list.layoutInfo.visibleItemsInfo.mapTo(hashSetOf()) { it.key }
                             val titles = cards.mapNotNull { recent ->
                                 val title = recent.title ?: return@mapNotNull null
-                                HomeShelfCard.fromRecent(
+                                HomeShelfCard.fromPreview(
                                     title, recent.id, title.searchArtwork(),
                                     frames[recent.id]?.takeIf { recent.id in visibleKeys }
                                 )
@@ -914,6 +974,35 @@ private fun RecentSearches(
                     }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun RecentSearchMenu(
+    card: ResultCard,
+    frame: Rect?,
+    onDismiss: () -> Unit,
+    onDetails: (MetaPreview) -> Unit,
+    onRemove: () -> Unit,
+    onAdd: (MetaPreview) -> Unit
+) {
+    val first = remember { FocusRequester() }
+    val title = card.title
+    DetailContextMenu(onDismiss, first, anchor = frame) {
+        if (title != null) {
+            DetailMenuItem(
+                Icons.Default.Info, stringResource(R.string.cw_action_go_to_details),
+                modifier = Modifier.focusRequester(first), onClick = { onDetails(title) }
+            )
+        }
+        DetailMenuItem(
+            Icons.Default.DeleteOutline, stringResource(R.string.search_remove_recent),
+            modifier = if (title == null) Modifier.focusRequester(first) else Modifier,
+            onClick = onRemove
+        )
+        if (title != null) {
+            DetailMenuItem(Icons.Default.Add, stringResource(R.string.hero_add_to_library), onClick = { onAdd(title) })
         }
     }
 }
@@ -1175,6 +1264,7 @@ private fun SearchWideCard(
     width: Dp,
     modifier: Modifier,
     showWatchedMarker: Boolean = true,
+    onOptions: (() -> Unit)? = null,
     onFocus: () -> Unit,
     onOpen: () -> Unit
 ) {
@@ -1196,7 +1286,8 @@ private fun SearchWideCard(
     } ?: card.person?.let { personLabel(it) }
     SearchButton(
         modifier.size(width, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
-        onFocus = onFocus, onClick = onOpen, surface = Color(0xFF404242), mediaDepth = true
+        onFocus = onFocus, onClick = onOpen, onLongClick = onOptions,
+        surface = Color(0xFF404242), mediaDepth = true
     ) { focused ->
         PrefetchDetailArtwork(card.title?.backdropUrl ?: image, focused)
         Row(
@@ -1292,6 +1383,7 @@ private fun SearchButton(
     onClick: () -> Unit,
     surface: Color = Color.Transparent,
     mediaDepth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable (Boolean) -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -1309,7 +1401,15 @@ private fun SearchButton(
             .background(Color.White.copy(alpha = if (focused) focusFill else fill))
             .then(edge)
             .onFocusChanged { if (it.isFocused) onFocus() }
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            .then(
+                if (onLongClick == null) Modifier.clickable(
+                    interactionSource = interaction, indication = null, enabled = enabled,
+                    role = Role.Button, onClick = onClick
+                ) else Modifier.combinedClickable(
+                    interactionSource = interaction, indication = null, enabled = enabled,
+                    role = Role.Button, onClick = onClick, onLongClick = onLongClick
+                )
+            ),
         contentAlignment = Alignment.Center
     ) { content(focused) }
 }

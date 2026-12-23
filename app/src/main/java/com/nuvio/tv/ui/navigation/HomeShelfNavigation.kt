@@ -53,7 +53,9 @@ import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.DetailArtworkPlaceholder
+import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.components.rememberDetailArtworkTint
+import androidx.compose.ui.graphics.Color
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.ModernCarouselItem
 import com.nuvio.tv.ui.screens.home.ModernPayload
@@ -93,21 +95,25 @@ internal data class HomeShelfCard(
     val frame: Rect?,
     val itemId: String,
     val itemType: String,
-    val addonBaseUrl: String?
+    val addonBaseUrl: String?,
+    val platformId: String? = null
 ) {
     fun route(sessionId: Int, index: Int) = Screen.Detail.createRoute(
         itemId, itemType, addonBaseUrl,
         heroBackdropUrl = backdrop,
+        platformId = platformId,
         shelfSession = sessionId,
         shelfIndex = index
     )
 
     companion object {
-        fun fromRecent(item: MetaPreview, key: String, artwork: String?, frame: Rect?): HomeShelfCard? {
+        fun fromPreview(
+            item: MetaPreview, key: String, artwork: String?, frame: Rect?, platformId: String? = null
+        ): HomeShelfCard? {
             if (ServerCatalog.isCollection(item.id, item.apiType)) return null
             return HomeShelfCard(
                 key, item.name, artwork, item.backdropUrl ?: artwork, frame,
-                item.id, item.apiType, item.sourceAddonBaseUrl
+                item.id, item.apiType, item.sourceAddonBaseUrl, platformId
             )
         }
 
@@ -131,7 +137,12 @@ internal data class HomeShelfSelection(
 
 internal data class HomeShelfReturn(val rowKey: String, val cardKey: String)
 
-internal class HomeShelfSession(val id: Int, val sourceRoute: String, val selection: HomeShelfSelection)
+internal class HomeShelfSession(val id: Int, val sourceRoute: String, val selection: HomeShelfSelection) {
+    var stepDirection = 0
+}
+
+internal fun wrappedShelfIndex(index: Int, step: Int, count: Int): Int? =
+    if (count > 1) (index + step).mod(count) else null
 
 internal data class HomeShelfHandoff(
     val session: HomeShelfSession,
@@ -232,6 +243,12 @@ private fun Modifier.shelfFrame(frame: (Float, Float) -> Rect): Modifier = layou
 }
 
 @Composable
+private fun rememberShelfTint(card: HomeShelfCard): Color {
+    // Prefer colors already sampled as cards were focused or decoded.
+    return DetailEntryArtwork.color(card.backdrop) ?: DetailEntryArtwork.color(card.artwork) ?: shelfBackground
+}
+
+@Composable
 private fun ShelfArtwork(
     url: String?,
     modifier: Modifier = Modifier,
@@ -252,11 +269,13 @@ private fun ShelfNeighbors(
     cards: List<HomeShelfCard>,
     index: Int,
     progress: () -> Float,
-    expansion: () -> Float
+    expansion: () -> Float,
+    visibleSide: Int = 0
 ) {
     for (side in listOf(-1, 1)) {
-        val neighbor = cards.getOrNull(index + side) ?: continue
-        val tint = rememberDetailArtworkTint(neighbor.backdrop, neighbor.artwork)
+        if (visibleSide != 0 && side != visibleSide) continue
+        val neighbor = wrappedShelfIndex(index, side, cards.size)?.let(cards::get) ?: continue
+        val tint = rememberShelfTint(neighbor)
         var ready by remember(neighbor.backdrop) { mutableStateOf(false) }
         val artAlpha = animateFloatAsState(
             if (ready) 1f else 0f, tween(220, easing = shelfMotionEasing), label = "Neighbor artwork"
@@ -268,7 +287,7 @@ private fun ShelfNeighbors(
                 panelFrame(width, height).translate(offset, 0f)
             }.graphicsLayer {
                 alpha = 0.65f * progress() * (1f - expansion())
-            }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint.value) }
+            }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint) }
         ) {
             ShelfArtwork(neighbor.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha.value }) {
                 ready = true
@@ -353,6 +372,8 @@ internal fun HomeShelfPage(
     index: Int,
     expanded: Boolean,
     artworkReady: Boolean,
+    visibleNeighborSide: Int,
+    settled: Boolean,
     navigation: HomeShelfNavigation,
     onExpand: () -> Unit,
     onStep: (Int) -> Unit,
@@ -360,7 +381,8 @@ internal fun HomeShelfPage(
 ) {
     val cards = session.selection.cards
     val selected = cards[index]
-    val tint = rememberDetailArtworkTint(selected.backdrop, selected.artwork)
+    val tint = if (settled) rememberDetailArtworkTint(selected.backdrop, selected.artwork).value
+        else rememberShelfTint(selected)
     var seedReady by remember(selected.backdrop) { mutableStateOf(false) }
     val seedAlpha = animateFloatAsState(
         if (seedReady) 1f else 0f, tween(240, easing = shelfMotionEasing), label = "Selected shelf artwork"
@@ -381,12 +403,14 @@ internal fun HomeShelfPage(
     }
 
     Box(Modifier.fillMaxSize()) {
-        ShelfNeighbors(cards, index, progress = { 1f }, expansion = { expansion.value })
+        ShelfNeighbors(
+            cards, index, progress = { 1f }, expansion = { expansion.value }, visibleSide = visibleNeighborSide
+        )
         Box(Modifier.shelfFrame { width, height -> panelFrame(width, height, expansion.value) }
             .graphicsLayer {
                 clip = expansion.value < 1f
                 shape = RoundedCornerShape(14.dp * (1f - expansion.value))
-            }.drawBehind { drawRect(tint.value) }
+            }.drawBehind { drawRect(tint) }
         ) {
             // Keep this image under the live page: the native backdrop can change
             // requests while metadata arrives, even after its first successful load.
@@ -409,7 +433,9 @@ internal fun HomeShelfPage(
                             Key.DirectionLeft, Key.DirectionRight -> {
                                 if (event.type == KeyEventType.KeyDown) {
                                     val step = if (event.key == Key.DirectionLeft) -1 else 1
-                                    if (step == -1 && index == 0) openRail() else onStep(step)
+                                    if (event.nativeKeyEvent.repeatCount == 0) {
+                                        if (cards.size == 1 && step < 0) openRail() else onStep(step)
+                                    }
                                 }
                                 true
                             }
