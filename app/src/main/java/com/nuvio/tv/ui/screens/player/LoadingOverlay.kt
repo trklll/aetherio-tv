@@ -75,12 +75,12 @@ fun LoadingOverlay(
         val context = LocalContext.current
         val infiniteTransition = rememberInfiniteTransition(label = "loadingLogoBreath")
         val logoAlpha by infiniteTransition.animateFloat(
-            initialValue = 0.86f,
-            targetValue = 0.34f,
+            initialValue = 0.92f,
+            targetValue = 0.56f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 1100,
-                    easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+                    durationMillis = 2200,
+                    easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
                 ),
                 repeatMode = RepeatMode.Reverse
             ),

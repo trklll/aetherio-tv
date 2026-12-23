@@ -40,6 +40,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -47,6 +49,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,10 +64,13 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.TrailerPlayer
 import com.nuvio.tv.ui.screens.player.playerGlassSurface
+import com.nuvio.tv.ui.util.BlurTransformation
 import dev.chrisbanes.haze.HazeState
 
 @Composable
@@ -91,6 +97,24 @@ internal fun BigPictureHomeBackdrop(
             label = "Big Picture backdrop"
         ) { (_, url) ->
             AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (!url.isNullOrBlank()) {
+                val context = LocalContext.current
+                val blurred = remember(context, url) {
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(480, 270)
+                        .transformations(BlurTransformation(radius = 12))
+                        .build()
+                }
+                AsyncImage(
+                    blurred, null,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        alpha = (scroll() / 240f).coerceIn(0f, 1f)
+                    },
+                    contentScale = ContentScale.Crop
+                )
+            }
         }
         if (trailerUrl != null) {
             TrailerPlayer(

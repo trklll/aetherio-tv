@@ -48,7 +48,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +68,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.transformations
+import com.nuvio.tv.ui.util.BlurTransformation
+import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
+import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tmdb.TmdbEntityBrowseData
 import com.nuvio.tv.core.tmdb.TmdbEntityKind
@@ -189,7 +192,6 @@ private fun TmdbEntityBrowseContent(
         }
     }
 
-    val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val localDensity = LocalDensity.current
     val focusedItemIndexByRail = remember { mutableMapOf<String, Int>() }
     val railFocusRequesters = remember { mutableMapOf<String, MutableMap<Int, FocusRequester>>() }
@@ -222,18 +224,13 @@ private fun TmdbEntityBrowseContent(
             AsyncImage(
                 model = backgroundRequest,
                 contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = 1.15f
-                        scaleY = 1.15f
-                    },
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
             Box(Modifier.fillMaxSize().drawWithCache {
                 val vignette = detailVignetteBrush(size)
                 onDrawBehind {
-                    drawRect(Color.Black.copy(alpha = 0.6f))
+                    drawRect(Color.Black.copy(alpha = 0.43f))
                     drawDetailVignette(brush = vignette)
                 }
             })
@@ -248,13 +245,12 @@ private fun TmdbEntityBrowseContent(
         } else {
             // Give the list extra trailing scroll room so the last rail can settle cleanly.
             val railsTailPadding = maxHeight * 0.32f
-            val railHeaderFocusInset = NuvioTheme.spacing.xxl
-            val railsBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec) {
-                val topInsetPx = with(localDensity) { railHeaderFocusInset.toPx() }
+            val headerInset = TvMediaRows.dp(58f, scale)
+            val railsBringIntoViewSpec = remember(localDensity, headerInset) {
+                val topInsetPx = with(localDensity) { headerInset.toPx() }
                 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
                 object : BringIntoViewSpec {
-                    override val scrollAnimationSpec: AnimationSpec<Float> =
-                        defaultBringIntoViewSpec.scrollAnimationSpec
+                    override val scrollAnimationSpec: AnimationSpec<Float> = verticalFocusScrollAnimation
 
                     override fun calculateScrollDistance(
                         offset: Float,
@@ -287,7 +283,8 @@ private fun TmdbEntityBrowseContent(
                         contentPadding = PaddingValues(
                             top = NuvioTheme.spacing.sm,
                             bottom = railsTailPadding
-                        )
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(TvMediaRows.dp(18f, scale))
                     ) {
                         itemsIndexed(
                             items = data.rails,
@@ -355,6 +352,7 @@ private fun rememberBackgroundRequest(
             ImageRequest.Builder(context)
                 .data(it)
                 .size(480, 270)
+                .transformations(BlurTransformation(radius = 16))
                 .build()
         }
     }
@@ -499,29 +497,7 @@ private fun EntityRailRow(
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(horizontal = gutter).semantics { heading() }
         )
-        val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
-        val localDensity = LocalDensity.current
-        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-        val rowBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec, gutter) {
-            val startPx = with(localDensity) { gutter.roundToPx() }
-            object : BringIntoViewSpec {
-                override val scrollAnimationSpec: AnimationSpec<Float> =
-                    defaultBringIntoViewSpec.scrollAnimationSpec
-
-                override fun calculateScrollDistance(
-                    offset: Float,
-                    size: Float,
-                    containerSize: Float
-                ): Float {
-                    val childSize = kotlin.math.abs(size)
-                    val target = startPx.toFloat()
-                    val space = containerSize - target
-                    val leading = if (childSize <= containerSize && space < childSize) containerSize - childSize else target
-                    return offset - leading
-                }
-            }
-        }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
+        CompositionLocalProvider(LocalKeepShelfFocusInsidePadding provides true) {
             NuvioLazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -539,8 +515,8 @@ private fun EntityRailRow(
                 contentPadding = PaddingValues(
                     start = gutter,
                     end = gutter,
-                    top = TvMediaRows.dp(TvMediaRows.HEADING_GAP, scale),
-                    bottom = TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
+                    top = TvMediaRows.dp(19f, scale),
+                    bottom = TvMediaRows.dp(15f, scale)
                 ),
                 horizontalArrangement = Arrangement.spacedBy(TvMediaRows.dp(TvMediaRows.CARD_GAP, scale))
             ) {
@@ -563,6 +539,7 @@ private fun EntityRailRow(
                         width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
                         height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                         scale = scale,
+                        focusedScale = 1.04f,
                         modifier = Modifier.focusRequester(requester),
                         onClick = { onItemClick(item) },
                         onContextMenu = { anchor -> onItemLongPress(item, anchor) },

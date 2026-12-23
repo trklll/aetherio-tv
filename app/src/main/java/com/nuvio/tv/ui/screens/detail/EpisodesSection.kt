@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import com.nuvio.tv.ui.components.WatchedMarker
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -907,21 +906,16 @@ internal fun EpisodeCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(layout.dp(3))
                 ) {
-                    if (!isWatched) {
-                        Icon(
-                            Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = runtimeColor,
-                            modifier = Modifier.size(layout.dp(16))
-                        )
-                    }
+                    Icon(
+                        if (isWatched) Icons.Default.Check else Icons.Default.PlayArrow,
+                        contentDescription = if (isWatched) stringResource(R.string.episodes_cd_watched) else null,
+                        tint = runtimeColor,
+                        modifier = Modifier.size(layout.dp(16))
+                    )
                     if (runtimeLabel != null) {
                         Text(runtimeLabel, style = detailTextStyle(16, 19, FontWeight.Medium), color = runtimeColor)
                     }
                 }
-            }
-            if (isWatched) {
-                WatchedMarker(Modifier.align(Alignment.TopEnd).padding(layout.dp(8)), layout.dp(18), layout.dp(11))
             }
             if (showProgress) {
                 Box(

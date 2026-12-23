@@ -68,7 +68,7 @@ class HomeTmdbCatalogRepositoryTest {
         assertEquals(18, rows.map { it.id }.distinct().size)
         assertTrue(rows.all { it.id.startsWith("kids.") })
         assertTrue(rows.all { it.params.certificationCountry == "US" })
-        assertTrue(rows.filter { it.itemType == "movie" }.all { it.params.certificationLte == "PG" })
-        assertTrue(rows.filterNot { it.itemType == "movie" }.all { it.params.certificationLte == "TV-PG" })
+        assertTrue(rows.filter { it.itemType == "movie" }.all { it.params.certificationLte == "G" })
+        assertTrue(rows.filterNot { it.itemType == "movie" }.all { it.params.certificationLte == "TV-G" })
     }
 }

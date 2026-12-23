@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.cast
 
 import androidx.activity.compose.BackHandler
+import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +71,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PersonDetail
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
-import com.nuvio.tv.ui.screens.detail.DetailSynopsisDialog
+import com.nuvio.tv.ui.screens.detail.DetailDescriptionOverlay
 import com.nuvio.tv.ui.screens.detail.DetailHeroSynopsis
 import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
 import com.nuvio.tv.ui.screens.detail.LocalBigPictureDetailLayout
@@ -82,8 +85,12 @@ import com.nuvio.tv.ui.screens.home.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 import com.nuvio.tv.ui.screens.home.BigPictureShelf
 import com.nuvio.tv.ui.theme.InterFamily
+import com.nuvio.tv.ui.theme.NuvioQualityPolicy
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 import com.nuvio.tv.ui.util.contentTextDirection
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.launch
 
 private val CastPageBackground = Color(0xFF292A2B)
 
@@ -155,6 +162,8 @@ private fun CastDetailContent(
     fun rowState(shelf: CastCreditShelf) = if (shelf.key == "series") seriesState else movieState
     val restoreFocus = remember { FocusRequester() }
     val portraitFocus = remember { FocusRequester() }
+    val biographyFocus = remember { FocusRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var selectedShelf by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCredit by rememberSaveable { mutableStateOf<String?>(null) }
     var focusTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -206,18 +215,25 @@ private fun CastDetailContent(
     var headerHeight by remember { mutableIntStateOf(0) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
+        val biographyHaze = remember {
+            if (NuvioQualityPolicy.supportsBlur(Build.VERSION.SDK_INT)) HazeState() else null
+        }
         CompositionLocalProvider(
             LocalBringIntoViewSpec provides pageSpec,
             LocalKeepShelfFocusInsidePadding provides true
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(
+                    if (showBiography) {
+                        (biographyHaze?.let { Modifier.hazeSource(it) } ?: Modifier).clearAndSetSemantics {}
+                    } else Modifier
+                ),
                 state = pageState,
                 contentPadding = PaddingValues(bottom = (40 * scale).dp)
             ) {
                 item("person") {
                     CastPersonHeader(
-                        person, gallery, scale, portraitFocus, onShowBiography = { showBiography = true },
+                        person, gallery, scale, portraitFocus, biographyFocus, onShowBiography = { showBiography = true },
                         modifier = Modifier.frameActorSection(onHeight = { headerHeight = it })
                     )
                 }
@@ -271,11 +287,21 @@ private fun CastDetailContent(
                 }
             }
         }
-    }
-
-    if (showBiography) {
-        person.biography?.takeIf { it.isNotBlank() }?.let { biography ->
-            DetailSynopsisDialog(biography, onDismiss = { showBiography = false })
+        if (showBiography) {
+            person.biography?.takeIf { it.isNotBlank() }?.let { biography ->
+                CompositionLocalProvider(LocalBigPictureDetailLayout provides BigPictureDetailLayout(scale)) {
+                    DetailDescriptionOverlay(
+                        key = "person:${person.tmdbId}",
+                        title = person.name,
+                        overview = biography,
+                        haze = biographyHaze,
+                        onDismiss = {
+                            showBiography = false
+                            scope.launch { biographyFocus.requestFocusAfterFrames() }
+                        }
+                    )
+                }
+            }
         }
     }
 }
@@ -318,6 +344,7 @@ private fun CastPersonHeader(
     gallery: List<CastPortrait>,
     scale: Float,
     portraitFocus: FocusRequester,
+    biographyFocus: FocusRequester,
     onShowBiography: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -334,6 +361,7 @@ private fun CastPersonHeader(
         horizontalArrangement = Arrangement.spacedBy((34 * scale).dp)
     ) {
         Column(
+            modifier = Modifier.width((460 * scale).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy((12 * scale).dp)
         ) {
@@ -345,8 +373,8 @@ private fun CastPersonHeader(
                     key(portrait.imageUrl, portrait.label) {
                         val isActor = portrait == initialPortrait
                         BigPictureCard(
-                            width = ((if (isActor) 152 else 104) * scale).dp,
-                            height = ((if (isActor) 210 else 144) * scale).dp,
+                            width = ((if (isActor) 180 else 124) * scale).dp,
+                            height = ((if (isActor) 244 else 170) * scale).dp,
                             scale = scale,
                             modifier = if (isActor) Modifier.focusRequester(portraitFocus) else Modifier,
                             focusedScale = 1.08f,
@@ -364,9 +392,11 @@ private fun CastPersonHeader(
                     }
                 }
             }
-            if (selected.label != person.name) {
-                Text(selected.label, color = Color.White, style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().height((28 * scale).dp), contentAlignment = Alignment.Center) {
+                if (selected.label != person.name) {
+                    Text(selected.label, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((16 * scale).dp)) {
@@ -385,7 +415,8 @@ private fun CastPersonHeader(
                     DetailHeroSynopsis(
                         description = biography,
                         focused = synopsisFocused,
-                        modifier = Modifier.onFocusChanged { synopsisFocused = it.isFocused }
+                        modifier = Modifier.focusRequester(biographyFocus)
+                            .onFocusChanged { synopsisFocused = it.isFocused }
                             .clip(synopsisShape)
                             .background(if (synopsisFocused) Color.White else Color.Transparent)
                             .clickable(onClick = onShowBiography)

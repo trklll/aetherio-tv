@@ -203,14 +203,7 @@ internal fun EpisodeDescriptionOverlay(
     haze: HazeState?,
     onDismiss: () -> Unit
 ) {
-    val layout = currentBigPictureDetailLayout()
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val focus = remember { FocusRequester() }
-    val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    var scrollJob by remember { mutableStateOf<Job?>(null) }
-    var scrollTarget by remember { mutableStateOf(0) }
     val title = episode?.title?.localizeEpisodeTitle(context) ?: meta.name
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(episode, meta.released, meta.releaseInfo, locale) {
@@ -242,6 +235,40 @@ internal fun EpisodeDescriptionOverlay(
         null
     }
     val overview = (if (episode != null) episode.overview else meta.description)?.trim().orEmpty()
+    DetailDescriptionOverlay(
+        key = episode?.id ?: meta.id,
+        title = title,
+        overview = overview,
+        haze = haze,
+        genres = genres,
+        code = code,
+        date = date,
+        runtime = runtime,
+        facts = facts,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+internal fun DetailDescriptionOverlay(
+    key: String,
+    title: String,
+    overview: String,
+    haze: HazeState?,
+    genres: String = "",
+    code: String? = null,
+    date: String? = null,
+    runtime: String? = null,
+    facts: List<Pair<String, String>> = emptyList(),
+    onDismiss: () -> Unit
+) {
+    val layout = currentBigPictureDetailLayout()
+    val density = LocalDensity.current
+    val focus = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var scrollJob by remember { mutableStateOf<Job?>(null) }
+    var scrollTarget by remember { mutableStateOf(0) }
     val backdropDim by animateFloatAsState(
         targetValue = 0.44f,
         animationSpec = tween(180),
@@ -249,7 +276,7 @@ internal fun EpisodeDescriptionOverlay(
     )
 
     BackHandler(onBack = onDismiss)
-    LaunchedEffect(episode?.id ?: meta.id) { focus.requestFocusAfterFrames() }
+    LaunchedEffect(key) { focus.requestFocusAfterFrames() }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = backdropDim)),
         contentAlignment = Alignment.Center
