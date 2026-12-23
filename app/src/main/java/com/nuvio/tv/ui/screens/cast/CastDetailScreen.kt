@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.cast
 
+import com.nuvio.tv.ui.components.DetailEntryArtwork
 import androidx.activity.compose.BackHandler
 import android.os.Build
 import androidx.compose.animation.Crossfade
@@ -119,7 +120,10 @@ fun CastDetailScreen(
                     CastDetailContent(
                         person = state.personDetail,
                         gallery = gallery,
-                        onItemClick = { onNavigateToDetail(it.id, it.apiType, null) },
+                        onItemClick = {
+                            DetailEntryArtwork.remember(it)
+                            onNavigateToDetail(it.id, it.apiType, null)
+                        },
                         onItemLongPress = { item, anchor -> viewModel.posterOptions.show(item, null, anchor) },
                         isItemWatched = {
                             if (it.apiType == "movie") it.id in watchedMovieIds else it.id in watchedSeriesIds

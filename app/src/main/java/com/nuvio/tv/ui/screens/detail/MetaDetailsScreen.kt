@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.Brush
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
 import com.nuvio.tv.ui.navigation.LocalDetailChildOverlayVisible
+import com.nuvio.tv.ui.components.DetailEntryArtwork
+import com.nuvio.tv.ui.components.detailArtworkUrl
+import com.nuvio.tv.ui.components.rememberDetailArtworkTint
 import android.widget.Toast
 
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -73,6 +76,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -459,7 +463,9 @@ fun MetaDetailsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customization by viewModel.detailCustomization.collectAsStateWithLifecycle()
     val customBackdropUrl = customization.backdrop?.takeIf { it.isNotBlank() }
-    val entryBackdropUrl = customBackdropUrl ?: heroBackdropUrl
+    val entryBackdropUrl = customBackdropUrl ?: heroBackdropUrl.detailArtworkUrl()
+    val backdropForTint = entryBackdropUrl ?: uiState.meta?.backdropUrl.detailArtworkUrl()
+    val entryTint = rememberDetailArtworkTint(backdropForTint, uiState.meta?.poster)
     val posterCardCornerRadiusDp by viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle()
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsStateWithLifecycle(
         initialValue = false
@@ -597,7 +603,13 @@ fun MetaDetailsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (fromHomeShelf) Color.Transparent else NuvioTheme.colors.Background)
+            .then(
+                when {
+                    fromHomeShelf -> Modifier
+                    playOnLoad -> Modifier.background(NuvioTheme.colors.Background)
+                    else -> Modifier.drawBehind { drawRect(entryTint.value) }
+                }
+            )
             .onPreviewKeyEvent { keyEvent ->
                 if (currentIsTrailerPlaying) {
                     if (currentShowTrailerControls) {
@@ -698,7 +710,7 @@ fun MetaDetailsScreen(
                         val loadingBackdropRequest = remember(localContext, entryBackdropUrl, loadingBackdropWidthPx, loadingBackdropHeightPx) {
                             ImageRequest.Builder(localContext)
                                 .data(entryBackdropUrl)
-                                .crossfade(false)
+                                .crossfade(260)
                                 .size(width = loadingBackdropWidthPx, height = loadingBackdropHeightPx)
                                 .build()
                         }
@@ -1517,6 +1529,8 @@ private fun MetaDetailsContent(
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+    val artworkContext = LocalContext.current
+    var artworkPrimeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val childClosedEpoch = LocalDetailChildClosedEpoch.current
     val suppressRestoreBringIntoView =
         pendingRestoreType == RestoreTarget.EPISODE ||
@@ -2320,7 +2334,7 @@ private fun MetaDetailsContent(
         seedBackdropUrl?.let {
             ImageRequest.Builder(localContext)
                 .data(it)
-                .crossfade(false)
+                .crossfade(260)
                 .size(width = backdropWidthPx, height = backdropHeightPx)
                 .build()
         }
@@ -2369,7 +2383,6 @@ private fun MetaDetailsContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (fromHomeShelf) Color.Transparent else Color(0xFF1E1E1E))
             .contextMenuScrim(glassOverlayRegistry.menuAnchor)
             .onPreviewKeyEvent { randomEpisodePlaybackPending }
     ) {
@@ -3067,11 +3080,18 @@ private fun MetaDetailsContent(
                                     },
                                     onRowFocusChanged = { updateFocusedDetailRow(shelf.key, it) },
                                     isItemWatched = { item -> relatedWatchedStatus["${item.id}|${item.apiType}"] == true },
-                                    onItemFocused = {
+                                    onItemFocused = { item ->
                                         updateFocusedDetailRow(shelf.key, true)
+                                        DetailEntryArtwork.remember(item)
+                                        artworkPrimeJob?.cancel()
+                                        artworkPrimeJob = coroutineScope.launch {
+                                            delay(120)
+                                            DetailEntryArtwork.prepare(artworkContext, item.backdropUrl ?: item.poster)
+                                        }
                                     },
                                     onItemClick = { item ->
                                         markMoreLikeThisRestore(item.id)
+                                        DetailEntryArtwork.remember(item)
                                         onNavigateToDetail(item.id, item.apiType, null)
                                     },
                                     windowResetKey = meta.id,
@@ -3107,6 +3127,7 @@ private fun MetaDetailsContent(
                                     },
                                     onItemClick = { item ->
                                         markCollectionRestore(item.id)
+                                        DetailEntryArtwork.remember(item)
                                         onNavigateToDetail(item.id, item.apiType, null)
                                     },
                                     windowResetKey = meta.id,

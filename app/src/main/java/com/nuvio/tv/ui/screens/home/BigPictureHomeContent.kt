@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.home
 
+import com.nuvio.tv.ui.components.DetailEntryArtwork
+import com.nuvio.tv.ui.components.PrefetchDetailArtwork
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -278,6 +280,7 @@ internal fun BigPictureHomeContent(
         }
         val menuHaze = heroHaze.takeIf { optionsKey != null }
         val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
+        PrefetchDetailArtwork(backdrop, focusedKey == HERO_KEY || focusedKey == null)
         val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !scrolled }
         BigPictureHomeBackdrop(
             artwork = backdrop,
@@ -501,6 +504,9 @@ internal fun BigPictureHomeContent(
                                         preferBackdrop = horizontal
                                     )
                                 }
+                                if (!chronological && payload is ModernPayload.Catalog) {
+                                    PrefetchDetailArtwork(card.heroPreview.backdrop ?: artwork, focusedKey == card.key)
+                                }
                                 Box {
                                     BigPictureCard(
                                         width, height, scale,
@@ -541,6 +547,7 @@ internal fun BigPictureHomeContent(
                                                         )
                                                     } else null
                                                     if (selection == null || shelfNavigation?.open(selection) != true) {
+                                                        meta?.let(DetailEntryArtwork::remember)
                                                         HeroBackdropState.update(card.heroPreview.backdrop)
                                                         onNavigateToDetail(payload.itemId, payload.itemType, payload.addonBaseUrl)
                                                     }

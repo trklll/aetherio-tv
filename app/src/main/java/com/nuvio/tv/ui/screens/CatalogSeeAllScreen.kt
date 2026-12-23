@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens
 
+import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -285,6 +286,7 @@ fun CatalogSeeAllScreen(
                             },
                             onClick = {
                                 focusedItemKey = itemFocusKey
+                                DetailEntryArtwork.remember(item)
                                 onNavigateToDetail(
                                     item.id,
                                     item.apiType,

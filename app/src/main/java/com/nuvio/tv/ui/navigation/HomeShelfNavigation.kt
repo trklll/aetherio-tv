@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,11 +22,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -49,7 +50,10 @@ import coil3.request.crossfade
 import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.data.mediaserver.ServerCatalog
+import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.isPlaceholder
+import com.nuvio.tv.ui.components.DetailArtworkPlaceholder
+import com.nuvio.tv.ui.components.rememberDetailArtworkTint
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.ModernCarouselItem
 import com.nuvio.tv.ui.screens.home.ModernPayload
@@ -65,7 +69,7 @@ private const val PAGE_GAP = 0.02f
 internal const val SHELF_PAGE_STRIDE = 1f - 2f * PAGE_GUTTER + PAGE_GAP
 internal const val SHELF_STEP_MS = 460
 internal val shelfMotionEasing = CubicBezierEasing(0.16f, 0.67f, 0.26f, 1f)
-internal val shelfBackground = Color(0xFF292C2D)
+internal val shelfBackground = DetailArtworkPlaceholder
 
 private object ReferenceMotionScale : MotionDurationScale {
     override val scaleFactor = 1f
@@ -87,22 +91,34 @@ internal data class HomeShelfCard(
     val artwork: String?,
     val backdrop: String?,
     val frame: Rect?,
-    val item: ModernPayload.Catalog
+    val itemId: String,
+    val itemType: String,
+    val addonBaseUrl: String?
 ) {
     fun route(sessionId: Int, index: Int) = Screen.Detail.createRoute(
-        item.itemId, item.itemType, item.addonBaseUrl,
+        itemId, itemType, addonBaseUrl,
         heroBackdropUrl = backdrop,
         shelfSession = sessionId,
         shelfIndex = index
     )
 
     companion object {
+        fun fromRecent(item: MetaPreview, key: String, artwork: String?, frame: Rect?): HomeShelfCard? {
+            if (ServerCatalog.isCollection(item.id, item.apiType)) return null
+            return HomeShelfCard(
+                key, item.name, artwork, item.backdropUrl ?: artwork, frame,
+                item.id, item.apiType, item.sourceAddonBaseUrl
+            )
+        }
+
         fun fromCatalog(card: ModernCarouselItem, artwork: String?, frame: Rect?): HomeShelfCard? {
             val item = card.payload as? ModernPayload.Catalog ?: return null
             if (ServerCatalog.isCollection(item.itemId, item.itemType)) return null
             val backdrop = card.heroPreview.backdrop
                 ?.takeUnless { it.isBlank() || it.isPlaceholder() } ?: artwork
-            return HomeShelfCard(card.key, card.title, artwork, backdrop, frame, item)
+            return HomeShelfCard(
+                card.key, card.title, artwork, backdrop, frame, item.itemId, item.itemType, item.addonBaseUrl
+            )
         }
     }
 }
@@ -115,7 +131,7 @@ internal data class HomeShelfSelection(
 
 internal data class HomeShelfReturn(val rowKey: String, val cardKey: String)
 
-internal class HomeShelfSession(val id: Int, val selection: HomeShelfSelection)
+internal class HomeShelfSession(val id: Int, val sourceRoute: String, val selection: HomeShelfSelection)
 
 internal data class HomeShelfHandoff(
     val session: HomeShelfSession,
@@ -124,6 +140,7 @@ internal data class HomeShelfHandoff(
 )
 
 internal class HomeShelfNavigation(
+    private val sourceRoute: () -> String?,
     private val openDetail: (String) -> Unit,
     private val popDetail: () -> Unit
 ) {
@@ -144,7 +161,8 @@ internal class HomeShelfNavigation(
         val index = selection.cards.indexOfFirst { it.key == selection.cardKey }
         val card = selection.cards.getOrNull(index) ?: return false
         if (card.frame?.let { it.width > 0f && it.height > 0f } != true) return false
-        val active = HomeShelfSession(++nextSession, selection)
+        val source = sourceRoute() ?: return false
+        val active = HomeShelfSession(++nextSession, source, selection)
         session = active
         returnSelection = null
         returnFrame = null
@@ -238,16 +256,24 @@ private fun ShelfNeighbors(
 ) {
     for (side in listOf(-1, 1)) {
         val neighbor = cards.getOrNull(index + side) ?: continue
-        ShelfArtwork(
-            neighbor.backdrop,
+        val tint = rememberDetailArtworkTint(neighbor.backdrop, neighbor.artwork)
+        var ready by remember(neighbor.backdrop) { mutableStateOf(false) }
+        val artAlpha = animateFloatAsState(
+            if (ready) 1f else 0f, tween(220, easing = shelfMotionEasing), label = "Neighbor artwork"
+        )
+        Box(
             Modifier.shelfFrame { width, height ->
                 val reveal = progress()
                 val offset = width * side * (SHELF_PAGE_STRIDE + (1f - reveal + expansion()) * PAGE_GUTTER)
                 panelFrame(width, height).translate(offset, 0f)
             }.graphicsLayer {
                 alpha = 0.65f * progress() * (1f - expansion())
-            }.clip(RoundedCornerShape(14.dp))
-        )
+            }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint.value) }
+        ) {
+            ShelfArtwork(neighbor.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha.value }) {
+                ready = true
+            }
+        }
     }
 }
 
@@ -256,6 +282,7 @@ internal fun HomeShelfHandoffLayer(navigation: HomeShelfNavigation) {
     val motion = navigation.handoff ?: return
     val cards = motion.session.selection.cards
     val card = cards[motion.index]
+    val tint = rememberDetailArtworkTint(card.backdrop, card.artwork)
     val progress = remember(motion) { Animatable(if (motion.opening) 0f else 1f) }
     val opacity = remember(motion) { Animatable(if (motion.opening) 1f else 0f) }
     var originInWindow by remember(motion) { mutableStateOf(Offset.Zero) }
@@ -306,13 +333,13 @@ internal fun HomeShelfHandoffLayer(navigation: HomeShelfNavigation) {
                 lerp(anchor, panel, progress.value)
             }.graphicsLayer {
                 if (destinationCard == null) alpha = progress.value
-            }.clip(RoundedCornerShape(14.dp)).background(shelfBackground)
+            }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint.value) }
         ) {
-            ShelfArtwork(card.artwork, Modifier.fillMaxSize(), poster = true)
+            if (!motion.opening) ShelfArtwork(card.artwork, Modifier.fillMaxSize(), poster = true)
             ShelfArtwork(
                 card.backdrop,
                 Modifier.fillMaxSize().graphicsLayer {
-                    alpha = backdropMix.value * ((progress.value - 0.20f) / 0.65f).coerceIn(0f, 1f)
+                    alpha = backdropMix.value * ((progress.value - 0.62f) / 0.38f).coerceIn(0f, 1f)
                 },
                 onReady = { backdropReady = true }
             )
@@ -333,6 +360,11 @@ internal fun HomeShelfPage(
 ) {
     val cards = session.selection.cards
     val selected = cards[index]
+    val tint = rememberDetailArtworkTint(selected.backdrop, selected.artwork)
+    var seedReady by remember(selected.backdrop) { mutableStateOf(false) }
+    val seedAlpha = animateFloatAsState(
+        if (seedReady) 1f else 0f, tween(240, easing = shelfMotionEasing), label = "Selected shelf artwork"
+    )
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
     val focus = remember { FocusRequester() }
     val openRail = LocalBigPictureOpenRail.current
@@ -354,11 +386,16 @@ internal fun HomeShelfPage(
             .graphicsLayer {
                 clip = expansion.value < 1f
                 shape = RoundedCornerShape(14.dp * (1f - expansion.value))
-            }.background(shelfBackground)
+            }.drawBehind { drawRect(tint.value) }
         ) {
             // Keep this image under the live page: the native backdrop can change
             // requests while metadata arrives, even after its first successful load.
-            ShelfArtwork(selected.backdrop, Modifier.fillMaxSize()) { navigation.markPageReady(session, index) }
+            ShelfArtwork(selected.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = seedAlpha.value }) {
+                seedReady = true
+            }
+            LaunchedEffect(seedAlpha.value == 1f) {
+                if (seedAlpha.value == 1f) navigation.markPageReady(session, index)
+            }
             Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})) {
                 content()
             }

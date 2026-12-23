@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.tmdb
 
+import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
@@ -321,6 +322,7 @@ private fun TmdbEntityBrowseContent(
                                 onItemClick = { item ->
                                     pendingRestoreItemId = item.id
                                     pendingRestoreRailKey = railKey
+                                    DetailEntryArtwork.remember(item)
                                     onNavigateToDetail(item.id, item.apiType, null)
                                 },
                                 onItemLongPress = onItemLongPress,

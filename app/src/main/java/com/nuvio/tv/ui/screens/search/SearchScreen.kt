@@ -57,6 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,6 +71,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -107,10 +110,17 @@ import com.nuvio.tv.ui.components.isBigPictureKeyboardCharacter
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.cardDepthVisual
+import com.nuvio.tv.ui.components.DetailEntryArtwork
+import com.nuvio.tv.ui.components.PrefetchDetailArtwork
+import com.nuvio.tv.ui.navigation.HomeShelfCard
+import com.nuvio.tv.ui.navigation.HomeShelfSelection
+import com.nuvio.tv.ui.navigation.LocalHomeShelfNavigation
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import kotlinx.coroutines.delay
+
+private const val RECENT_SEARCH_SHELF = "search_recent_titles"
 
 private val searchKeyboardControls = listOf("abc", "123", "space", "delete", "clear")
 private val searchPanelMotion = tween<Float>(440, easing = CubicBezierEasing(0.24f, 0f, 0.18f, 1f))
@@ -201,6 +211,7 @@ fun SearchScreen(
                     onOpen = { item ->
                         viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
                         viewModel.rememberBigPictureTitle(item)
+                        DetailEntryArtwork.remember(item)
                         HeroBackdropState.update(viewModel.getCachedBackdrop(item.id, item.apiType) ?: item.backdropUrl)
                         onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
                     },
@@ -273,6 +284,17 @@ private fun SearchLayout(
         val titleNames = recentTitles.mapTo(mutableSetOf()) { normalizeSearchTitle(it.name) }
         recentTitles.map { ResultCard(title = it) } +
             recentQueries.filterNot { normalizeSearchTitle(it) in titleNames }.map { ResultCard(query = it) }
+    }
+    val shelfNavigation = LocalHomeShelfNavigation.current
+    val shelfReturn = shelfNavigation?.returnSelection?.takeIf { it.rowKey == RECENT_SEARCH_SHELF }
+    LaunchedEffect(shelfReturn, recentCards, query) {
+        val target = shelfReturn ?: return@LaunchedEffect
+        if (query.isEmpty() && recentCards.any { it.id == target.cardKey }) {
+            openedResult = target.cardKey
+            resultAnchor = target.cardKey
+            keyboardVisible = false
+            shelfNavigation?.consumeReturn(target)
+        }
     }
     val panelTitles = remember(tab, titles) {
         when (tab) {
@@ -839,9 +861,15 @@ private fun RecentSearches(
     onOpen: (ResultCard) -> Unit
 ) {
     val list = rememberLazyListState()
+    val shelfNavigation = LocalHomeShelfNavigation.current
+    val frames = remember { mutableMapOf<String, Rect>() }
     LaunchedEffect(restoreId) {
         val index = cards.indexOfFirst { it.id == restoreId }
-        if (index >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+        if (index >= 0) {
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+            repeat(2) { withFrameNanos { } }
+            restoreFocus.requestFocusSafely()
+        }
     }
     Spacer(Modifier.padding(horizontal = horizontalInset).fillMaxWidth().height(1.dp * scale)
         .background(Color.White.copy(alpha = 0.35f)))
@@ -862,10 +890,28 @@ private fun RecentSearches(
             itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
                 SearchWideCard(
                     card, scale, 560.dp * scale,
-                    modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
+                    modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn)
+                        .onGloballyPositioned {
+                            val frame = it.boundsInWindow()
+                            frames[card.id] = frame
+                            shelfNavigation?.updateReturnFrame(RECENT_SEARCH_SHELF, card.id, frame)
+                        },
                     showWatchedMarker = false,
                     onFocus = onFocus,
-                    onOpen = { onOpen(card) }
+                    onOpen = {
+                        val opened = if (card.title != null && shelfNavigation != null) {
+                            val visibleKeys = list.layoutInfo.visibleItemsInfo.mapTo(hashSetOf()) { it.key }
+                            val titles = cards.mapNotNull { recent ->
+                                val title = recent.title ?: return@mapNotNull null
+                                HomeShelfCard.fromRecent(
+                                    title, recent.id, title.searchArtwork(),
+                                    frames[recent.id]?.takeIf { recent.id in visibleKeys }
+                                )
+                            }
+                            shelfNavigation.open(HomeShelfSelection(RECENT_SEARCH_SHELF, card.id, titles))
+                        } else false
+                        if (!opened) onOpen(card)
+                    }
                 )
             }
         }
@@ -1151,7 +1197,8 @@ private fun SearchWideCard(
     SearchButton(
         modifier.size(width, 160.dp * scale), scale, 30, 0f, 0.12f, 1.045f,
         onFocus = onFocus, onClick = onOpen, surface = Color(0xFF404242), mediaDepth = true
-    ) {
+    ) { focused ->
+        PrefetchDetailArtwork(card.title?.backdropUrl ?: image, focused)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp * scale),
             verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.navigation
 
+import com.nuvio.tv.ui.components.DetailEntryArtwork
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -327,7 +328,10 @@ internal fun NavHostController.navigateNestedDetail(
     itemType: String,
     addonBaseUrl: String? = null
 ) {
-    val route = Screen.Detail.createRoute(itemId, itemType, addonBaseUrl)
+    val route = Screen.Detail.createRoute(
+        itemId, itemType, addonBaseUrl,
+        heroBackdropUrl = DetailEntryArtwork.forTitle(itemId, itemType)
+    )
     val detailCount = currentBackStack.value.count { it.destination.route == Screen.Detail.route }
     if (detailCount < DETAIL_CHILD_MAX_NESTED_DEPTH) {
         navigate(route)

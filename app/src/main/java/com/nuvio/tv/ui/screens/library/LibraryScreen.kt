@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.library
 
+import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.screens.home.BigPictureCard
@@ -370,6 +371,7 @@ internal fun LibraryScreen(
                     if (item.key == restoreItem) cardFocus else null
                 ) {
                     lastOpened = "${tab.name}/${item.key}"
+                    DetailEntryArtwork.remember(item.id, item.type, item.poster ?: item.fallbackPoster)
                     onNavigateToDetail(item.id, item.type, item.addonUrl)
                 }
             }
