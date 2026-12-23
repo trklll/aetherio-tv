@@ -89,6 +89,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.nuvio.tv.ui.navigation.LocalReportShelfHandoff
 import com.nuvio.tv.ui.navigation.NuvioNavHost
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.domain.model.StreamingPlatform
@@ -154,6 +155,9 @@ internal fun BigPictureNavigation(
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val isDetail = currentRoute == Screen.Detail.route
+    var shelfHandoff by remember { mutableStateOf(false) }
+    val reportShelfHandoff: (Boolean) -> Unit = remember { { shelfHandoff = it } }
+    val hideRailPill = shelfHandoff || (isDetail && (backStackEntry?.arguments?.getInt("shelfSession") ?: 0) > 0)
     val isStreamPicker = currentRoute == Screen.Stream.route
     val activeItem = if (isDetail || isStreamPicker) {
         home
@@ -196,7 +200,7 @@ internal fun BigPictureNavigation(
     val railPastHero = if (isDetail) detailPastHero else currentRoute == Screen.Home.route && pastHero
     // Only the expanded menu samples the page; rail focus and scrolling don't need a live copy.
     val useRailBlur = showRail && supportsBlur && expanded
-    val needsPillFocus = showRail && !isDetail && !expanded && !contentHasFocus && !railPastHero
+    val needsPillFocus = showRail && !hideRailPill && !isDetail && !expanded && !contentHasFocus && !railPastHero
 
     fun open() {
         if (showRail && !expanded) {
@@ -298,7 +302,8 @@ internal fun BigPictureNavigation(
                 LocalBigPictureIntroActive provides reportIntro,
                 LocalBigPictureNavigationKeyIsRepeat provides { navigationKeys.isRepeat },
                 LocalBigPictureRailFocus provides detailRailFocus,
-                LocalBigPictureOpenRail provides { requestRailOpenFromContent() }
+                LocalBigPictureOpenRail provides { requestRailOpenFromContent() },
+                LocalReportShelfHandoff provides reportShelfHandoff
             ) {
                 NuvioNavHost(
                     navController = navController,
@@ -314,7 +319,7 @@ internal fun BigPictureNavigation(
             if (!longPressBackHeld.value) close()
         }
 
-        if (showRail) {
+        if (showRail && (!hideRailPill || expanded)) {
             BigPictureRail(
                 items = items,
                 selectedItem = selectedItem,

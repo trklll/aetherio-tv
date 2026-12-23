@@ -1,10 +1,8 @@
 package com.nuvio.tv.ui.navigation
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterExitState
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,14 +15,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -32,6 +33,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -50,17 +53,33 @@ import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.ModernCarouselItem
 import com.nuvio.tv.ui.screens.home.ModernPayload
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 
-// Fractions measured against the 1920 × 1080 reference. The adjacent pages
-// share the height of the selected page, with just their inner edges showing.
 private const val PAGE_GUTTER = 0.0625f
 private const val PAGE_TOP = 0.035f
-private const val PAGE_GAP = 0.020f
+private const val PAGE_GAP = 0.02f
 internal const val SHELF_PAGE_STRIDE = 1f - 2f * PAGE_GUTTER + PAGE_GAP
-internal const val SHELF_OPEN_MS = 340
-internal const val SHELF_CLOSE_MS = 300
-internal const val SHELF_STEP_MS = 330
-internal val shelfMotionEasing = CubicBezierEasing(0.21f, 0.72f, 0.25f, 1f)
+internal const val SHELF_STEP_MS = 460
+internal val shelfMotionEasing = CubicBezierEasing(0.16f, 0.67f, 0.26f, 1f)
+internal val shelfBackground = Color(0xFF292C2D)
+
+private object ReferenceMotionScale : MotionDurationScale {
+    override val scaleFactor = 1f
+}
+
+private suspend fun withShelfMotion(block: suspend () -> Unit) {
+    // Keep the measured timings on TVs running at 0.5×, while respecting disabled animation.
+    val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    if (scale > 0f && scale < 1f) {
+        withContext(ReferenceMotionScale) { block() }
+    } else {
+        block()
+    }
+}
 
 internal data class HomeShelfCard(
     val key: String,
@@ -96,198 +115,271 @@ internal data class HomeShelfSelection(
 
 internal data class HomeShelfReturn(val rowKey: String, val cardKey: String)
 
-internal class HomeShelfSession(val id: Int, val selection: HomeShelfSelection, val firstIndex: Int) {
-    var opening = true
-    var closingEntry by mutableStateOf<String?>(null)
-}
+internal class HomeShelfSession(val id: Int, val selection: HomeShelfSelection)
 
-internal class HomeShelfNavigation(private val openDetail: (String) -> Unit) {
+internal data class HomeShelfHandoff(
+    val session: HomeShelfSession,
+    val index: Int,
+    val opening: Boolean
+)
+
+internal class HomeShelfNavigation(
+    private val openDetail: (String) -> Unit,
+    private val popDetail: () -> Unit
+) {
     var session: HomeShelfSession? = null
         private set
     private var nextSession = 0
+    var handoff by mutableStateOf<HomeShelfHandoff?>(null)
+        private set
+    var pageReady by mutableStateOf(false)
+        private set
     var returnSelection by mutableStateOf<HomeShelfReturn?>(null)
+        private set
+    var returnFrame by mutableStateOf<Rect?>(null)
         private set
 
     fun open(selection: HomeShelfSelection): Boolean {
+        if (handoff != null) return true
         val index = selection.cards.indexOfFirst { it.key == selection.cardKey }
         val card = selection.cards.getOrNull(index) ?: return false
         if (card.frame?.let { it.width > 0f && it.height > 0f } != true) return false
-        val active = HomeShelfSession(++nextSession, selection, index)
+        val active = HomeShelfSession(++nextSession, selection)
         session = active
         returnSelection = null
-        openDetail(card.route(active.id, index))
+        returnFrame = null
+        pageReady = false
+        handoff = HomeShelfHandoff(active, index, opening = true)
         return true
     }
 
-    fun returningTo(session: HomeShelfSession, card: HomeShelfCard) {
-        returnSelection = HomeShelfReturn(session.selection.rowKey, card.key)
+    fun mountPage(motion: HomeShelfHandoff) {
+        openDetail(motion.session.selection.cards[motion.index].route(motion.session.id, motion.index))
+    }
+
+    fun markPageReady(active: HomeShelfSession, index: Int) {
+        if (handoff?.session === active && handoff?.index == index) pageReady = true
+    }
+
+    fun close(active: HomeShelfSession, index: Int) {
+        if (handoff != null) return
+        handoff = HomeShelfHandoff(active, index, opening = false)
+    }
+
+    fun returnHome(motion: HomeShelfHandoff) {
+        val selection = motion.session.selection
+        returnSelection = HomeShelfReturn(selection.rowKey, selection.cards[motion.index].key)
+        popDetail()
+    }
+
+    fun updateReturnFrame(rowKey: String, cardKey: String, frame: Rect) {
+        val motion = handoff?.takeUnless { it.opening } ?: return
+        val selection = motion.session.selection
+        if (selection.rowKey == rowKey && selection.cards[motion.index].key == cardKey &&
+            frame.width > 0f && frame.height > 0f
+        ) returnFrame = frame
     }
 
     fun consumeReturn(target: HomeShelfReturn) {
-        if (returnSelection == target) {
-            returnSelection = null
-            session = null
-        }
+        if (returnSelection == target) returnSelection = null
+    }
+
+    fun finish(motion: HomeShelfHandoff) {
+        if (handoff != motion) return
+        handoff = null
+        if (!motion.opening) session = null
     }
 }
 
 internal val LocalHomeShelfNavigation = staticCompositionLocalOf<HomeShelfNavigation?> { null }
+internal val LocalReportShelfHandoff = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
+private fun panelFrame(width: Float, height: Float, expansion: Float = 0f): Rect {
+    val inset = 1f - expansion
+    return Rect(width * PAGE_GUTTER * inset, height * PAGE_TOP * inset, width * (1f - PAGE_GUTTER * inset), height)
+}
+
+// Measure the page to the window it occupies. Images crop via ContentScale.Crop,
+// and text and controls are laid out in native pixels rather than scaled on either axis.
+private fun Modifier.shelfFrame(frame: (Float, Float) -> Rect): Modifier = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val bounds = frame(width.toFloat(), height.toFloat())
+    val child = measurable.measure(
+        Constraints.fixed(bounds.width.roundToInt().coerceAtLeast(1), bounds.height.roundToInt().coerceAtLeast(1))
+    )
+    layout(width, height) {
+        child.place(bounds.left.roundToInt(), bounds.top.roundToInt())
+    }
+}
 
 @Composable
-internal fun AnimatedVisibilityScope.HomeShelfPage(
+private fun ShelfArtwork(
+    url: String?,
+    modifier: Modifier = Modifier,
+    poster: Boolean = false,
+    onReady: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val request = remember(context, url, poster) {
+        ImageRequest.Builder(context).data(url)
+            .apply { if (poster) size(360, 540) else size(960, 540) }
+            .crossfade(false).build()
+    }
+    AsyncImage(request, null, modifier, onSuccess = { onReady() }, contentScale = ContentScale.Crop)
+}
+
+@Composable
+private fun ShelfNeighbors(
+    cards: List<HomeShelfCard>,
+    index: Int,
+    progress: () -> Float,
+    expansion: () -> Float
+) {
+    for (side in listOf(-1, 1)) {
+        val neighbor = cards.getOrNull(index + side) ?: continue
+        ShelfArtwork(
+            neighbor.backdrop,
+            Modifier.shelfFrame { width, height ->
+                val reveal = progress()
+                val offset = width * side * (SHELF_PAGE_STRIDE + (1f - reveal + expansion()) * PAGE_GUTTER)
+                panelFrame(width, height).translate(offset, 0f)
+            }.graphicsLayer {
+                alpha = 0.65f * progress() * (1f - expansion())
+            }.clip(RoundedCornerShape(14.dp))
+        )
+    }
+}
+
+@Composable
+internal fun HomeShelfHandoffLayer(navigation: HomeShelfNavigation) {
+    val motion = navigation.handoff ?: return
+    val cards = motion.session.selection.cards
+    val card = cards[motion.index]
+    val progress = remember(motion) { Animatable(if (motion.opening) 0f else 1f) }
+    val opacity = remember(motion) { Animatable(if (motion.opening) 1f else 0f) }
+    var originInWindow by remember(motion) { mutableStateOf(Offset.Zero) }
+    var destinationCard by remember(motion) { mutableStateOf(card.frame) }
+    var backdropReady by remember(motion) { mutableStateOf(false) }
+    var mounted by remember(motion) { mutableStateOf(!motion.opening) }
+    var reversing by remember(motion) { mutableStateOf(false) }
+
+    BackHandler {
+        if (motion.opening && !mounted) reversing = true
+    }
+    LaunchedEffect(motion, reversing) {
+        withFrameNanos { }
+        if (reversing) {
+            withShelfMotion { progress.animateTo(0f, tween(390, easing = shelfMotionEasing)) }
+        } else if (motion.opening) {
+            withShelfMotion { progress.animateTo(1f, tween(620, easing = shelfMotionEasing)) }
+            mounted = true
+            navigation.mountPage(motion)
+            withTimeoutOrNull(1000) { snapshotFlow { navigation.pageReady }.first { it } }
+            withShelfMotion { opacity.animateTo(0f, tween(160, easing = shelfMotionEasing)) }
+        } else {
+            withShelfMotion { opacity.animateTo(1f, tween(120, easing = shelfMotionEasing)) }
+            navigation.returnHome(motion)
+            withFrameNanos { }
+            withFrameNanos { }
+            destinationCard = navigation.returnFrame ?: card.frame
+            withShelfMotion { progress.animateTo(0f, tween(480, easing = shelfMotionEasing)) }
+        }
+        navigation.finish(motion)
+    }
+
+    val backdropMix = remember(motion) { Animatable(0f) }
+    LaunchedEffect(backdropReady) {
+        if (backdropReady) withShelfMotion { backdropMix.animateTo(1f, tween(190, easing = shelfMotionEasing)) }
+    }
+    val neighborsReveal = { ((progress.value - 0.71f) / 0.29f).coerceIn(0f, 1f) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { originInWindow = it.positionInWindow() }
+        .graphicsLayer { alpha = opacity.value }) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value }
+            .background(shelfBackground))
+        ShelfNeighbors(cards, motion.index, progress = neighborsReveal, expansion = { 0f })
+        Box(
+            Modifier.shelfFrame { width, height ->
+                val panel = panelFrame(width, height)
+                val anchor = destinationCard?.translate(-originInWindow)
+                    ?: panel.deflate(width * 0.11f)
+                lerp(anchor, panel, progress.value)
+            }.graphicsLayer {
+                if (destinationCard == null) alpha = progress.value
+            }.clip(RoundedCornerShape(14.dp)).background(shelfBackground)
+        ) {
+            ShelfArtwork(card.artwork, Modifier.fillMaxSize(), poster = true)
+            ShelfArtwork(
+                card.backdrop,
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = backdropMix.value * ((progress.value - 0.20f) / 0.65f).coerceIn(0f, 1f)
+                },
+                onReady = { backdropReady = true }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun HomeShelfPage(
     session: HomeShelfSession,
     index: Int,
-    entryId: String,
     expanded: Boolean,
     artworkReady: Boolean,
+    navigation: HomeShelfNavigation,
     onExpand: () -> Unit,
     onStep: (Int) -> Unit,
     content: @Composable () -> Unit
 ) {
     val cards = session.selection.cards
     val selected = cards[index]
-    val enteringFromHome = remember(entryId) { session.opening && session.firstIndex == index }
-    val closingToHome = session.closingEntry == entryId
-    val progress by transition.animateFloat(
-        transitionSpec = {
-            tween(
-                if (targetState == EnterExitState.PostExit) SHELF_CLOSE_MS else SHELF_OPEN_MS,
-                easing = shelfMotionEasing
-            )
-        },
-        label = "Shelf card to detail"
-    ) { state ->
-        when (state) {
-            EnterExitState.PreEnter -> if (enteringFromHome) 0f else 1f
-            EnterExitState.Visible -> 1f
-            EnterExitState.PostExit -> if (closingToHome) 0f else 1f
-        }
-    }
-    LaunchedEffect(transition.currentState) {
-        if (transition.currentState == EnterExitState.Visible) session.opening = false
-    }
-
-    val expansion by animateFloatAsState(
-        if (expanded) 1f else 0f,
-        tween(330, easing = shelfMotionEasing),
-        label = "Expand shelf detail"
-    )
-    var windowOrigin by remember { mutableStateOf(Offset.Zero) }
+    val expansion = remember { Animatable(if (expanded) 1f else 0f) }
     val focus = remember { FocusRequester() }
     val openRail = LocalBigPictureOpenRail.current
-    val context = LocalContext.current
-    LaunchedEffect(expanded, entryId) {
-        if (!expanded) focus.requestFocusAfterFrames()
+    LaunchedEffect(expanded) {
+        if (!expanded) focus.requestFocusAfterFrames(frames = 1)
+    }
+    LaunchedEffect(expanded, expansion) {
+        withShelfMotion {
+            expansion.animateTo(if (expanded) 1f else 0f, tween(420, easing = shelfMotionEasing))
+        }
+    }
+    LaunchedEffect(artworkReady) {
+        if (artworkReady) navigation.markPageReady(session, index)
     }
 
-    val origin = selected.frame?.takeIf { it.width > 0f && it.height > 0f }
-    val showingEntryArtwork = origin != null && (
-        closingToHome || (enteringFromHome && transition.currentState == EnterExitState.PreEnter)
-    )
-    Box(Modifier.fillMaxSize().onGloballyPositioned { windowOrigin = it.positionInWindow() }) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress }
-            .background(Color(0xFF292C2D)))
-        for (side in listOf(-1, 1)) {
-            val neighbor = cards.getOrNull(index + side) ?: continue
-            val preview = remember(context, neighbor.backdrop) {
-                ImageRequest.Builder(context).data(neighbor.backdrop).size(960, 540).crossfade(false).build()
-            }
-            AsyncImage(
-                model = preview,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val sideDistance = SHELF_PAGE_STRIDE + expansion * PAGE_GUTTER
-                    scaleX = 1f - 2f * PAGE_GUTTER
-                    scaleY = 1f - PAGE_TOP
-                    translationX = side * size.width * sideDistance
-                    translationY = size.height * PAGE_TOP / 2f
-                    alpha = 0.58f * progress * (1f - expansion)
-                    shape = RoundedCornerShape(16.dp)
-                    clip = true
-                },
-                contentScale = ContentScale.Crop
-            )
-        }
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val inset = 1f - expansion
-                val destination = Rect(
-                    size.width * PAGE_GUTTER * inset, size.height * PAGE_TOP * inset,
-                    size.width * (1f - PAGE_GUTTER * inset), size.height
-                )
-                val source = origin?.translate(-windowOrigin) ?: destination
-                val frame = lerp(source, destination, progress)
-                transformOrigin = TransformOrigin(0f, 0f)
-                scaleX = frame.width / size.width
-                scaleY = frame.height / size.height
-                translationX = frame.left
-                translationY = frame.top
-                alpha = if (origin == null) progress else 1f
-                shape = RoundedCornerShape((16.dp * inset).coerceAtLeast(0.dp))
-                clip = true
+    Box(Modifier.fillMaxSize()) {
+        ShelfNeighbors(cards, index, progress = { 1f }, expansion = { expansion.value })
+        Box(Modifier.shelfFrame { width, height -> panelFrame(width, height, expansion.value) }
+            .graphicsLayer {
+                clip = expansion.value < 1f
+                shape = RoundedCornerShape(14.dp * (1f - expansion.value))
             }.background(Color.Black)
         ) {
             if (!artworkReady) {
-                AsyncImage(
-                    model = selected.backdrop,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
+                ShelfArtwork(selected.backdrop, Modifier.fillMaxSize()) { navigation.markPageReady(session, index) }
             }
             Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})) {
                 content()
             }
-            if (showingEntryArtwork) {
-                val artwork = selected.artwork
-                val poster = remember(context, artwork) {
-                    ImageRequest.Builder(context).data(artwork).crossfade(false).build()
-                }
-                if (artwork != null) {
-                    AsyncImage(
-                        model = poster,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            alpha = (1f - progress * 1.9f).coerceIn(0f, 1f)
-                            // Cancel the non-uniform scale of the moving frame so
-                            // the poster is cropped, rather than stretched into a landscape.
-                            val inset = 1f - expansion
-                            val sx = (origin?.width?.div(size.width) ?: 1f) * (1f - progress) +
-                                (1f - 2f * PAGE_GUTTER * inset) * progress
-                            val sy = (origin?.height?.div(size.height) ?: 1f) * (1f - progress) +
-                                (1f - PAGE_TOP * inset) * progress
-                            scaleX = maxOf(1f, sy / sx)
-                            scaleY = maxOf(1f, sx / sy)
-                        },
-                        contentScale = ContentScale.Crop
-                    )
-                }
-            }
         }
 
-        // The detail stays mounted under this focus target. Expanding it just
-        // hands focus to the existing actions; it never navigates a second time.
-        if (!expanded && !closingToHome) {
+        if (!expanded) {
             Box(
                 Modifier.fillMaxSize().bigPictureRailFocusTarget(focus)
                     .onPreviewKeyEvent { event ->
-                        val step = when (event.key) {
-                            Key.DirectionLeft -> -1
-                            Key.DirectionRight -> 1
-                            else -> 0
-                        }
-                        when {
-                            step != 0 -> {
+                        when (event.key) {
+                            Key.DirectionLeft, Key.DirectionRight -> {
                                 if (event.type == KeyEventType.KeyDown) {
+                                    val step = if (event.key == Key.DirectionLeft) -1 else 1
                                     if (step == -1 && index == 0) openRail() else onStep(step)
                                 }
                                 true
                             }
-                            event.key == Key.DirectionDown -> {
+                            Key.DirectionUp, Key.DirectionDown -> {
                                 if (event.type == KeyEventType.KeyUp) onExpand()
                                 true
                             }
-                            event.key == Key.DirectionUp -> true
                             else -> false
                         }
                     }

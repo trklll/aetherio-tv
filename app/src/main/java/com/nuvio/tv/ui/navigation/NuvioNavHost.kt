@@ -4,6 +4,12 @@ import com.nuvio.tv.ui.components.PlaybackAvailabilityProvider
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.nuvio.tv.R
 
@@ -20,6 +26,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
@@ -30,6 +38,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import kotlin.math.roundToInt
 import androidx.navigation.navArgument
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.data.mediaserver.ServerCatalog
@@ -107,9 +117,38 @@ private fun PlaybackNavHost(
     activeProfileAvatarUrl: String?,
     onSwitchProfile: () -> Unit
 ) {
+    val shelf = remember(navController) {
+        HomeShelfNavigation(
+            openDetail = { navController.navigate(it) },
+            popDetail = { navController.popBackStack() }
+        )
+    }
+    val entry by navController.currentBackStackEntryAsState()
+    val reportShelfHandoff = LocalReportShelfHandoff.current
+    SideEffect { reportShelfHandoff(shelf.handoff != null) }
+    Box(Modifier.fillMaxSize().background(
+        if ((entry?.shelfSessionId ?: 0) > 0) shelfBackground else Color.Transparent
+    )) {
+        PlaybackNavGraph(
+            navController, startDestination, hideBuiltInHeaders, activeProfileAvatarUrl, onSwitchProfile, shelf
+        )
+        HomeShelfHandoffLayer(shelf)
+    }
+}
+
+@Composable
+private fun PlaybackNavGraph(
+    navController: NavHostController,
+    startDestination: String,
+    hideBuiltInHeaders: Boolean,
+    activeProfileAvatarUrl: String?,
+    onSwitchProfile: () -> Unit,
+    homeShelfNavigation: HomeShelfNavigation
+) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val context = LocalContext.current
-    val homeShelfNavigation = remember(navController) { HomeShelfNavigation { navController.navigate(it) } }
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val stepMillis = (SHELF_STEP_MS / motionScale.coerceIn(0.25f, 1f)).roundToInt()
     fun isStreamToPlayer(from: String, to: String): Boolean {
         return from.startsWith("stream/") && to.startsWith("player/")
     }
@@ -132,12 +171,10 @@ private fun PlaybackNavHost(
                 ?.toBooleanStrictOrNull() == true
             val step = shelfStep(initialState, targetState)
             when {
-                step != 0 -> slideInHorizontally(tween(SHELF_STEP_MS, easing = shelfMotionEasing)) {
+                step != 0 -> slideInHorizontally(tween(stepMillis, easing = shelfMotionEasing)) {
                     (it * step * SHELF_PAGE_STRIDE).toInt()
                 }
-                from == Screen.Home.route && targetState.shelfSessionId > 0 -> fadeIn(
-                    tween(SHELF_OPEN_MS, easing = shelfMotionEasing), initialAlpha = 0.99f
-                )
+                from == Screen.Home.route && targetState.shelfSessionId > 0 -> EnterTransition.None
                 isStreamToPlayer(from, to) && isAutoPlayNav -> EnterTransition.None
                 else -> navigationPageFadeIn()
             }
@@ -150,9 +187,10 @@ private fun PlaybackNavHost(
                 ?.toBooleanStrictOrNull() == true
             val step = shelfStep(initialState, targetState)
             when {
-                step != 0 -> slideOutHorizontally(tween(SHELF_STEP_MS, easing = shelfMotionEasing)) {
+                step != 0 -> slideOutHorizontally(tween(stepMillis, easing = shelfMotionEasing)) {
                     (-it * step * SHELF_PAGE_STRIDE).toInt()
                 }
+                from == Screen.Home.route && targetState.shelfSessionId > 0 -> ExitTransition.None
                 isStreamToPlayer(from, to) && isAutoPlayNav -> ExitTransition.None
                 else -> ExitTransition.KeepUntilTransitionsFinished
             }
@@ -167,9 +205,7 @@ private fun PlaybackNavHost(
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
             when {
-                to == Screen.Home.route && initialState.shelfSessionId > 0 -> fadeOut(
-                    tween(SHELF_CLOSE_MS, easing = shelfMotionEasing), targetAlpha = 0.99f
-                )
+                to == Screen.Home.route && initialState.shelfSessionId > 0 -> ExitTransition.None
                 isPlayerToStream(from, to) && isAutoPlayNav -> ExitTransition.None
                 else -> navigationPageFadeOut()
             }
@@ -421,9 +457,7 @@ private fun PlaybackNavHost(
                                     if (expanded) {
                                         expanded = false
                                     } else {
-                                        shelf.closingEntry = backStackEntry.id
-                                        homeShelfNavigation.returningTo(shelf, shelf.selection.cards[shelfIndex])
-                                        navController.popBackStack()
+                                        homeShelfNavigation.close(shelf, shelfIndex)
                                     }
                                 }
                             } else if (returnToHomeOnBack) {
@@ -536,9 +570,9 @@ private fun PlaybackNavHost(
                 HomeShelfPage(
                     session = shelf,
                     index = shelfIndex,
-                    entryId = backStackEntry.id,
                     expanded = expanded,
                     artworkReady = shelfArtworkReady,
+                    navigation = homeShelfNavigation,
                     onExpand = { expanded = true },
                     onStep = { step ->
                         val nextIndex = shelfIndex + step

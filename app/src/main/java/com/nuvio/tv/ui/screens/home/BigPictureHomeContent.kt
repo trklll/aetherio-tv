@@ -506,7 +506,10 @@ internal fun BigPictureHomeContent(
                                         width, height, scale,
                                         modifier = focus.onGloballyPositioned {
                                             bounds = it.boundsInWindow()
-                                            bounds?.let { frame -> cardFrames[card.key] = frame }
+                                            bounds?.let { frame ->
+                                                cardFrames[card.key] = frame
+                                                shelfNavigation?.updateReturnFrame(row.key, card.key, frame)
+                                            }
                                         },
                                         cornerRadius = when {
                                             chronological -> (21.6f * scale).dp
