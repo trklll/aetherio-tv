@@ -35,7 +35,7 @@ class SearchRecommendationsViewModel @Inject constructor(
         val recommendations = tmdbMetadataService.fetchMoreLikeThis(tmdbId, type, language)
             .filterNot { it.id == title.id || (title.imdbId != null && it.imdbId == title.imdbId) }
         val filtered = if (profile.isKids) {
-            kidsContentGate.filterPreviews(recommendations, language)
+            kidsContentGate.filterPreviews(recommendations)
         } else {
             recommendations
         }

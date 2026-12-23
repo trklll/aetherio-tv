@@ -4,6 +4,8 @@ import java.util.Locale
 
 /** Country-specific TMDB certifications suitable for viewers aged 10 and younger. */
 object KidsContentRatingPolicy {
+    const val DEFAULT_REGION = "MX"
+
     private val permittedCertificationsByRegion = mapOf(
         "AR" to setOf("ATP"),
         "AU" to setOf("G", "PG"),

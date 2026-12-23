@@ -278,6 +278,7 @@ internal fun DetailHeroSynopsis(
         SoftShadowText(
             description, modifier = modifier,
             color = if (focused) Color(0xFF202023) else Color.White.copy(alpha = 0.75f),
+            drawShadow = !focused,
             style = detailTextStyle(15, 20), maxLines = 4, overflow = TextOverflow.Ellipsis
         )
         return

@@ -234,22 +234,29 @@ internal fun HeroContentSection(
                     }
                     .then(titleFade),
                 synopsis = { description ->
+                    val shape = RoundedCornerShape(layout.dp(16))
+                    val focusModifier = if (canReadMore) {
+                        Modifier.bigPictureRailFocusTarget(synopsisFocus)
+                            .onFocusChanged {
+                                synopsisFocused = it.isFocused
+                                if (it.isFocused) onHeroActionFocused()
+                            }
+                            .focusProperties { down = playButtonFocusRequester }
+                    } else {
+                        Modifier
+                    }
                     DetailHeroSynopsis(
                         description = description,
                         focused = synopsisFocused,
-                        modifier = if (canReadMore) {
-                    Modifier.bigPictureRailFocusTarget(synopsisFocus).onFocusChanged {
-                                synopsisFocused = it.isFocused
-                                if (it.isFocused) onHeroActionFocused()
-                            }.focusProperties { down = playButtonFocusRequester }
-                                .background(
-                                    if (synopsisFocused) Color.White else Color.Transparent,
-                                    RoundedCornerShape(layout.dp(16))
-                                )
-                                .clip(RoundedCornerShape(layout.dp(16)))
-                                .clickable(role = Role.Button, onClick = { onShowFullDescription(synopsisFocus) })
-                                .padding(horizontal = layout.dp(10), vertical = layout.dp(6))
-                        } else Modifier
+                        modifier = focusModifier.background(
+                            if (synopsisFocused) Color.White else DetailDescriptionTint, shape
+                        ).clip(shape)
+                            .then(
+                                if (canReadMore) {
+                                    Modifier.clickable(role = Role.Button) { onShowFullDescription(synopsisFocus) }
+                                } else Modifier
+                            )
+                            .padding(horizontal = layout.dp(12), vertical = layout.dp(6))
                     )
                 },
                 ratings = {

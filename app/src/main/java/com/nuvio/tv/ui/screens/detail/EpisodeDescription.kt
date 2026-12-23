@@ -69,6 +69,8 @@ import kotlinx.coroutines.Job
 import java.util.Locale
 import kotlin.math.ceil
 
+internal val DetailDescriptionTint = Color.White.copy(alpha = 0.10f)
+
 private val episodeSecondary = Color.White.copy(alpha = 0.62f)
 
 @Composable
@@ -86,10 +88,11 @@ internal fun EpisodeDescriptionCard(
     val layout = currentBigPictureDetailLayout()
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) layout.episodeCardFocusScale else 1f, label = "episodeDescriptionScale")
-    val backgroundAlpha by animateFloatAsState(
-        if (focused) 0.20f else if (thumbnailFocused) 0.10f else 0f,
-        label = "episodeDescriptionTint"
-    )
+    val background = when {
+        focused -> Color.White
+        thumbnailFocused -> DetailDescriptionTint
+        else -> Color.Transparent
+    }
     val shape = RoundedCornerShape(layout.dp(16))
     val thumbnailFocusOverhang = layout.episodeCardHeight * ((layout.episodeCardFocusScale - 1f) / 2f)
     LightweightCard(
@@ -123,7 +126,9 @@ internal fun EpisodeDescriptionCard(
                 down = downRequester ?: FocusRequester.Cancel
             }
     ) {
-        EpisodeDescriptionContent(episode, ageRating, Modifier.background(Color.White.copy(alpha = backgroundAlpha), shape))
+        EpisodeDescriptionContent(
+            episode, ageRating, Modifier.background(background, shape), highlighted = focused
+        )
     }
 }
 

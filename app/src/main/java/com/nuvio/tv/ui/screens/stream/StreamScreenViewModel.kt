@@ -534,8 +534,7 @@ class StreamScreenViewModel @Inject constructor(
                 val ratedContentId = contentId ?: videoId
                 val allowed = kidsContentGate.isAllowed(
                     contentId = ratedContentId,
-                    contentType = contentType,
-                    language = tmdbSettingsDataStore.settings.first().language
+                    contentType = contentType
                 )
                 val profileIsUnchanged = profileManager.activeProfileId.value == profileIdAtGate
                 val savedKidsProfileIsActive = !playbackProfileIsKids || activeProfileIsKids ||

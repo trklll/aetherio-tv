@@ -61,12 +61,10 @@ internal fun HomeViewModel.createShuffleHomeState(): StateFlow<HomeUiState> {
             state.copy(kidsProfileEnabled = false)
         } else {
             val safeCurrent = filterKidsContinueWatchingItems(
-                state.continueWatchingItems,
-                displayProfile.language
+                state.continueWatchingItems
             )
             val safeUpcoming = filterKidsContinueWatchingItems(
-                state.upcomingItems,
-                displayProfile.language
+                state.upcomingItems
             )
             val localRows = _kidsHomeCatalogRows.value.takeIf {
                 kidsHomeCatalogLanguage == displayProfile.language
@@ -79,7 +77,7 @@ internal fun HomeViewModel.createShuffleHomeState(): StateFlow<HomeUiState> {
             )
         }
         val safeCards = if (displayProfile.enabled) {
-            filterKidsContinueWatchingItems(cards, displayProfile.language)
+            filterKidsContinueWatchingItems(cards)
                 .filterIsInstance<ContinueWatchingItem.NextUp>()
         } else cards
         val currentProfile = profileManager.profiles.value.firstOrNull { it.id == displayProfile.profileId }
@@ -108,14 +106,13 @@ internal fun HomeViewModel.createShuffleHomeState(): StateFlow<HomeUiState> {
 }
 
 private suspend fun HomeViewModel.filterKidsContinueWatchingItems(
-    items: List<ContinueWatchingItem>,
-    language: String
+    items: List<ContinueWatchingItem>
 ): List<ContinueWatchingItem> = coroutineScope {
     val semaphore = Semaphore(4)
     items.map { item ->
         async {
             semaphore.withPermit {
-                item.takeIf { kidsContentGate.isAllowed(it.contentId(), it.contentType(), language = language) }
+                item.takeIf { kidsContentGate.isAllowed(it.contentId(), it.contentType() }
             }
         }
     }.awaitAll().filterNotNull()

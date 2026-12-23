@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.tmdb
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,14 +62,28 @@ class HomeTmdbCatalogRepositoryTest {
     }
 
     @Test
-    fun `kids rows keep eighteen distinct categories and exact local certification`() {
-        val rows = HomeTmdbCatalogRepository.buildKidsRails("US") { "Kids category $it" }
+    fun `kids rows use Mexican certification and exclude unsuitable genres`() {
+        val rows = HomeTmdbCatalogRepository.buildKidsRails { "Kids category $it" }
 
-        assertEquals(18, rows.size)
-        assertEquals(18, rows.map { it.id }.distinct().size)
+        assertEquals(15, rows.size)
+        assertEquals(rows.size, rows.map { it.id }.distinct().size)
         assertTrue(rows.all { it.id.startsWith("kids.") })
-        assertTrue(rows.all { it.params.certificationCountry == "US" })
-        assertTrue(rows.filter { it.itemType == "movie" }.all { it.params.certificationLte == "G" })
-        assertTrue(rows.filterNot { it.itemType == "movie" }.all { it.params.certificationLte == "TV-G" })
+        assertTrue(rows.all { it.params.region == "MX" && it.params.certificationCountry == "MX" })
+        assertTrue(rows.all { it.params.certificationLte == "A" })
+        assertTrue(rows.all { row ->
+            row.params.withoutGenres.orEmpty().split(',').containsAll(listOf("18", "80", "99", "10763", "10767"))
+        })
+    }
+
+    @Test
+    fun `kids home requires a child oriented genre and rejects excluded genre combinations`() {
+        assertTrue(isKidsHomeTitle(listOf(16, 35)))
+        assertTrue(isKidsHomeTitle(listOf(10751, 12)))
+        assertTrue(isKidsHomeTitle(listOf(10762)))
+        assertFalse(isKidsHomeTitle(null))
+        assertFalse(isKidsHomeTitle(listOf(35, 12)))
+        for (genre in listOf(18, 80, 99, 10763, 10764, 10767)) {
+            assertFalse(isKidsHomeTitle(listOf(10751, genre)))
+        }
     }
 }

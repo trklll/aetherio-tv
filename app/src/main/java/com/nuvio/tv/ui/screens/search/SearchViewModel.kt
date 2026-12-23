@@ -909,7 +909,7 @@ class SearchViewModel @Inject constructor(
             } ?: emptyList()
         }
         val language = tmdbSettingsDataStore.settings.first().language
-        val allowed = kidsContentGate.filterPreviews(items, language)
+        val allowed = kidsContentGate.filterPreviews(items)
         return allowed.takeIf {
             profileManager.activeProfileId.value == profileId &&
                 profileManager.profiles.value.firstOrNull { profile -> profile.id == profileId }?.isKids == true &&

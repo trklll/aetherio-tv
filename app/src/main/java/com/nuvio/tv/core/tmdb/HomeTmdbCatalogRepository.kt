@@ -36,6 +36,14 @@ private const val STARTER_ADDON_ID = "aetherio-starter"
 private const val STARTER_ADDON_NAME = "Aetherio"
 private const val STARTER_ADDON_BASE_URL = "https://trkll.aetherio.workers.dev/"
 
+// TMDB genres: Animation, Family, Kids. Exclude Crime, Documentary, Drama, News, Reality, and Talk.
+private val kidsHomeGenres = setOf(16, 10751, 10762)
+private val excludedKidsHomeGenres = setOf(80, 99, 18, 10763, 10764, 10767)
+
+internal fun isKidsHomeTitle(genreIds: List<Int>?): Boolean =
+    genreIds != null && genreIds.any { it in kidsHomeGenres } &&
+        genreIds.none { it in excludedKidsHomeGenres }
+
 internal enum class HomeTmdbEndpoint {
     POPULAR,
     TRENDING,
@@ -46,6 +54,7 @@ internal data class HomeTmdbDiscoverParams(
     val sortBy: String = "popularity.desc",
     val voteCountGte: Int? = null,
     val withGenres: String? = null,
+    val withoutGenres: String? = null,
     val withOriginalLanguage: String? = null,
     val releaseDateGte: String? = null,
     val releaseDateLte: String? = null,
@@ -87,19 +96,17 @@ class HomeTmdbCatalogRepository @Inject constructor(
     suspend fun loadStarterRows(): List<CatalogRow> = fetchRows(STARTER_RAILS)
 
     suspend fun loadKidsRows(language: String): List<CatalogRow> {
-        val region = KidsContentRatingPolicy.regionForLanguage(language) ?: return emptyList()
-        if (KidsContentRatingPolicy.highestPermittedCertification(region) == null) return emptyList()
         return fetchRows(
-            buildKidsRails(region) { context.getString(it) },
+            buildKidsRails { context.getString(it) },
             language,
-            kidsRegion = region
+            kidsOnly = true
         )
     }
 
     private suspend fun fetchRows(
         definitions: List<HomeTmdbRailDefinition>,
         language: String = HOME_LANGUAGE,
-        kidsRegion: String? = null
+        kidsOnly: Boolean = false
     ): List<CatalogRow> {
         val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
         val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
@@ -109,7 +116,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
             val semaphore = Semaphore(4)
             definitions.map { definition ->
                 async {
-                    semaphore.withPermit { fetchRow(definition, homePosterPattern, language, kidsRegion) }
+                    semaphore.withPermit { fetchRow(definition, homePosterPattern, language, kidsOnly) }
                 }
             }.awaitAll().filterNotNull()
         }
@@ -119,7 +126,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
         definition: HomeTmdbRailDefinition,
         posterPattern: String,
         language: String,
-        kidsRegion: String?
+        kidsOnly: Boolean
     ): CatalogRow? {
         val variants = listOf(definition.params) + definition.fallbacks
         for (params in variants) {
@@ -135,6 +142,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
             val seen = mutableSetOf<String>()
             val candidates = response.body()?.results.orEmpty()
                 .asSequence()
+                .filter { !kidsOnly || isKidsHomeTitle(it.genreIds) }
                 .filterNot { definition.excludeChinese && it.originalLanguage.orEmpty().lowercase().startsWith("zh") }
                 .filterNot {
                     definition.excludeJapaneseAnime &&
@@ -144,14 +152,14 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 .mapNotNull { it.toTmdbPreview(definition.itemType, requireArtwork = true) }
                 .filter { seen.add("${it.apiType}:${it.id}") }
                 .toList()
-            val safeCandidates = if (kidsRegion == null) candidates else {
-                kidsContentGate.filterPreviews(candidates, language)
+            val safeCandidates = if (!kidsOnly) candidates else {
+                kidsContentGate.filterPreviews(candidates)
             }
             val artworkPattern = posterPattern.takeUnless {
                 definition.type == "anime" && SharedSpatialPosters.ownsPattern(it)
             }.orEmpty()
             val items = safeCandidates.take(HOME_ROW_LIMIT).withCustomPosterUrls(artworkPattern)
-            if (items.isNotEmpty() || kidsRegion != null) {
+            if (items.isNotEmpty() || kidsOnly) {
                 return CatalogRow(
                     addonId = STARTER_ADDON_ID,
                     addonName = STARTER_ADDON_NAME,
@@ -167,7 +175,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 )
             }
         }
-        if (kidsRegion == null) return null
+        if (!kidsOnly) return null
         return CatalogRow(
             addonId = STARTER_ADDON_ID,
             addonName = STARTER_ADDON_NAME,
@@ -212,6 +220,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                     releaseDateLte = params.releaseDateLte,
                     voteCountGte = params.voteCountGte,
                     withGenres = params.withGenres,
+                    withoutGenres = params.withoutGenres,
                     releaseDateGte = params.releaseDateGte,
                     withOriginalLanguage = params.withOriginalLanguage,
                     watchRegion = params.watchRegion,
@@ -234,6 +243,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                     firstAirDateLte = params.firstAirDateLte,
                     voteCountGte = params.voteCountGte,
                     withGenres = params.withGenres,
+                    withoutGenres = params.withoutGenres,
                     firstAirDateGte = params.firstAirDateGte,
                     withOriginalLanguage = params.withOriginalLanguage,
                     watchRegion = params.watchRegion,
@@ -253,10 +263,8 @@ class HomeTmdbCatalogRepository @Inject constructor(
         internal val CURATED_RAILS = buildCuratedRails()
         internal val ANIME_RAILS = buildAnimeRails()
 
-        internal fun buildKidsRails(
-            region: String,
-            title: (Int) -> String
-        ): List<HomeTmdbRailDefinition> {
+        internal fun buildKidsRails(title: (Int) -> String): List<HomeTmdbRailDefinition> {
+            val region = KidsContentRatingPolicy.DEFAULT_REGION
             val today = LocalDate.now()
             fun params(
                 genreIds: String? = null,
@@ -269,11 +277,14 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 runtimeLte: Int? = null
             ) = HomeTmdbDiscoverParams(
                 sortBy = sortBy,
-                withGenres = genreIds,
+                withGenres = genreIds ?: kidsHomeGenres
+                    .filterNot { it == 10762 && type == "movie" }.joinToString("|"),
+                withoutGenres = excludedKidsHomeGenres.joinToString(","),
                 withOriginalLanguage = originalLanguage,
                 releaseDateGte = releaseDateGte,
                 releaseDateLte = releaseDateLte,
                 firstAirDateGte = firstAirDateGte,
+                region = region,
                 certificationCountry = region,
                 certificationLte = KidsContentRatingPolicy.highestPermittedCertification(region, movie = type == "movie"),
                 runtimeLte = runtimeLte,
@@ -309,16 +320,13 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 rail("animated_series", title(R.string.kids_home_animated_series), "series", genreIds = "16"),
                 rail("animated_movies", title(R.string.kids_home_animated_movies), "movie", genreIds = "16"),
                 rail("anime", title(R.string.kids_home_anime), "anime", genreIds = "16", originalLanguage = "ja"),
-                rail("comedy", title(R.string.kids_home_comedy), "series", genreIds = "35"),
-                rail("adventure", title(R.string.kids_home_adventure), "movie", genreIds = "12"),
-                rail("fantasy", title(R.string.kids_home_fantasy), "series", genreIds = "10765"),
-                rail("mystery", title(R.string.kids_home_mystery), "series", genreIds = "9648"),
-                rail("friendship", title(R.string.kids_home_friendship), "movie", genreIds = "10751|18"),
-                rail("nature", title(R.string.kids_home_nature), "series", genreIds = "99"),
-                rail("science", title(R.string.kids_home_science), "movie", genreIds = "878"),
-                rail("sports", title(R.string.kids_home_sports), "movie", genreIds = "12|18"),
+                rail("comedy", title(R.string.kids_home_comedy), "series", genreIds = "35,10751"),
+                rail("adventure", title(R.string.kids_home_adventure), "movie", genreIds = "12,10751"),
+                rail("fantasy", title(R.string.kids_home_fantasy), "series", genreIds = "10765,10751"),
+                rail("mystery", title(R.string.kids_home_mystery), "series", genreIds = "9648,10751"),
+                rail("science", title(R.string.kids_home_science), "movie", genreIds = "878,10751"),
                 rail("short", title(R.string.kids_home_short), "movie", runtimeLte = 100),
-                rail("family_series", title(R.string.kids_home_family_series), "series", genreIds = "10751|35"),
+                rail("family_series", title(R.string.kids_home_family_series), "series", genreIds = "10751"),
                 rail("classics", title(R.string.kids_home_classics), "movie", sortBy = "vote_average.desc", releaseDateLte = today.minusYears(5).toString())
             )
         }

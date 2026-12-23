@@ -2,7 +2,6 @@ package com.nuvio.tv.ui.screens.home
 
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
-import com.nuvio.tv.core.profile.KidsContentRatingPolicy
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.core.util.filterReleasedItems
@@ -80,14 +79,7 @@ internal fun HomeViewModel.observeKidsHomeProfilePipeline() {
                     )
                 }
 
-                val region = KidsContentRatingPolicy.regionForLanguage(config.language)
-                val hasLocalRatingPolicy = region != null &&
-                    KidsContentRatingPolicy.highestPermittedCertification(region) != null
-                val rows = if (hasLocalRatingPolicy) {
-                    homeTmdbCatalogRepository.loadKidsRows(config.language)
-                } else {
-                    emptyList()
-                }
+                val rows = homeTmdbCatalogRepository.loadKidsRows(config.language)
 
                 if (profileManager.activeProfileId.value != config.profileId ||
                     profileManager.activeProfile?.isKids != true ||
@@ -101,7 +93,6 @@ internal fun HomeViewModel.observeKidsHomeProfilePipeline() {
                 applyKidsHomeCatalogRowsPipeline(
                     rows = rows,
                     error = when {
-                        !hasLocalRatingPolicy -> appContext.getString(R.string.kids_profile_local_rating_unavailable)
                         rows.none { it.items.isNotEmpty() } -> appContext.getString(R.string.kids_profile_no_content)
                         else -> null
                     }

@@ -1216,8 +1216,8 @@ class MetaDetailsViewModel @Inject constructor(
 
     private suspend fun isAllowedForProfile(meta: Meta, profile: DetailProfileContext): Boolean {
         val allowed = !profile.isKids ||
-            kidsContentGate.isAllowed(meta.id, meta.apiType, meta.imdbId, profile.language) ||
-            kidsContentGate.isAllowed(itemId, itemType, meta.imdbId, profile.language)
+            kidsContentGate.isAllowed(meta.id, meta.apiType, meta.imdbId) ||
+            kidsContentGate.isAllowed(itemId, itemType, meta.imdbId)
         return allowed && isCurrentDetailProfile(profile)
     }
 
@@ -1584,7 +1584,7 @@ class MetaDetailsViewModel @Inject constructor(
             }
 
             val safeRecommendations = if (profile.isKids) {
-                kidsContentGate.filterPreviews(rawRecommendations, profile.language)
+                kidsContentGate.filterPreviews(rawRecommendations)
             } else {
                 rawRecommendations
             }
@@ -1658,7 +1658,7 @@ class MetaDetailsViewModel @Inject constructor(
             val collectionPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
             val collectionEnabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
             val safeCollectionItems = if (profile.isKids) {
-                kidsContentGate.filterPreviews(collection.items, profile.language)
+                kidsContentGate.filterPreviews(collection.items)
             } else {
                 collection.items
             }

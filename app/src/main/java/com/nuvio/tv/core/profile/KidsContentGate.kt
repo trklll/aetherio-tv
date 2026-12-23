@@ -2,13 +2,11 @@ package com.nuvio.tv.core.profile
 
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbService
-import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import com.nuvio.tv.domain.model.MetaPreview
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
@@ -18,8 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 @Singleton
 class KidsContentGate @Inject constructor(
     private val tmdbService: TmdbService,
-    private val tmdbMetadataService: TmdbMetadataService,
-    private val tmdbSettingsDataStore: TmdbSettingsDataStore
+    private val tmdbMetadataService: TmdbMetadataService
 ) {
     private data class CacheEntry(val allowed: Boolean, val expiresAtMs: Long)
 
@@ -28,12 +25,10 @@ class KidsContentGate @Inject constructor(
     suspend fun isAllowed(
         contentId: String,
         contentType: String,
-        imdbId: String? = null,
-        language: String? = null
+        imdbId: String? = null
     ): Boolean {
         if (contentId.isBlank()) return false
-        val ratingLanguage = language ?: tmdbSettingsDataStore.settings.first().language
-        val region = KidsContentRatingPolicy.regionForLanguage(ratingLanguage) ?: return false
+        val region = KidsContentRatingPolicy.DEFAULT_REGION
         val tmdbType = tmdbType(contentType) ?: return false
         if (KidsContentRatingPolicy.highestPermittedCertification(region, movie = tmdbType == "movie") == null) return false
         val tmdbId = tmdbIdFrom(contentId) ?: try {
@@ -63,14 +58,13 @@ class KidsContentGate @Inject constructor(
 
     suspend fun filterPreviews(
         items: List<MetaPreview>,
-        language: String? = null,
         concurrency: Int = DEFAULT_FILTER_CONCURRENCY
     ): List<MetaPreview> = coroutineScope {
         val semaphore = Semaphore(concurrency.coerceAtLeast(1))
         items.map { item ->
             async {
                 semaphore.withPermit {
-                    item.takeIf { isAllowed(it.id, it.apiType, it.imdbId, language) }
+                    item.takeIf { isAllowed(it.id, it.apiType, it.imdbId) }
                 }
             }
         }.awaitAll().filterNotNull()
