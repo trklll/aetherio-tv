@@ -15,6 +15,7 @@ import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbMovieCollection
 import com.nuvio.tv.core.tmdb.TmdbService
+import com.nuvio.tv.core.tmdb.tmdbContentTypeFromApiType
 import com.nuvio.tv.data.local.DetailCustomization
 import com.nuvio.tv.data.local.DetailCustomizationStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
