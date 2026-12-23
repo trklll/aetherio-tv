@@ -1379,7 +1379,7 @@ class MetaDetailsViewModel @Inject constructor(
             }
 
             suspend fun fetchTmdbRecommendations(): List<MetaPreview> {
-                val tmdbContentType = resolveTmdbContentType(meta) ?: return emptyList()
+                val tmdbContentType = detailMetadataLoader.resolveTmdbContentType(itemType, meta) ?: return emptyList()
                 val tmdbLookupType = tmdbContentType.toApiString()
                 val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
                     ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
