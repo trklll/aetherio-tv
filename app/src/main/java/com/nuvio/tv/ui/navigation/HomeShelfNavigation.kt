@@ -354,11 +354,11 @@ internal fun HomeShelfPage(
             .graphicsLayer {
                 clip = expansion.value < 1f
                 shape = RoundedCornerShape(14.dp * (1f - expansion.value))
-            }.background(Color.Black)
+            }.background(shelfBackground)
         ) {
-            if (!artworkReady) {
-                ShelfArtwork(selected.backdrop, Modifier.fillMaxSize()) { navigation.markPageReady(session, index) }
-            }
+            // Keep this image under the live page: the native backdrop can change
+            // requests while metadata arrives, even after its first successful load.
+            ShelfArtwork(selected.backdrop, Modifier.fillMaxSize()) { navigation.markPageReady(session, index) }
             Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})) {
                 content()
             }
