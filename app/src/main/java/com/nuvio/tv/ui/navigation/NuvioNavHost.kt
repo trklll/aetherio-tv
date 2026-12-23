@@ -439,7 +439,6 @@ private fun PlaybackNavGraph(
             }
             val shelfIndex = backStackEntry.shelfIndex
             var expanded by rememberSaveable { mutableStateOf(shelf == null) }
-            var shelfArtworkReady by remember(backStackEntry) { mutableStateOf(false) }
             val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
             var mounted by rememberSaveable(backStackEntry.id) { mutableStateOf(shelf == null || expanded) }
             LaunchedEffect(lifecycleState, expanded) {
@@ -459,7 +458,13 @@ private fun PlaybackNavGraph(
                         heroBackdropUrl = heroBackdropUrl,
                         fromHomeShelf = shelf != null,
                         shelfBrowsing = shelf != null && !expanded,
-                        onShelfArtworkReady = { if (shelf != null) shelfArtworkReady = true },
+                        onShelfArtworkResolved = { backdrop ->
+                            if (shelf != null) {
+                                if (backdrop == null) shelf.resolvedBackdrops.remove(shelfIndex)
+                                else shelf.resolvedBackdrops[shelfIndex] = backdrop
+                                homeShelfNavigation.markPageReady(shelf, shelfIndex)
+                            }
+                        },
                         sourcePlatform = com.nuvio.tv.domain.model.StreamingPlatform.entries.firstOrNull {
                             it.id == detailArgs?.getString("platformId")
                         },
@@ -603,14 +608,12 @@ private fun PlaybackNavGraph(
                     session = shelf,
                     index = shelfIndex,
                     expanded = expanded,
-                    artworkReady = shelfArtworkReady,
-                    settled = !outgoing && lifecycleState == Lifecycle.State.RESUMED,
+                    showLiveDetail = showDetail,
                     visibleNeighborSide = when {
                         outgoing -> -shelf.stepDirection
                         lifecycleState != Lifecycle.State.RESUMED -> shelf.stepDirection
                         else -> 0
                     },
-                    navigation = homeShelfNavigation,
                     onExpand = { expanded = true },
                     onStep = { step -> pendingStep = step },
                     content = { if (showDetail) detail() }

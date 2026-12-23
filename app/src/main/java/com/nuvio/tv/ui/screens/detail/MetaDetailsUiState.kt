@@ -27,6 +27,7 @@ enum class CommentsMode {
 }
 
 data class MetaDetailsUiState(
+    val backdropResolved: Boolean = false,
     val isLoading: Boolean = true,
     val meta: Meta? = null,
     val animeCast: List<MetaCastMember>? = null,

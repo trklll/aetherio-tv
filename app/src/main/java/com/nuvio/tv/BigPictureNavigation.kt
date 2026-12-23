@@ -438,14 +438,14 @@ private fun BigPictureRail(
     }
 
     val pillHeight = 55.dp * scale
-    val railWidth = 360.dp * scale
-    val padding = 16.dp * scale
-    val profileHeight = 92.dp * scale
+    val railWidth = 304.dp * scale
+    val padding = 13.dp * scale
+    val profileHeight = 70.dp * scale
     val gap = 7.dp * scale
-    val itemHeight = 69.dp * scale
+    val itemHeight = 58.dp * scale
     val platformItemHeight = itemHeight
     val platformGap = gap
-    val platformSectionHeight = 40.dp * scale
+    val platformSectionHeight = 34.dp * scale
     val firstPlatform = items.indexOfFirst { it.platform != null }.let { if (it < 0) items.size else it }
     val hasPlatformItems = firstPlatform < items.size
     val expandedHeight = (padding * 2 + profileHeight + (itemHeight + gap) * firstPlatform +
@@ -607,7 +607,7 @@ private fun BigPictureRail(
                                         Box(Modifier.size(46.dp * scale), contentAlignment = Alignment.Center) {
                                             RailIcon(item, scale, tint)
                                         }
-                                        RailText(item.label, 23f, scale, if (highlighted) FontWeight.SemiBold else FontWeight.Medium, tint, Modifier.padding(start = 5.dp * scale))
+                                        RailText(item.label, 20f, scale, if (highlighted) FontWeight.SemiBold else FontWeight.Medium, tint, Modifier.padding(start = 5.dp * scale))
                                     }
                                     if (index != items.lastIndex) {
                                         Spacer(Modifier.height(if (item.platform == null) gap else platformGap))
@@ -664,7 +664,7 @@ private fun RailProfile(
                 onFocused(it.isFocused)
             }
             .semantics { contentDescription = switchProfileLabel }
-            .then(if (focused) Modifier.background(RailWhite, CircleShape) else Modifier)
+            .background(if (focused) Color.White.copy(alpha = 0.12f) else Color.Transparent, CircleShape)
             .clickable(
                 enabled = expanded,
                 interactionSource = remember { MutableInteractionSource() },
@@ -685,10 +685,10 @@ private fun RailProfile(
             if (avatar != null) AsyncImage(avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         RailText(
-            profileName, 22f, scale, FontWeight.Medium, if (focused) Color.Black else Color.White.copy(alpha = 0.78f),
+            profileName, 19f, scale, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.78f),
             Modifier.weight(1f).padding(start = 11.dp * scale, end = 4.dp * scale)
         )
-        RailText(time, 21f, scale, FontWeight.Medium, if (focused) Color.DarkGray else Color.White.copy(alpha = 0.48f))
+        RailText(time, 18f, scale, FontWeight.Medium, Color.White.copy(alpha = 0.48f))
     }
 }
 

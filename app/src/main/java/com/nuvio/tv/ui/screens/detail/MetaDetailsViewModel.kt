@@ -154,8 +154,8 @@ class MetaDetailsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MetaDetailsUiState())
 
     private val customizationKey = detailCustomizationStore.mediaKey(itemType, itemId)
-    internal val detailCustomization = detailCustomizationStore.observe(customizationKey)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, DetailCustomization())
+    internal val detailCustomization: StateFlow<DetailCustomization?> = detailCustomizationStore.observe(customizationKey)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     internal fun rateDetail(steps: Int) {
         val profileId = profileManager.activeProfileId.value
@@ -1109,6 +1109,7 @@ class MetaDetailsViewModel @Inject constructor(
             }
             it.copy(
                 isLoading = false,
+                backdropResolved = false,
                 meta = meta,
                 animeCast = if (isAnime) emptyList() else null,
                 seasons = seasons,
@@ -1162,10 +1163,20 @@ class MetaDetailsViewModel @Inject constructor(
             loadTmdbLogo(meta)
         }
 
-        val enriched = if (isServerItem) meta else enrichMeta(meta, isAnime)
+        val enriched = try {
+            if (isServerItem) meta else enrichMeta(meta, isAnime)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to enrich details for ${meta.id}", error)
+            meta
+        }
         if (enriched != meta) {
             applyEnrichedMeta(meta, enriched)
         } else if (_uiState.value.meta?.id == meta.id) {
+            _uiState.update { state ->
+                if (state.meta?.id == meta.id) state.copy(backdropResolved = true) else state
+            }
             startMetaSecondaryLoads(meta)
         }
 
@@ -1264,6 +1275,7 @@ class MetaDetailsViewModel @Inject constructor(
             )
             state.copy(
                 meta = updatedMeta,
+                backdropResolved = true,
                 episodesForSeason = getEpisodesForSeason(updatedMeta, state.selectedSeason),
                 shouldShowCommentsSection = traktCommentsEnabled && traktAuthenticated && supportsComments(updatedMeta)
             )

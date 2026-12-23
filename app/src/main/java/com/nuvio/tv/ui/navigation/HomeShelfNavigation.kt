@@ -3,7 +3,6 @@ package com.nuvio.tv.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -139,6 +139,7 @@ internal data class HomeShelfReturn(val rowKey: String, val cardKey: String)
 
 internal class HomeShelfSession(val id: Int, val sourceRoute: String, val selection: HomeShelfSelection) {
     var stepDirection = 0
+    val resolvedBackdrops = mutableStateMapOf<Int, String>()
 }
 
 internal fun wrappedShelfIndex(index: Int, step: Int, count: Int): Int? =
@@ -243,43 +244,38 @@ private fun Modifier.shelfFrame(frame: (Float, Float) -> Rect): Modifier = layou
 }
 
 @Composable
-private fun rememberShelfTint(card: HomeShelfCard): Color {
-    // Prefer colors already sampled as cards were focused or decoded.
-    return DetailEntryArtwork.color(card.backdrop) ?: DetailEntryArtwork.color(card.artwork) ?: shelfBackground
-}
+private fun shelfTint(card: HomeShelfCard, resolvedBackdrop: String? = null): Color =
+    DetailEntryArtwork.color(resolvedBackdrop) ?: DetailEntryArtwork.color(card.backdrop)
+        ?: DetailEntryArtwork.color(card.artwork) ?: shelfBackground
 
 @Composable
 private fun ShelfArtwork(
     url: String?,
     modifier: Modifier = Modifier,
-    poster: Boolean = false,
-    onReady: () -> Unit = {}
 ) {
+    if (url == null) return
     val context = LocalContext.current
-    val request = remember(context, url, poster) {
-        ImageRequest.Builder(context).data(url)
-            .apply { if (poster) size(360, 540) else size(960, 540) }
-            .crossfade(false).build()
+    val request = remember(context, url) {
+        ImageRequest.Builder(context).data(url).size(960, 540).crossfade(240).build()
     }
-    AsyncImage(request, null, modifier, onSuccess = { onReady() }, contentScale = ContentScale.Crop)
+    AsyncImage(request, null, modifier, contentScale = ContentScale.Crop)
 }
 
 @Composable
 private fun ShelfNeighbors(
-    cards: List<HomeShelfCard>,
+    session: HomeShelfSession,
     index: Int,
     progress: () -> Float,
     expansion: () -> Float,
     visibleSide: Int = 0
 ) {
+    val cards = session.selection.cards
     for (side in listOf(-1, 1)) {
         if (visibleSide != 0 && side != visibleSide) continue
-        val neighbor = wrappedShelfIndex(index, side, cards.size)?.let(cards::get) ?: continue
-        val tint = rememberShelfTint(neighbor)
-        var ready by remember(neighbor.backdrop) { mutableStateOf(false) }
-        val artAlpha = animateFloatAsState(
-            if (ready) 1f else 0f, tween(220, easing = shelfMotionEasing), label = "Neighbor artwork"
-        )
+        val neighborIndex = wrappedShelfIndex(index, side, cards.size) ?: continue
+        val neighbor = cards[neighborIndex]
+        val backdrop = session.resolvedBackdrops[neighborIndex]
+        val tint = shelfTint(neighbor, backdrop)
         Box(
             Modifier.shelfFrame { width, height ->
                 val reveal = progress()
@@ -289,9 +285,7 @@ private fun ShelfNeighbors(
                 alpha = 0.65f * progress() * (1f - expansion())
             }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint) }
         ) {
-            ShelfArtwork(neighbor.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha.value }) {
-                ready = true
-            }
+            ShelfArtwork(backdrop, Modifier.fillMaxSize())
         }
     }
 }
@@ -301,12 +295,12 @@ internal fun HomeShelfHandoffLayer(navigation: HomeShelfNavigation) {
     val motion = navigation.handoff ?: return
     val cards = motion.session.selection.cards
     val card = cards[motion.index]
-    val tint = rememberDetailArtworkTint(card.backdrop, card.artwork)
+    val backdrop = motion.session.resolvedBackdrops[motion.index].takeUnless { motion.opening }
+    val tint = rememberDetailArtworkTint(backdrop ?: card.backdrop, card.artwork)
     val progress = remember(motion) { Animatable(if (motion.opening) 0f else 1f) }
     val opacity = remember(motion) { Animatable(if (motion.opening) 1f else 0f) }
     var originInWindow by remember(motion) { mutableStateOf(Offset.Zero) }
     var destinationCard by remember(motion) { mutableStateOf(card.frame) }
-    var backdropReady by remember(motion) { mutableStateOf(false) }
     var mounted by remember(motion) { mutableStateOf(!motion.opening) }
     var reversing by remember(motion) { mutableStateOf(false) }
 
@@ -334,16 +328,12 @@ internal fun HomeShelfHandoffLayer(navigation: HomeShelfNavigation) {
         navigation.finish(motion)
     }
 
-    val backdropMix = remember(motion) { Animatable(0f) }
-    LaunchedEffect(backdropReady) {
-        if (backdropReady) withShelfMotion { backdropMix.animateTo(1f, tween(190, easing = shelfMotionEasing)) }
-    }
     val neighborsReveal = { ((progress.value - 0.71f) / 0.29f).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { originInWindow = it.positionInWindow() }
         .graphicsLayer { alpha = opacity.value }) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value }
             .background(shelfBackground))
-        ShelfNeighbors(cards, motion.index, progress = neighborsReveal, expansion = { 0f })
+        ShelfNeighbors(motion.session, motion.index, progress = neighborsReveal, expansion = { 0f })
         Box(
             Modifier.shelfFrame { width, height ->
                 val panel = panelFrame(width, height)
@@ -354,14 +344,7 @@ internal fun HomeShelfHandoffLayer(navigation: HomeShelfNavigation) {
                 if (destinationCard == null) alpha = progress.value
             }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint.value) }
         ) {
-            if (!motion.opening) ShelfArtwork(card.artwork, Modifier.fillMaxSize(), poster = true)
-            ShelfArtwork(
-                card.backdrop,
-                Modifier.fillMaxSize().graphicsLayer {
-                    alpha = backdropMix.value * ((progress.value - 0.62f) / 0.38f).coerceIn(0f, 1f)
-                },
-                onReady = { backdropReady = true }
-            )
+            ShelfArtwork(backdrop, Modifier.fillMaxSize())
         }
     }
 }
@@ -371,22 +354,17 @@ internal fun HomeShelfPage(
     session: HomeShelfSession,
     index: Int,
     expanded: Boolean,
-    artworkReady: Boolean,
     visibleNeighborSide: Int,
-    settled: Boolean,
-    navigation: HomeShelfNavigation,
+    showLiveDetail: Boolean,
     onExpand: () -> Unit,
     onStep: (Int) -> Unit,
     content: @Composable () -> Unit
 ) {
     val cards = session.selection.cards
     val selected = cards[index]
-    val tint = if (settled) rememberDetailArtworkTint(selected.backdrop, selected.artwork).value
-        else rememberShelfTint(selected)
-    var seedReady by remember(selected.backdrop) { mutableStateOf(false) }
-    val seedAlpha = animateFloatAsState(
-        if (seedReady) 1f else 0f, tween(240, easing = shelfMotionEasing), label = "Selected shelf artwork"
-    )
+    val backdrop = session.resolvedBackdrops[index]
+    val tint = if (showLiveDetail) rememberDetailArtworkTint(backdrop ?: selected.backdrop, selected.artwork).value
+        else shelfTint(selected, backdrop)
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
     val focus = remember { FocusRequester() }
     val openRail = LocalBigPictureOpenRail.current
@@ -398,13 +376,9 @@ internal fun HomeShelfPage(
             expansion.animateTo(if (expanded) 1f else 0f, tween(420, easing = shelfMotionEasing))
         }
     }
-    LaunchedEffect(artworkReady) {
-        if (artworkReady) navigation.markPageReady(session, index)
-    }
-
     Box(Modifier.fillMaxSize()) {
         ShelfNeighbors(
-            cards, index, progress = { 1f }, expansion = { expansion.value }, visibleSide = visibleNeighborSide
+            session, index, progress = { 1f }, expansion = { expansion.value }, visibleSide = visibleNeighborSide
         )
         Box(Modifier.shelfFrame { width, height -> panelFrame(width, height, expansion.value) }
             .graphicsLayer {
@@ -412,14 +386,7 @@ internal fun HomeShelfPage(
                 shape = RoundedCornerShape(14.dp * (1f - expansion.value))
             }.drawBehind { drawRect(tint) }
         ) {
-            // Keep this image under the live page: the native backdrop can change
-            // requests while metadata arrives, even after its first successful load.
-            ShelfArtwork(selected.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = seedAlpha.value }) {
-                seedReady = true
-            }
-            LaunchedEffect(seedAlpha.value == 1f) {
-                if (seedAlpha.value == 1f) navigation.markPageReady(session, index)
-            }
+            if (!showLiveDetail) ShelfArtwork(backdrop, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})) {
                 content()
             }
