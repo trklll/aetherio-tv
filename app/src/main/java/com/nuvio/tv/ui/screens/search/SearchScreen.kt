@@ -863,6 +863,7 @@ private fun RecentSearches(
                 SearchWideCard(
                     card, scale, 560.dp * scale,
                     modifier = resultModifier(index, card.id, restoreId, first, restoreFocus, onReturn = onReturn),
+                    showWatchedMarker = false,
                     onFocus = onFocus,
                     onOpen = { onOpen(card) }
                 )
@@ -1127,6 +1128,7 @@ private fun SearchWideCard(
     scale: Float,
     width: Dp,
     modifier: Modifier,
+    showWatchedMarker: Boolean = true,
     onFocus: () -> Unit,
     onOpen: () -> Unit
 ) {
@@ -1166,7 +1168,7 @@ private fun SearchWideCard(
                     Icon(Icons.Default.Search, null, Modifier.size(36.dp * scale), tint = Color.White.copy(alpha = 0.72f))
                 }
             }
-            if (card.title?.let { LocalWatchedTitles.current.contains(it) } == true) {
+            if (showWatchedMarker && card.title?.let { LocalWatchedTitles.current.contains(it) } == true) {
                 WatchedMarker(size = 23.dp * scale, iconSize = 14.dp * scale)
             }
             Column(Modifier.weight(1f)) {
