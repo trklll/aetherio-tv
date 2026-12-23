@@ -23,6 +23,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,12 +109,13 @@ fun NuvioNavHost(
     onSwitchProfile: () -> Unit = {}
 ) {
     PlaybackAvailabilityProvider {
+        val prefetch: ShelfBackdropPrefetch = androidx.hilt.navigation.compose.hiltViewModel()
         // The NavController keeps its back stack ViewModels in the store of the owner it is
         // composed under, so use the session store when MainActivity provides one.
         val navViewModelStoreOwner = LocalNavViewModelStoreOwner.current
             ?: checkNotNull(LocalViewModelStoreOwner.current)
         CompositionLocalProvider(LocalViewModelStoreOwner provides navViewModelStoreOwner) {
-            PlaybackNavHost(navController, startDestination, hideBuiltInHeaders, activeProfileAvatarUrl, onSwitchProfile)
+            PlaybackNavHost(navController, startDestination, hideBuiltInHeaders, activeProfileAvatarUrl, onSwitchProfile, prefetch)
         }
     }
 }
@@ -121,7 +126,8 @@ private fun PlaybackNavHost(
     startDestination: String,
     hideBuiltInHeaders: Boolean,
     activeProfileAvatarUrl: String?,
-    onSwitchProfile: () -> Unit
+    onSwitchProfile: () -> Unit,
+    prefetch: ShelfBackdropPrefetch
 ) {
     val shelf = remember(navController) {
         HomeShelfNavigation(
@@ -131,6 +137,30 @@ private fun PlaybackNavHost(
         )
     }
     val entry by navController.currentBackStackEntryAsState()
+    val profileId by prefetch.profileId.collectAsState()
+    val session = shelf.session
+    LaunchedEffect(session, profileId) {
+        val active = session ?: return@LaunchedEffect
+        snapshotFlow { active.focusedIndex to active.stepDirection }.conflate().collect { (index, direction) ->
+            if (index < 0) return@collect
+            // Give the focused page the first network slot, then prepare artwork only.
+            delay(150)
+            for (neighbor in nearbyShelfIndices(index, active.selection.cards.size, direction)) {
+                if (active.focusedIndex != index) break
+                if (active.backdrops[neighbor] != null) continue
+                val backdrop = try {
+                    prefetch.load(active.selection.cards[neighbor])
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                if (backdrop != null && prefetch.profileId.value == profileId && active.focusedIndex != neighbor) {
+                    active.cacheBackdrop(neighbor, backdrop)
+                }
+            }
+        }
+    }
     val reportShelfHandoff = LocalReportShelfHandoff.current
     SideEffect { reportShelfHandoff(shelf.handoff != null) }
     Box(Modifier.fillMaxSize().background(
@@ -449,7 +479,7 @@ private fun PlaybackNavGraph(
                 if (navController.currentBackStackEntry != backStackEntry) return
                 if (expanded) expanded = false else homeShelfNavigation.close(active, shelfIndex)
             }
-            val detail: @Composable () -> Unit = {
+            val detail: @Composable (ShelfBackdrop?) -> Unit = { preparedBackdrop ->
                 DetailChildHost(parentNavController = navController) { childNav ->
                     MetaDetailsScreen(
                         returnFocusSeason = returnFocusSeason,
@@ -458,13 +488,9 @@ private fun PlaybackNavGraph(
                         heroBackdropUrl = heroBackdropUrl,
                         fromHomeShelf = shelf != null,
                         shelfBrowsing = shelf != null && !expanded,
-                        onShelfArtworkResolved = { backdrop ->
-                            if (shelf != null) {
-                                if (backdrop == null) shelf.resolvedBackdrops.remove(shelfIndex)
-                                else shelf.resolvedBackdrops[shelfIndex] = backdrop
-                                homeShelfNavigation.markPageReady(shelf, shelfIndex)
-                            }
-                        },
+                        preparedShelfBackdrop = preparedBackdrop,
+                        onShelfBackdropChanged = { backdrop -> shelf?.cacheBackdrop(shelfIndex, backdrop) },
+                        onShelfPageReady = { if (shelf != null) homeShelfNavigation.markPageReady(shelf, shelfIndex) },
                         sourcePlatform = com.nuvio.tv.domain.model.StreamingPlatform.entries.firstOrNull {
                             it.id == detailArgs?.getString("platformId")
                         },
@@ -582,12 +608,13 @@ private fun PlaybackNavGraph(
                 }
             }
             if (shelf == null) {
-                detail()
+                detail(null)
             } else {
                 val outgoing = navController.currentBackStackEntryAsState().value?.let {
                     it.shelfSessionId == shelf.id && it.id != backStackEntry.id
                 } == true
                 val showDetail = mounted && !outgoing
+                val entryBackdrop = remember(showDetail) { shelf.backdrops[shelfIndex].takeIf { showDetail } }
                 var pendingStep by remember { mutableIntStateOf(0) }
                 LaunchedEffect(pendingStep, lifecycleState, expanded) {
                     if (pendingStep != 0 && !expanded && lifecycleState == Lifecycle.State.RESUMED &&
@@ -598,6 +625,7 @@ private fun PlaybackNavGraph(
                         val nextIndex = wrappedShelfIndex(shelfIndex, step, shelf.selection.cards.size)
                             ?: return@LaunchedEffect
                         shelf.stepDirection = step
+                        shelf.focusedIndex = nextIndex
                         navController.navigate(shelf.selection.cards[nextIndex].route(shelf.id, nextIndex)) {
                             popUpTo(shelf.sourceRoute)
                         }
@@ -608,6 +636,7 @@ private fun PlaybackNavGraph(
                     session = shelf,
                     index = shelfIndex,
                     expanded = expanded,
+                    entryBackdrop = entryBackdrop,
                     showLiveDetail = showDetail,
                     visibleNeighborSide = when {
                         outgoing -> -shelf.stepDirection
@@ -616,7 +645,7 @@ private fun PlaybackNavGraph(
                     },
                     onExpand = { expanded = true },
                     onStep = { step -> pendingStep = step },
-                    content = { if (showDetail) detail() }
+                    content = { if (showDetail) detail(entryBackdrop) }
                 )
             }
         }

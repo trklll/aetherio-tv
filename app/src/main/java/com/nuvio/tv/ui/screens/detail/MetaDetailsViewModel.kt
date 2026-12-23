@@ -8,14 +8,13 @@ import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.profile.KidsContentGate
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.network.NetworkResult
-import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.core.tmdb.AnimeCastRepository
 import com.nuvio.tv.core.tmdb.normalizeSearchTitle
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbMovieCollection
 import com.nuvio.tv.core.tmdb.TmdbService
-import com.nuvio.tv.core.tmdb.tmdbContentTypeFromApiType
 import com.nuvio.tv.data.local.DetailCustomization
 import com.nuvio.tv.data.local.DetailCustomizationStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
@@ -43,7 +42,6 @@ import com.nuvio.tv.domain.model.TraktCommentReview
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.repository.LibraryRepository
-import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import com.nuvio.tv.data.local.WatchedItemsPreferences
 import com.nuvio.tv.data.local.DEFAULT_TRAILER_DELAY_SECONDS
@@ -104,7 +102,7 @@ internal fun shouldContinueTrailerInBackgroundOnBack(
 @HiltViewModel
 class MetaDetailsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val metaRepository: MetaRepository,
+    private val detailMetadataLoader: DetailMetadataLoader,
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
     private val tmdbService: TmdbService,
     private val tmdbMetadataService: TmdbMetadataService,
@@ -140,10 +138,7 @@ class MetaDetailsViewModel @Inject constructor(
     private var observedDetailProfileId = profileManager.activeProfileId.value
     private var observedDetailProfileIsKids = profileManager.activeProfile?.isKids == true
     private var observedDetailProfileLanguage = tmdbSettingsDataStore.settings.value.language
-    private val preferredAddonBaseUrl: String? = preferredAddonBaseUrlForDetail(
-        itemId = itemId,
-        addonBaseUrl = savedStateHandle["addonBaseUrl"]
-    )
+    private val addonBaseUrl: String? = savedStateHandle["addonBaseUrl"]
 
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
     private val shuffleVisit = System.nanoTime()
@@ -854,6 +849,7 @@ class MetaDetailsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isLoading = true,
+                    backdropResolved = false,
                     meta = null,
                     error = null,
                     mdbListRatings = null,
@@ -883,168 +879,17 @@ class MetaDetailsViewModel @Inject constructor(
                 )
             }
 
-            val metaLookupId = resolveMetaLookupId(itemId = itemId, itemType = itemType)
-            // Update effective content ID as early as possible so watch-progress
-            // observers use the canonical (usually IMDB) ID, not the navigation ID.
-            if (metaLookupId != itemId) {
-                _effectiveContentId.value = metaLookupId
-            }
-            // Home and search carry an explicit TMDB identity. Build the
-            // detail from that item, rather than letting an addon replace it.
-            if (itemId.startsWith("tmdb:", ignoreCase = true) && tryApplyTmdbMeta(metaLookupId)) {
-                return@launch
-            }
-            val preferExternal = layoutPreferenceDataStore.preferExternalMetaAddonDetail.first()
+            val lookupId = detailMetadataLoader.resolveMetaLookupId(itemId, itemType)
+            if (lookupId != itemId) _effectiveContentId.value = lookupId
 
-            if (preferExternal) {
-                // 1) Try meta addons first
-                metaRepository.getMetaFromAllAddons(type = itemType, id = metaLookupId).collect { result ->
-                    when (result) {
-                        is NetworkResult.Success -> {
-                            applyMetaWithEnrichment(result.data)
-                        }
-                        is NetworkResult.Error -> {
-                            // 2) Fallback: try originating addon if meta addons failed
-                            val preferred = preferredAddonBaseUrl?.takeIf { it.isNotBlank() }
-                            val preferredMeta: Meta? = preferred?.let { baseUrl ->
-                                when (val fallbackResult = metaRepository.getMeta(addonBaseUrl = baseUrl, type = itemType, id = metaLookupId)
-                                    .first { it !is NetworkResult.Loading }) {
-                                    is NetworkResult.Success -> fallbackResult.data
-                                    else -> null
-                                }
-                            }
-
-                            if (preferredMeta != null) {
-                                applyMetaWithEnrichment(preferredMeta)
-                            } else if (tryApplyTmdbMeta(metaLookupId)) {
-                                Unit
-                            } else {
-                                val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
-                                _uiState.update { it.copy(isLoading = false, error = errorMsg) }
-                            }
-                        }
-                        NetworkResult.Loading -> {
-                            _uiState.update { it.copy(isLoading = true) }
-                        }
-                    }
+            when (val result = detailMetadataLoader.load(itemId, itemType, addonBaseUrl, lookupId)) {
+                is NetworkResult.Success -> applyMetaWithEnrichment(result.data.meta, result.data.isTmdbAnime)
+                is NetworkResult.Error -> _uiState.update {
+                    it.copy(isLoading = false, error = "${result.message}\n\nID: $lookupId")
                 }
-            } else {
-                // Original: prefer catalog addon
-                val preferred = preferredAddonBaseUrl?.takeIf { it.isNotBlank() }
-                val preferredMeta: Meta? = preferred?.let { baseUrl ->
-                    when (val result = metaRepository.getMeta(addonBaseUrl = baseUrl, type = itemType, id = metaLookupId)
-                        .first { it !is NetworkResult.Loading }) {
-                        is NetworkResult.Success -> result.data
-                        else -> null
-                    }
-                }
-
-                if (preferredMeta != null) {
-                    applyMetaWithEnrichment(preferredMeta)
-                } else {
-                    metaRepository.getMetaFromAllAddons(type = itemType, id = metaLookupId).collect { result ->
-                        when (result) {
-                            is NetworkResult.Success -> {
-                                applyMetaWithEnrichment(result.data)
-                            }
-                            is NetworkResult.Error -> {
-                                if (!tryApplyTmdbMeta(metaLookupId)) {
-                                    val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
-                                    _uiState.update { it.copy(isLoading = false, error = errorMsg) }
-                                }
-                            }
-                            NetworkResult.Loading -> {
-                                _uiState.update { it.copy(isLoading = true) }
-                            }
-                        }
-                    }
-                }
+                NetworkResult.Loading -> Unit
             }
         }
-    }
-
-    private suspend fun tryApplyTmdbMeta(metaLookupId: String): Boolean {
-        val metaType = parseApiTypeToContentType(itemType) ?: return false
-        val tmdbId = tmdbService.ensureTmdbId(itemId, metaType.toApiString()) ?: return false
-        val isSeries = metaType == ContentType.SERIES
-        val settings = tmdbSettingsDataStore.settings.first()
-        val enrichment = tmdbMetadataService.fetchEnrichment(
-            tmdbId = tmdbId,
-            contentType = metaType,
-            language = settings.language
-        ) ?: return false
-        val title = enrichment.localizedTitle ?: enrichment.originalTitle ?: return false
-        val fallbackMetaId = metaLookupId.trim().ifBlank { itemId }
-        val videos = if (isSeries) {
-            buildTmdbFallbackVideos(
-                contentId = fallbackMetaId,
-                seasonEpisodeCounts = enrichment.seasonEpisodeCounts,
-                episodeEnrichment = emptyMap(),
-                episodeLabel = localizedContext.getString(R.string.episodes_episode)
-            )
-        } else {
-            emptyList()
-        }
-        val meta = Meta(
-            id = fallbackMetaId,
-            type = metaType,
-            rawType = if (isSeries) "series" else itemType,
-            name = title,
-            poster = enrichment.poster,
-            posterShape = com.nuvio.tv.domain.model.PosterShape.POSTER,
-            background = enrichment.detailBackdrop,
-            logo = enrichment.logo,
-            description = enrichment.description,
-            releaseInfo = enrichment.releaseInfo,
-            status = enrichment.status,
-            imdbRating = enrichment.rating?.toFloat(),
-            genres = enrichment.genres,
-            runtime = enrichment.runtimeMinutes?.toString(),
-            director = enrichment.director,
-            writer = enrichment.writer,
-            cast = enrichment.castMembers.map { it.name },
-            castMembers = enrichment.castMembers,
-            videos = videos,
-            productionCompanies = enrichment.productionCompanies,
-            networks = enrichment.networks,
-            ageRating = enrichment.ageRating,
-            country = enrichment.countries?.joinToString(", "),
-            awards = null,
-            language = enrichment.language,
-            links = emptyList(),
-            imdbId = fallbackMetaId.takeIf { it.startsWith("tt", ignoreCase = true) },
-            // Honor the "Disable Trailers in TMDB Enrichment" toggle even on
-            // this synthetic fallback meta (issue #1647). The main enrichment
-            // merge at the bottom of applyMetaWithEnrichment already gates on
-            // settings.useTrailers; without the same gate here, the fallback
-            // path would smuggle TMDB trailers in unconditionally.
-            trailers = if (settings.useTrailers) enrichment.trailers else emptyList()
-        )
-        applyMetaWithEnrichment(meta, isTmdbAnime = enrichment.isAnime)
-        return true
-    }
-
-    private suspend fun resolveMetaLookupId(itemId: String, itemType: String): String {
-        val raw = itemId.trim()
-        if (!raw.startsWith("tmdb:", ignoreCase = true)) return raw
-
-        val tmdbNumericId = raw
-            .substringAfter(':', missingDelimiterValue = "")
-            .substringBefore(':')
-            .toIntOrNull()
-            ?: return raw
-
-        // Use a short timeout so a blocked TMDB API doesn't stall the detail screen.
-        return kotlinx.coroutines.withTimeoutOrNull(5_000L) {
-            tmdbService.tmdbToImdb(tmdbNumericId, itemType)
-        }
-            ?.takeIf { it.isNotBlank() }
-            ?: raw
-    }
-
-    private fun buildMetaLoadErrorMessage(originalMessage: String?, lookupId: String): String {
-        val base = originalMessage ?: "Failed to load metadata"
-        return "$base\n\nID: $lookupId"
     }
 
     private fun syncEffectiveContentId(meta: Meta) {
@@ -1152,7 +997,7 @@ class MetaDetailsViewModel @Inject constructor(
             contentType = meta.apiType
         )?.resolveForMeta(meta)
 
-        val isAnime = !isServerItem && (isTmdbAnime || isAnimeDetail(meta))
+        val isAnime = !isServerItem && (isTmdbAnime || detailMetadataLoader.isAnime(itemId, itemType, meta))
         applyMeta(
             meta = meta,
             isAnime = isAnime,
@@ -1244,7 +1089,7 @@ class MetaDetailsViewModel @Inject constructor(
             try {
                 val settings = tmdbSettingsDataStore.settings.first()
                 if (!settings.enabled || !settings.useArtwork) return@launch
-                val contentType = resolveTmdbContentType(meta) ?: return@launch
+                val contentType = detailMetadataLoader.resolveTmdbContentType(itemType, meta) ?: return@launch
                 val tmdbId = tmdbService.ensureTmdbId(
                     meta.id,
                     contentType.toApiString(),
@@ -1714,13 +1559,6 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun isAnimeDetail(meta: Meta): Boolean =
-        itemId.isAnimeProviderId() || meta.id.isAnimeProviderId() ||
-            itemType.equals("anime", ignoreCase = true) || meta.apiType.equals("anime", ignoreCase = true) ||
-            meta.genres.any { it.equals("anime", ignoreCase = true) } ||
-            (meta.language.equals("ja", ignoreCase = true) &&
-                meta.genres.any { normalizeSearchTitle(it) in setOf("animation", "animacion") })
-
     private fun loadAnimeCast(meta: Meta, tmdbId: String? = null, originalTitle: String? = null) {
         animeCastJob?.cancel()
         _uiState.update { state ->
@@ -1749,18 +1587,13 @@ class MetaDetailsViewModel @Inject constructor(
 
     private suspend fun enrichMeta(meta: Meta, isAnime: Boolean): Meta {
         val settings = tmdbSettingsDataStore.settings.first()
-        val tmdbContentType = resolveTmdbContentType(meta)
-        val tmdbId = tmdbContentType?.toApiString()?.let { lookupType ->
-            tmdbService.ensureTmdbId(meta.id, lookupType, fallbackImdbId = meta.imdbId)
-                ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-                ?: if (isAnime) {
-                    withTimeoutOrNull(4_000L) { tmdbService.matchAnimeTitle(meta.name, lookupType, meta.releaseInfo) }
-                } else null
-        }
-        if (tmdbContentType == null || tmdbId == null) {
+        val target = detailMetadataLoader.enrichmentTarget(itemId, itemType, meta, isAnime)
+        if (target == null) {
             if (isAnime) loadAnimeCast(meta)
             return meta
         }
+        val tmdbContentType = target.type
+        val tmdbId = target.id
 
         val seasonsToEnrich = if (tmdbContentType == ContentType.SERIES) {
             meta.videos.asSequence()
@@ -1893,27 +1726,6 @@ class MetaDetailsViewModel @Inject constructor(
             loadAnimeCast(updated, tmdbId, enrichment?.originalTitle)
         }
         return updated
-    }
-
-    private fun resolveTmdbContentType(meta: Meta): ContentType? {
-        val fromRoute = parseApiTypeToContentType(itemType)
-        if (fromRoute != null) return fromRoute
-
-        val fromMetaApi = parseApiTypeToContentType(meta.apiType)
-        if (fromMetaApi != null) return fromMetaApi
-        if (itemType.equals("anime", ignoreCase = true) || meta.apiType.equals("anime", ignoreCase = true)) {
-            return ContentType.SERIES
-        }
-
-        return when (meta.type) {
-            ContentType.SERIES, ContentType.TV -> ContentType.SERIES
-            ContentType.MOVIE -> ContentType.MOVIE
-            else -> null
-        }
-    }
-
-    private fun parseApiTypeToContentType(apiType: String?): ContentType? {
-        return tmdbContentTypeFromApiType(apiType)
     }
 
     private fun selectSeason(season: Int) {
@@ -3035,7 +2847,7 @@ class MetaDetailsViewModel @Inject constructor(
             releaseInfo = releaseInfo,
             imdbRating = imdbRating,
             genres = genres,
-            addonBaseUrl = preferredAddonBaseUrl
+            addonBaseUrl = preferredAddonBaseUrlForDetail(itemId, addonBaseUrl)
         )
     }
 

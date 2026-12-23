@@ -12,6 +12,8 @@ import com.nuvio.tv.ui.navigation.LocalDetailChildOverlayVisible
 import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.components.detailArtworkUrl
 import com.nuvio.tv.ui.components.rememberDetailArtworkTint
+import com.nuvio.tv.ui.navigation.ShelfBackdrop
+import com.nuvio.tv.ui.navigation.shelfBackdropRequest
 import android.widget.Toast
 
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -126,6 +128,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.compose.asPainter
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
@@ -178,7 +181,8 @@ private enum class RestoreTarget {
 
 // Start the artwork fade before revealing the hero copy, actions and rows.
 private const val DETAIL_ENTRY_BACKDROP_FADE_MS = 300
-private const val DETAIL_ENTRY_CONTENT_DELAY_MS = 100L
+private const val DETAIL_ENTRY_COLOR_HOLD_MS = 2_000L
+private const val DETAIL_ENTRY_ART_HOLD_MS = 2_000L
 private const val DETAIL_ENTRY_CONTENT_FADE_MS = 300
 
 private enum class DetailShelf(val key: String) {
@@ -393,7 +397,7 @@ private fun formatDetailYearRange(releaseInfo: String?): String? {
 }
 
 @Composable
-fun MetaDetailsScreen(
+internal fun MetaDetailsScreen(
     viewModel: MetaDetailsViewModel = hiltViewModel(),
     returnFocusSeason: Int? = null,
     returnFocusEpisode: Int? = null,
@@ -401,7 +405,9 @@ fun MetaDetailsScreen(
     heroBackdropUrl: String? = null,
     fromHomeShelf: Boolean = false,
     shelfBrowsing: Boolean = false,
-    onShelfArtworkResolved: (String?) -> Unit = {},
+    preparedShelfBackdrop: ShelfBackdrop? = null,
+    onShelfBackdropChanged: (ShelfBackdrop?) -> Unit = {},
+    onShelfPageReady: () -> Unit = {},
     sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform? = null,
     playOnLoad: Boolean = false,
     playOnLoadManually: Boolean = false,
@@ -478,23 +484,33 @@ fun MetaDetailsScreen(
     val density = LocalDensity.current
     val artworkWidth = windowSize.width.takeIf { it > 0 } ?: with(density) { configuration.screenWidthDp.dp.roundToPx() }
     val artworkHeight = windowSize.height.takeIf { it > 0 } ?: with(density) { configuration.screenHeightDp.dp.roundToPx() }
-    val backdropRequest = remember(artworkContext, entryBackdropUrl, artworkWidth, artworkHeight) {
-        entryBackdropUrl?.let {
-            ImageRequest.Builder(artworkContext).data(it)
+    val prepared = preparedShelfBackdrop?.takeIf { it.url == entryBackdropUrl }
+    val backdropRequest = remember(artworkContext, entryBackdropUrl, artworkWidth, artworkHeight, fromHomeShelf, prepared) {
+        entryBackdropUrl?.takeIf { prepared == null }?.let {
+            if (fromHomeShelf) shelfBackdropRequest(artworkContext, it)
+            else ImageRequest.Builder(artworkContext).data(it)
                 .size(artworkWidth.coerceAtLeast(1), artworkHeight.coerceAtLeast(1))
                 .crossfade(false)
                 .build()
         }
     }
-    val backdropPainter = key(backdropRequest) {
+    val asyncPainter = key(backdropRequest) {
         backdropRequest?.let { rememberAsyncImagePainter(it, contentScale = ContentScale.Crop) }
     }
-    val artworkState = backdropPainter?.state?.collectAsState()?.value
-    val artworkLoaded = artworkState is AsyncImagePainter.State.Success
-    val detailReady = backdropResolved && !uiState.isLoading && uiState.meta != null &&
-        (backdropRequest == null || artworkLoaded || artworkState is AsyncImagePainter.State.Error)
-    LaunchedEffect(entryBackdropUrl, detailReady, artworkLoaded) {
-        if (detailReady) onShelfArtworkResolved(entryBackdropUrl.takeIf { artworkLoaded })
+    val artworkState = asyncPainter?.state?.collectAsState()?.value
+    val decodedImage = prepared?.image ?: (artworkState as? AsyncImagePainter.State.Success)?.result?.image
+    val backdropPainter = remember(artworkContext, decodedImage) { decodedImage?.asPainter(artworkContext) }
+    val artworkSettled = entryBackdropUrl == null || decodedImage != null || artworkState is AsyncImagePainter.State.Error
+    val detailReady = backdropResolved && !uiState.isLoading && uiState.meta != null && artworkSettled
+    LaunchedEffect(preparedShelfBackdrop, backdropResolved, uiState.error, detailReady, decodedImage, entryBackdropUrl) {
+        if (fromHomeShelf) {
+            if (detailReady) {
+                onShelfBackdropChanged(entryBackdropUrl?.let { url -> decodedImage?.let { ShelfBackdrop(url, it) } })
+                onShelfPageReady()
+            } else if (uiState.error != null || (backdropResolved && preparedShelfBackdrop?.url != entryBackdropUrl)) {
+                onShelfBackdropChanged(null)
+            }
+        }
     }
     val posterCardCornerRadiusDp by viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle()
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsStateWithLifecycle(
@@ -512,7 +528,15 @@ fun MetaDetailsScreen(
     val playOnLoadReturnContentReady = !uiState.isLoading && uiState.meta != null
     var playOnLoadReturnRevealRequested by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
     var playOnLoadReturnContentRevealed by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
-    var detailEntryRevealStarted by remember(entryBackdropUrl) { mutableStateOf(false) }
+    val timedEntry = !fromHomeShelf && !playOnLoad
+    var colorHoldFinished by rememberSaveable { mutableStateOf(!timedEntry) }
+    var detailEntryRevealStarted by rememberSaveable(entryBackdropUrl) { mutableStateOf(false) }
+    LaunchedEffect(timedEntry) {
+        if (!colorHoldFinished) {
+            delay(DETAIL_ENTRY_COLOR_HOLD_MS)
+            colorHoldFinished = true
+        }
+    }
 
     LaunchedEffect(playOnLoad, playOnLoadReturnObserved.value, playOnLoadReturnContentReady) {
         if (!playOnLoad || (playOnLoadReturnObserved.value && playOnLoadReturnContentReady)) {
@@ -529,7 +553,7 @@ fun MetaDetailsScreen(
         finishedListener = { playOnLoadReturnContentRevealed = it == 1f }
     )
     val detailEntryBackdropAlpha = animateFloatAsState(
-        targetValue = if (artworkLoaded) 1f else 0f,
+        targetValue = if (colorHoldFinished && backdropPainter != null && uiState.meta != null) 1f else 0f,
         animationSpec = tween(
             durationMillis = DETAIL_ENTRY_BACKDROP_FADE_MS,
             easing = FastOutSlowInEasing
@@ -544,13 +568,18 @@ fun MetaDetailsScreen(
         ),
         label = "detailEntryContentAlpha"
     )
-    LaunchedEffect(entryBackdropUrl, detailReady) {
-        if (detailReady) {
-            withFrameNanos { }
-            delay(DETAIL_ENTRY_CONTENT_DELAY_MS)
+    val backdropShown = detailEntryBackdropAlpha.value >= 1f
+    // A warm carousel panel already displays the same decoded image underneath.
+    val revealBackdropAlpha = if (prepared != null) null else detailEntryBackdropAlpha
+    LaunchedEffect(entryBackdropUrl, colorHoldFinished, backdropShown, artworkSettled, backdropResolved, uiState.isLoading) {
+        if (!detailEntryRevealStarted && colorHoldFinished && backdropResolved && !uiState.isLoading && artworkSettled &&
+            (backdropPainter == null || backdropShown || prepared != null)
+        ) {
+            if (timedEntry) delay(DETAIL_ENTRY_ART_HOLD_MS)
             detailEntryRevealStarted = true
         }
     }
+    val showDetailElements = detailReady && detailEntryRevealStarted
 
     val childOverlayVisible = LocalDetailChildOverlayVisible.current
     BackHandler(enabled = !childOverlayVisible) {
@@ -628,7 +657,7 @@ fun MetaDetailsScreen(
             .fillMaxSize()
             .then(
                 when {
-                    fromHomeShelf && entryBackdropUrl == null -> Modifier
+                    fromHomeShelf -> Modifier
                     playOnLoad -> Modifier.background(NuvioTheme.colors.Background)
                     else -> Modifier.drawBehind { drawRect(entryTint.value) }
                 }
@@ -718,7 +747,7 @@ fun MetaDetailsScreen(
         when {
             uiState.isLoading -> {
                 if (playOnLoad && !playOnLoadReturnContentRevealed) {
-                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl)
+                    PlaybackHandoffBackdrop(backdropUrl = null)
                 }
             }
             uiState.error != null -> {
@@ -894,11 +923,11 @@ fun MetaDetailsScreen(
                 }
 
                 if (suppressInitialPlayOnLoadContent) {
-                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl ?: meta.backdropUrl)
+                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl.takeIf { decodedImage != null })
                     return@Box
                 }
                 if (playOnLoad && !playOnLoadReturnContentRevealed) {
-                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl ?: meta.backdropUrl)
+                    PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl.takeIf { decodedImage != null })
                 }
                 val featuredAward by produceState<FeaturedDetailAward?>(null, baseMeta.id, baseMeta.apiType) {
                     value = try {
@@ -914,9 +943,10 @@ fun MetaDetailsScreen(
                         alpha = playOnLoadReturnContentAlpha
                     },
                     contentRevealAlpha = detailEntryContentAlpha,
-                    backdropRevealAlpha = detailEntryBackdropAlpha,
-                    backdropPainter = backdropPainter?.takeIf { artworkLoaded },
-                    resolvedBackdropUrl = entryBackdropUrl.takeIf { artworkLoaded },
+                    backdropRevealAlpha = revealBackdropAlpha,
+                    showDetailElements = showDetailElements,
+                    backdropPainter = backdropPainter,
+                    resolvedBackdropUrl = entryBackdropUrl.takeIf { decodedImage != null },
                     fromHomeShelf = fromHomeShelf,
                     shelfBrowsing = shelfBrowsing,
                     sourcePlatform = sourcePlatform,
@@ -1159,7 +1189,7 @@ fun MetaDetailsScreen(
             }
         }
 
-        if (detailReady && uiState.showListPicker) {
+        if (showDetailElements && uiState.showListPicker) {
             val nuvioListTab = LibraryListTab(
                 key = LOCAL_LIBRARY_LIST_KEY,
                 title = stringResource(R.string.trakt_library_source_nuvio),
@@ -1184,7 +1214,7 @@ fun MetaDetailsScreen(
             )
         }
 
-        if (detailReady && uiState.removalConfirmations.isNotEmpty()) {
+        if (showDetailElements && uiState.removalConfirmations.isNotEmpty()) {
             TrackingRemovalConfirmationDialog(
                 itemTitle = uiState.meta?.name.orEmpty(),
                 confirmations = uiState.removalConfirmations,
@@ -1218,7 +1248,7 @@ fun MetaDetailsScreen(
             }
         }
 
-        if (detailReady && uiState.isTrailerPlaying && uiState.showTrailerControls) {
+        if (showDetailElements && uiState.isTrailerPlaying && uiState.showTrailerControls) {
             // This surface exists only to capture remote keys (back/play/pause/seek) while the
             // trailer is playing, so it has no visible label of its own to announce.
             val trailerControlsDescription = stringResource(R.string.cd_trailer_controls)
@@ -1232,7 +1262,7 @@ fun MetaDetailsScreen(
         }
 
         TrailerSeekOverlayHost(
-            visible = detailReady && uiState.isTrailerPlaying && uiState.showTrailerControls && trailerSeekOverlayVisible,
+            visible = showDetailElements && uiState.isTrailerPlaying && uiState.showTrailerControls && trailerSeekOverlayVisible,
             overlayState = trailerSeekOverlayState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
@@ -1269,6 +1299,7 @@ private fun MetaDetailsContent(
     modifier: Modifier = Modifier,
     contentRevealAlpha: State<Float>? = null,
     backdropRevealAlpha: State<Float>? = null,
+    showDetailElements: Boolean,
     backdropPainter: Painter?,
     resolvedBackdropUrl: String?,
     fromHomeShelf: Boolean,
@@ -2282,6 +2313,7 @@ private fun MetaDetailsContent(
     }
     LaunchedEffect(
         shelfBrowsing,
+        showDetailElements,
         pendingRestoreType,
         pendingRestoreEpisodeId,
         initialHeroFocusRequested,
@@ -2290,7 +2322,7 @@ private fun MetaDetailsContent(
         detailReturnEpisodeFocusRequest?.episode
     ) {
         if (
-            !shelfBrowsing && !initialHeroFocusRequested &&
+            showDetailElements && !shelfBrowsing && !initialHeroFocusRequested &&
             pendingRestoreType == null &&
             pendingRestoreEpisodeId == null &&
             detailReturnEpisodeFocusRequest?.season == null &&
@@ -2358,7 +2390,7 @@ private fun MetaDetailsContent(
             trailerUrl = trailerUrl,
             trailerAudioUrl = trailerAudioUrl,
             isTrailerPlaying = isTrailerPlaying,
-            isBackgroundTrailerPlaying = isBackgroundTrailerPlaying,
+            isBackgroundTrailerPlaying = showDetailElements && isBackgroundTrailerPlaying,
             pauseBackgroundTrailerOnScroll = pauseBackgroundTrailerOnScroll,
             isTrailerPaused = isTrailerPaused,
             showTrailerControls = showTrailerControls,
@@ -2374,8 +2406,8 @@ private fun MetaDetailsContent(
             modifier = if (detailHeroHaze != null) Modifier.hazeSource(detailHeroHaze) else Modifier,
         )
 
-        // Single scrollable column with hero + content
-        CompositionLocalProvider(
+        // Mount content and focus targets only when their reveal starts.
+        if (showDetailElements) CompositionLocalProvider(
             // The hero grows to full height during a trailer; keep the list from
             // scrolling to follow the focused hero while it resizes.
             LocalKeepShelfFocusInsidePadding provides true,
