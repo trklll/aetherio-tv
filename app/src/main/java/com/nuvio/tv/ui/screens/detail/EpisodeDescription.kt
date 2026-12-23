@@ -81,7 +81,6 @@ internal fun EpisodeDescriptionCard(
     thumbnailRequester: FocusRequester,
     downRequester: FocusRequester?,
     onFocused: () -> Unit,
-    onNavigateSideways: (KeyEvent) -> Unit,
     onClick: () -> Unit
 ) {
     val layout = currentBigPictureDetailLayout()
@@ -122,17 +121,6 @@ internal fun EpisodeDescriptionCard(
                 canFocus = enabled
                 up = thumbnailRequester
                 down = downRequester ?: FocusRequester.Cancel
-            }
-            .onPreviewKeyEvent {
-                val key = it.nativeKeyEvent
-                if (key.action == KeyEvent.ACTION_DOWN &&
-                    (key.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-                ) {
-                    onNavigateSideways(key)
-                    true
-                } else {
-                    false
-                }
             }
     ) {
         EpisodeDescriptionContent(episode, ageRating, Modifier.background(Color.White.copy(alpha = backgroundAlpha), shape))

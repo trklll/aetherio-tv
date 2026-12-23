@@ -2,10 +2,8 @@ package com.nuvio.tv.ui.screens.detail
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -49,8 +46,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -84,19 +79,15 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.transformations
 import com.nuvio.tv.R
-import com.nuvio.tv.LocalBigPictureNavigationKeyIsRepeat
-import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.NuvioLazyRow
-import com.nuvio.tv.ui.components.revealAdjacentShelfItem
 import androidx.compose.ui.draw.shadow
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 
 private const val EPISODE_CARD_CONTENT_TYPE = "episode_card"
-private const val EPISODE_SCROLL_REPEAT_THROTTLE_MS = 80L
 private const val EPISODE_RESTORE_FALLBACK_MS = 250L
 private const val EPISODE_RESTORE_FOCUS_ATTEMPTS = 24
 private const val SEASON_EDGE_PIN_COUNT = 4
@@ -403,13 +394,7 @@ internal fun EpisodesRow(
     windowResetKey: String? = null,
     onRowFocusChanged: (Boolean) -> Unit = {}
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val focusManager = LocalFocusManager.current
     val dedupedEpisodes = remember(episodes) { episodes.distinctBy { it.id } }
-    val navigationKeyIsRepeat = LocalBigPictureNavigationKeyIsRepeat.current
-    val openRail = LocalBigPictureOpenRail.current
-    val coroutineScope = rememberCoroutineScope()
-    var horizontalFocusJob by remember { mutableStateOf<Job?>(null) }
     var optionsEpisode by remember { mutableStateOf<Video?>(null) }
     var episodeMenuReturnId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(episodeMenuReturnId) {
@@ -447,7 +432,6 @@ internal fun EpisodesRow(
         lazyKeyAt = { index -> dedupedEpisodes.getOrNull(index)?.id },
         resetKey = windowResetKey
     )
-    var lastHorizontalKeyRepeatTime by remember { mutableStateOf(0L) }
     val episodeIds = remember(dedupedEpisodes) { dedupedEpisodes.mapTo(mutableSetOf()) { it.id } }
     LaunchedEffect(episodeIds, episodeFocusRequesters) {
         episodeFocusRequesters.keys.retainAll(episodeIds)
@@ -512,32 +496,9 @@ internal fun EpisodesRow(
     NuvioLazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .onFocusChanged {
-                if (!it.hasFocus) {
-                    horizontalFocusJob?.cancel()
-                }
-                onRowFocusChanged(it.hasFocus)
-            }
-            .onPreviewKeyEvent { event ->
-                val native = event.nativeKeyEvent
-                val isHorizontalKey = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT ||
-                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                if (!isHorizontalKey && native.action == AndroidKeyEvent.ACTION_DOWN) {
-                    horizontalFocusJob?.cancel()
-                }
-                if (
-                    isHorizontalKey &&
-                    native.action == AndroidKeyEvent.ACTION_DOWN &&
-                    (native.repeatCount > 0 || navigationKeyIsRepeat())
-                ) {
-                    val now = System.currentTimeMillis()
-                    if (now - lastHorizontalKeyRepeatTime < EPISODE_SCROLL_REPEAT_THROTTLE_MS) {
-                        return@onPreviewKeyEvent true
-                    }
-                    lastHorizontalKeyRepeatTime = now
-                }
-                false
-            },
+            .detailRowNavigation()
+            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
+            .focusGroup(),
         state = lazyListState,
         contentPadding = PaddingValues(
             horizontal = layout.shelfGutter,
@@ -562,36 +523,6 @@ internal fun EpisodesRow(
             val episodeOnFocusRestored = remember(isRestoreTarget, onRestoreFocusHandled) {
                 if (isRestoreTarget) onRestoreFocusHandled else null
             }
-            val navigateSideways = navigate@{ key: AndroidKeyEvent, descriptions: Boolean ->
-                if (!restoreEpisodeId.isNullOrBlank()) {
-                    return@navigate
-                }
-                val step = if ((key.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != isRtl) 1 else -1
-                val targetIndex = index + step
-                val target = dedupedEpisodes.getOrNull(targetIndex)
-                if (target == null) {
-                    if (step < 0) openRail()
-                    return@navigate
-                }
-
-                val requesters = if (descriptions) descriptionFocusRequesters else episodeFocusRequesters
-                // Let the row follow focus when the neighbor is already placed.
-                if (runCatching { requesters[target.id]?.requestFocus() == true }.getOrDefault(false)) {
-                    horizontalFocusJob?.cancel()
-                    return@navigate
-                }
-                val direction = if (key.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) FocusDirection.Right else FocusDirection.Left
-                if (focusManager.moveFocus(direction)) {
-                    horizontalFocusJob?.cancel()
-                    return@navigate
-                }
-                if (horizontalFocusJob?.isActive == true) return@navigate
-                // If lazy focus search could not place the neighbor, reveal it with the same spring.
-                horizontalFocusJob = coroutineScope.launch {
-                    lazyListState.revealAdjacentShelfItem(index, targetIndex)
-                    requesters[target.id]?.requestFocusAfterFrames(frames = 1)
-                }
-            }
             var thumbnailBounds by remember(episode.id) { mutableStateOf<Rect?>(null) }
             var thumbnailFocused by remember(episode.id) { mutableStateOf(false) }
             val focusEnabled = restoreEpisodeId.isNullOrBlank() || isRestoreTarget
@@ -609,7 +540,6 @@ internal fun EpisodesRow(
                         onLongPress = episodeOnLongPress,
                         upFocusRequester = upFocusRequester,
                         onNavigateUp = onNavigateUp,
-                        onNavigateSideways = { navigateSideways(it, false) },
                         downFocusRequester = descriptionFocusRequester,
                         focusRequester = episodeFocusRequester,
                         isFocusEnabled = focusEnabled,
@@ -626,7 +556,6 @@ internal fun EpisodesRow(
                         thumbnailRequester = episodeFocusRequester,
                         downRequester = downFocusRequester,
                         onFocused = { onDescriptionFocused(episode.id) },
-                        onNavigateSideways = { navigateSideways(it, true) },
                         onClick = { onDescriptionClick(episode, descriptionFocusRequester) }
                     )
                 }

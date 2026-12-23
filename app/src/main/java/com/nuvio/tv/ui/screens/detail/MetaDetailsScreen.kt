@@ -2949,7 +2949,8 @@ private fun MetaDetailsContent(
                         }
                             .bringIntoViewResponder(
                                 when (shelf) {
-                                    DetailShelf.RELATED, DetailShelf.CAST, DetailShelf.COMPANIES -> shelfResponder
+                                    DetailShelf.RELATED, DetailShelf.TRAILERS, DetailShelf.CAST,
+                                    DetailShelf.COMPANIES -> shelfResponder
                                     else -> detailRowStayVerticalResponder
                                 }
                             )

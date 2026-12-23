@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.library
 
+import com.nuvio.tv.core.poster.SharedSpatialPosters
+
 import android.util.LruCache
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -103,11 +105,14 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
         val row = (result as? NetworkResult.Success)?.data
             ?: error((result as? NetworkResult.Error)?.message.orEmpty())
         val next = row.nextSkip.takeIf { row.hasMore && it > skip }
+        val usesOriginalAnimeArtwork = SharedSpatialPosters.isAnimeSource(descriptor.apiType) ||
+            SharedSpatialPosters.isAnimeSource("${addon.id} ${addon.displayName} ${descriptor.id} ${descriptor.name}")
         return LibraryDiscoverPage(
             row.items.filter { it.poster != null || it.background != null }.map { item ->
                 BigPictureLibraryItem(item.id, item.apiType, item.name, item.poster ?: item.background, 0, false,
                     item.genres, item.sourceAddonBaseUrl ?: addon.baseUrl,
-                    fallbackPoster = item.rawPosterUrl ?: item.poster ?: item.background)
+                    fallbackPoster = item.rawPosterUrl ?: item.poster ?: item.background,
+                    usesOriginalAnimeArtwork = usesOriginalAnimeArtwork)
             },
             next
         )
@@ -176,7 +181,8 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
                         title = name,
                         poster = cover?.text("extraLarge") ?: cover?.text("large"),
                         addedAt = 0,
-                        watched = false
+                        watched = false,
+                        usesOriginalAnimeArtwork = true
                     )
                 }
             }.awaitAll().distinctBy(BigPictureLibraryItem::key)

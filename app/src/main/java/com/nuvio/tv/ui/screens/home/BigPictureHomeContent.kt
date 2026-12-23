@@ -306,7 +306,7 @@ internal fun BigPictureHomeContent(
         }
         val menuHaze = heroHaze.takeIf { optionsKey != null }
         val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
-        val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !pastHero && !showPreview }
+        val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !scrolled && !showPreview }
         BigPictureHomeBackdrop(
             artwork = backdrop,
             mediaKey = hero?.id,

@@ -26,6 +26,15 @@ object SharedSpatialPosters {
     fun isDefaultPosterPattern(pattern: String): Boolean =
         pattern == DEFAULT_POSTER_PATTERN || pattern == LEGACY_DEFAULT_POSTER_PATTERN
 
+    private val animeSource = Regex("""(?:^|[^a-z0-9])(?:anime|anilist|animelist|animeav1|henaojara|tioanime|latanime|kitsu)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE)
+    private val tmdbId = Regex("""tmdb:[1-9][0-9]*""")
+    private val imdbId = Regex("""tt[0-9]+""")
+
+    internal fun isAnimeSource(value: String?): Boolean = value != null && animeSource.containsMatchIn(value)
+
+    internal fun canUseContentId(id: String): Boolean =
+        tmdbId.matches(id) || imdbId.matches(id)
+
     internal fun ownsPattern(pattern: String): Boolean =
         pattern.startsWith("$BASE_URL/", ignoreCase = true)
 }

@@ -132,6 +132,13 @@ class CustomPosterScreenTest {
         val screens = CustomPosterScreen.DEFAULT
         assertEquals(
             "",
+            patternForScreen(
+                SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.HOME, screens,
+                catalogType = "series", catalogSource = "AniList Top"
+            )
+        )
+        assertEquals(
+            "",
             patternForScreen(SharedSpatialPosters.DEFAULT_POSTER_PATTERN, CustomPosterScreen.HOME, screens, catalogType = "anime")
         )
         val customPattern = "https://posters.example/{mal_id}"

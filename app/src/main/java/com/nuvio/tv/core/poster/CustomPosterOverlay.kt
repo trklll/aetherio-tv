@@ -1,6 +1,5 @@
 package com.nuvio.tv.core.poster
 
-import com.nuvio.tv.core.streams.isAnimeProviderId
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.MetaPreview
@@ -27,7 +26,7 @@ fun MetaPreview.withCustomPosterUrl(
     val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
     val type = this.type.toApiString(rawType)
     if (SharedSpatialPosters.ownsPattern(pattern) &&
-        (type.equals("anime", ignoreCase = true) || id.isAnimeProviderId())
+        SharedSpatialPosters.isAnimeSource(sourceAddonBaseUrl)
     ) return this
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
@@ -123,6 +122,11 @@ fun LibraryEntry.withCustomPosterUrl(
 
     val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
     val type = this.type.let { if (it.equals("tv", ignoreCase = true)) "series" else it }
+    if (SharedSpatialPosters.ownsPattern(pattern) &&
+        (SharedSpatialPosters.isAnimeSource(mediaCategory) ||
+            SharedSpatialPosters.isAnimeSource(trackingProviderId) ||
+            SharedSpatialPosters.isAnimeSource(addonBaseUrl))
+    ) return this
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
     val resolvedPoster = CustomPosterUrlResolver.resolve(
@@ -183,7 +187,7 @@ fun com.nuvio.tv.ui.screens.home.ContinueWatchingItem.withCustomPosterUrl(
 ): com.nuvio.tv.ui.screens.home.ContinueWatchingItem {
     if (pattern.isBlank()) return this
     if (SharedSpatialPosters.ownsPattern(pattern) &&
-        (contentType().equals("anime", ignoreCase = true) || contentId().isAnimeProviderId())
+        (contentType().equals("anime", ignoreCase = true) || !SharedSpatialPosters.canUseContentId(contentId()))
     ) return this
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
     return when (this) {
@@ -236,7 +240,9 @@ fun List<com.nuvio.tv.ui.screens.home.ContinueWatchingItem>.withCustomPosterUrls
  * (Watch Next / Preview Programs prefer 16:9 art via backdrop ?: poster).
  */
 fun WatchProgress.withCustomPosterArt(pattern: String): WatchProgress {
-    if (pattern.isBlank()) return this
+    if (pattern.isBlank() ||
+        SharedSpatialPosters.ownsPattern(pattern) && SharedSpatialPosters.isAnimeSource(contentType)
+    ) return this
 
     val ids = CustomPosterUrlResolver.extractIds(contentId)
     val type = if (contentType.equals("movie", ignoreCase = true)) "movie" else "series"

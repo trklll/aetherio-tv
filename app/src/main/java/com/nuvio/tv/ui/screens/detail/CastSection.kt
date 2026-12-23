@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyListState
@@ -351,7 +352,7 @@ private fun CastMemberItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = labelDrop)
-                .offset(y = labelOffset)
+                .offset { IntOffset(x = 0, y = labelOffset.roundToPx()) }
         ) {
             Text(
                 text = member.name,

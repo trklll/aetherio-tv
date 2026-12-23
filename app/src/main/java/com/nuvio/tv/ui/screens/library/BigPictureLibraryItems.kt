@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.library
 
 import com.nuvio.tv.core.poster.CustomPosterUrlResolver
+import com.nuvio.tv.core.poster.SharedSpatialPosters
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.WatchedItem
@@ -17,7 +18,8 @@ internal data class BigPictureLibraryItem(
     val genres: List<String> = emptyList(),
     val addonUrl: String? = null,
     val rating: Int? = null,
-    val fallbackPoster: String? = null
+    val fallbackPoster: String? = null,
+    val usesOriginalAnimeArtwork: Boolean = false
 ) {
     val key get() = "${libraryType(type)}:$id"
     val category get() = libraryType(type)
@@ -44,7 +46,8 @@ internal fun buildBigPictureLibrary(
             watched = item.watched || previous.watched,
             genres = item.genres.ifEmpty { previous.genres },
             addonUrl = item.addonUrl ?: previous.addonUrl,
-            fallbackPoster = item.fallbackPoster ?: previous.fallbackPoster
+            fallbackPoster = item.fallbackPoster ?: previous.fallbackPoster,
+            usesOriginalAnimeArtwork = item.usesOriginalAnimeArtwork || previous.usesOriginalAnimeArtwork
         )
     }
 
@@ -70,7 +73,9 @@ internal fun buildBigPictureLibrary(
                 it.substringAfterLast(':') in setOf("watched", "completed")
             },
             entry.genres, entry.addonBaseUrl,
-            fallbackPoster = entry.rawPosterUrl
+            fallbackPoster = entry.rawPosterUrl,
+            usesOriginalAnimeArtwork = SharedSpatialPosters.isAnimeSource(entry.mediaCategory) ||
+                SharedSpatialPosters.isAnimeSource(entry.trackingProviderId)
         ))
     }
     return items.values.toList()
@@ -78,7 +83,9 @@ internal fun buildBigPictureLibrary(
 
 internal fun BigPictureLibraryItem.withCustomPosterUrl(pattern: String): BigPictureLibraryItem {
     val originalPoster = fallbackPoster ?: poster
-    if (pattern.isBlank()) {
+    if (pattern.isBlank() || SharedSpatialPosters.ownsPattern(pattern) &&
+        (usesOriginalAnimeArtwork || SharedSpatialPosters.isAnimeSource(addonUrl))
+    ) {
         return if (fallbackPoster == null) this else copy(poster = originalPoster, fallbackPoster = null)
     }
     val resolvedPoster = CustomPosterUrlResolver.resolve(

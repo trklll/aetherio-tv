@@ -7,6 +7,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CustomPosterUrlResolverTest {
+    @Test
+    fun sharedSpatialPostersRequiresAnUnambiguousPosterIdentity() {
+        val pattern = SharedSpatialPosters.DEFAULT_POSTER_PATTERN
+        for (id in listOf("anilist:5114", "mal:5114", "5114", "tmdb:5114:1:2")) {
+            val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = "tt1355642")
+            assertNull(CustomPosterUrlResolver.resolve(pattern, ids, "series"))
+        }
+        val tmdb = CustomPosterUrlResolver.extractIds("tmdb:1396")
+        assertNull(CustomPosterUrlResolver.resolve(pattern, tmdb, "anime"))
+        assertEquals(
+            "${SharedSpatialPosters.BASE_URL}/api/poster/series/1396?lang=es&region=MX&by=0&br=0",
+            CustomPosterUrlResolver.resolve(pattern, tmdb, "series")
+        )
+    }
 
     // ── extractIds ──────────────────────────────────────────────────────
 

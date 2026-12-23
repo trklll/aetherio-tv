@@ -175,7 +175,8 @@ fun CommentsSection(
     val anchoredCommentId = listState.keepDetailRowWindow(
         itemIds = commentWindowIds,
         lazyKeyAt = { index -> comments.getOrNull(index)?.id },
-        resetKey = "${windowResetKey.orEmpty()}:$commentsScrollResetKey"
+        resetKey = "${windowResetKey.orEmpty()}:$commentsScrollResetKey",
+        reportAnchor = true
     )
     val visibleFirstCommentId = anchoredCommentId?.toLongOrNull()
         ?: comments.getOrNull(max(listState.firstVisibleItemIndex, 0))?.id

@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -73,6 +74,8 @@ import com.nuvio.tv.ui.screens.player.playerGlassSurface
 import com.nuvio.tv.ui.util.BlurTransformation
 import dev.chrisbanes.haze.HazeState
 
+private const val HOME_BLUR_DISTANCE = 240f
+
 @Composable
 internal fun BigPictureHomeBackdrop(
     artwork: String?,
@@ -96,8 +99,15 @@ internal fun BigPictureHomeBackdrop(
             modifier = Modifier.fillMaxSize(),
             label = "Big Picture backdrop"
         ) { (_, url) ->
-            AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (!url.isNullOrBlank()) {
+                var blurReady by remember(url) { mutableStateOf(false) }
+                AsyncImage(
+                    url, null,
+                    Modifier.fillMaxSize().drawWithContent {
+                        if (!blurReady || scroll() < HOME_BLUR_DISTANCE) drawContent()
+                    },
+                    contentScale = ContentScale.Crop
+                )
                 val context = LocalContext.current
                 val blurred = remember(context, url) {
                     ImageRequest.Builder(context)
@@ -110,9 +120,10 @@ internal fun BigPictureHomeBackdrop(
                     blurred, null,
                     Modifier.fillMaxSize().graphicsLayer {
                         compositingStrategy = CompositingStrategy.ModulateAlpha
-                        alpha = (scroll() / 240f).coerceIn(0f, 1f)
+                        alpha = (scroll() / HOME_BLUR_DISTANCE).coerceIn(0f, 1f)
                     },
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { blurReady = true }
                 )
             }
         }

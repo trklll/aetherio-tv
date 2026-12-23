@@ -75,6 +75,9 @@ object CustomPosterUrlResolver {
         shape: String = "poster"
     ): String? {
         if (pattern.isBlank()) return null
+        if (SharedSpatialPosters.ownsPattern(pattern) &&
+            (!SharedSpatialPosters.canUseContentId(ids.id) || (type != "movie" && type != "series" && type != "tv"))
+        ) return null
         val prepared = preparedFor(pattern)
         if (prepared.tokens.isEmpty()) return null
 

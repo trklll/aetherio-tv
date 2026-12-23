@@ -19,6 +19,7 @@ fun LazyListState.keepDetailRowWindow(
     itemIds: List<String>,
     lazyKeyAt: (Int) -> Any?,
     resetKey: String? = null,
+    reportAnchor: Boolean = false,
 ): String? {
     var anchorId by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     var appliedReset by rememberSaveable { mutableStateOf(resetKey) }
@@ -48,12 +49,11 @@ fun LazyListState.keepDetailRowWindow(
     }
 
     if (itemIds.isNotEmpty()) {
-        val index = firstVisibleItemIndex
         val idsChanged = handledInitial && seenIds != itemIds
         if (!handledInitial || idsChanged) {
             if (handledInitial || anchorId != null) {
                 val target = anchorId?.let { id -> itemIds.indexOf(id).takeIf { it >= 0 } }
-                if (target != null && target != index) {
+                if (target != null && target != firstVisibleItemIndex) {
                     requestScrollToItem(target)
                 } else if (target == null) {
                     anchorId = null
@@ -64,5 +64,5 @@ fun LazyListState.keepDetailRowWindow(
         }
     }
 
-    return anchorId?.takeIf { id -> itemIds.contains(id) }
+    return if (reportAnchor) anchorId?.takeIf { it in itemIds } else null
 }
