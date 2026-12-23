@@ -112,7 +112,7 @@ private suspend fun HomeViewModel.filterKidsContinueWatchingItems(
     items.map { item ->
         async {
             semaphore.withPermit {
-                item.takeIf { kidsContentGate.isAllowed(it.contentId(), it.contentType() }
+                item.takeIf { kidsContentGate.isAllowed(it.contentId(), it.contentType()) }
             }
         }
     }.awaitAll().filterNotNull()
