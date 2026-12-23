@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.bigPictureRailFocusTarget
 import com.nuvio.tv.data.mediaserver.ServerCatalog
