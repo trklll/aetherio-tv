@@ -13,12 +13,19 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -56,6 +63,17 @@ import com.nuvio.tv.ui.screens.home.HeroBackdropState
 
 private const val NAVIGATION_FADE_MS = 300
 
+private val NavBackStackEntry.shelfSessionId: Int
+    get() = arguments?.getInt("shelfSession") ?: 0
+
+private val NavBackStackEntry.shelfIndex: Int
+    get() = arguments?.getInt("shelfIndex") ?: -1
+
+private fun shelfStep(from: NavBackStackEntry, to: NavBackStackEntry): Int =
+    if (from.shelfSessionId > 0 && from.shelfSessionId == to.shelfSessionId) {
+        to.shelfIndex.compareTo(from.shelfIndex)
+    } else 0
+
 internal fun navigationPageFadeIn(): EnterTransition =
     fadeIn(animationSpec = tween(durationMillis = NAVIGATION_FADE_MS, easing = FastOutSlowInEasing))
 
@@ -91,6 +109,7 @@ private fun PlaybackNavHost(
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val context = LocalContext.current
+    val homeShelfNavigation = remember(navController) { HomeShelfNavigation { navController.navigate(it) } }
     fun isStreamToPlayer(from: String, to: String): Boolean {
         return from.startsWith("stream/") && to.startsWith("player/")
     }
@@ -111,10 +130,16 @@ private fun PlaybackNavHost(
             val isAutoPlayNav = targetState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
-            if (isStreamToPlayer(from, to) && isAutoPlayNav) {
-                EnterTransition.None
-            } else {
-                navigationPageFadeIn()
+            val step = shelfStep(initialState, targetState)
+            when {
+                step != 0 -> slideInHorizontally(tween(SHELF_STEP_MS, easing = shelfMotionEasing)) {
+                    (it * step * SHELF_PAGE_STRIDE).toInt()
+                }
+                from == Screen.Home.route && targetState.shelfSessionId > 0 -> fadeIn(
+                    tween(SHELF_OPEN_MS, easing = shelfMotionEasing), initialAlpha = 0.99f
+                )
+                isStreamToPlayer(from, to) && isAutoPlayNav -> EnterTransition.None
+                else -> navigationPageFadeIn()
             }
         },
         exitTransition = {
@@ -123,10 +148,13 @@ private fun PlaybackNavHost(
             val isAutoPlayNav = targetState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
-            if (isStreamToPlayer(from, to) && isAutoPlayNav) {
-                ExitTransition.None
-            } else {
-                ExitTransition.KeepUntilTransitionsFinished
+            val step = shelfStep(initialState, targetState)
+            when {
+                step != 0 -> slideOutHorizontally(tween(SHELF_STEP_MS, easing = shelfMotionEasing)) {
+                    (-it * step * SHELF_PAGE_STRIDE).toInt()
+                }
+                isStreamToPlayer(from, to) && isAutoPlayNav -> ExitTransition.None
+                else -> ExitTransition.KeepUntilTransitionsFinished
             }
         },
         popEnterTransition = {
@@ -138,10 +166,12 @@ private fun PlaybackNavHost(
             val isAutoPlayNav = initialState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
-            if (isPlayerToStream(from, to) && isAutoPlayNav) {
-                ExitTransition.None
-            } else {
-                navigationPageFadeOut()
+            when {
+                to == Screen.Home.route && initialState.shelfSessionId > 0 -> fadeOut(
+                    tween(SHELF_CLOSE_MS, easing = shelfMotionEasing), targetAlpha = 0.99f
+                )
+                isPlayerToStream(from, to) && isAutoPlayNav -> ExitTransition.None
+                else -> navigationPageFadeOut()
             }
         }
     ) {
@@ -208,75 +238,77 @@ private fun PlaybackNavHost(
                 }
             }
 
-            HomeScreen(
-                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
-                    val heroBackdrop = HeroBackdropState.consumeAndClear()
-                    navController.navigate(
-                        Screen.Detail.createRoute(
-                            itemId = itemId,
-                            itemType = itemType,
-                            addonBaseUrl = addonBaseUrl,
-                            heroBackdropUrl = heroBackdrop
+            CompositionLocalProvider(LocalHomeShelfNavigation provides homeShelfNavigation) {
+                HomeScreen(
+                    onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                        val heroBackdrop = HeroBackdropState.consumeAndClear()
+                        navController.navigate(
+                            Screen.Detail.createRoute(
+                                itemId = itemId,
+                                itemType = itemType,
+                                addonBaseUrl = addonBaseUrl,
+                                heroBackdropUrl = heroBackdrop
+                            )
                         )
-                    )
-                },
-                onContinueWatchingClick = onContinueWatchingClick@{ item ->
-                    if (!playbackAvailability.canStream(item)) {
-                        Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
-                        return@onContinueWatchingClick
+                    },
+                    onContinueWatchingClick = onContinueWatchingClick@{ item ->
+                        if (!playbackAvailability.canStream(item)) {
+                            Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                            return@onContinueWatchingClick
+                        }
+                        navController.navigate(createContinueWatchingRoute(item))
+                    },
+                    onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginning@{ item ->
+                        if (!playbackAvailability.canStream(item)) {
+                            Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                            return@onContinueWatchingStartFromBeginning
+                        }
+                        navController.navigate(
+                            createContinueWatchingRoute(item, startFromBeginning = true)
+                        )
+                    },
+                    onContinueWatchingPlayManually = onContinueWatchingPlayManually@{ item ->
+                        if (!playbackAvailability.canStream(item)) {
+                            Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                            return@onContinueWatchingPlayManually
+                        }
+                        navController.navigate(
+                            createContinueWatchingRoute(item, manualSelection = true)
+                        )
+                    },
+                    onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
+                        navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
+                    },
+                    onOpenPlatform = { platform ->
+                        navController.navigate(Screen.Platform.createRoute(platform)) { launchSingleTop = true }
+                    },
+                    onNavigateToFolderDetail = { collectionId, folderId ->
+                        navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
                     }
-                    navController.navigate(createContinueWatchingRoute(item))
-                },
-                onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginning@{ item ->
-                    if (!playbackAvailability.canStream(item)) {
-                        Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
-                        return@onContinueWatchingStartFromBeginning
-                    }
-                    navController.navigate(
-                        createContinueWatchingRoute(item, startFromBeginning = true)
-                    )
-                },
-                onContinueWatchingPlayManually = onContinueWatchingPlayManually@{ item ->
-                    if (!playbackAvailability.canStream(item)) {
-                        Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
-                        return@onContinueWatchingPlayManually
-                    }
-                    navController.navigate(
-                        createContinueWatchingRoute(item, manualSelection = true)
-                    )
-                },
-                onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
-                },
-                onOpenPlatform = { platform ->
-                    navController.navigate(Screen.Platform.createRoute(platform)) { launchSingleTop = true }
-                },
-                onNavigateToFolderDetail = { collectionId, folderId ->
-                    navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
-                }
-            )
-        }
+                )
+            }
 
-        composable(
-            route = Screen.Platform.route,
-            arguments = listOf(
-                navArgument("platformId") { type = NavType.StringType },
-                navArgument("sagaId") { type = NavType.IntType; defaultValue = 0 }
-            )
-        ) { platformEntry ->
-            com.nuvio.tv.ui.screens.platform.StreamingPlatformScreen(
-                onOpenSaga = { platform, sagaId ->
-                    navController.navigate(Screen.Platform.createRoute(platform, sagaId))
-                },
-                onOpenTitle = { item ->
-                    navController.navigate(
-                        Screen.Detail.createRoute(
-                            item.id, item.apiType, heroBackdropUrl = item.background,
-                            platformId = platformEntry.arguments?.getString("platformId")
+            composable(
+                route = Screen.Platform.route,
+                arguments = listOf(
+                    navArgument("platformId") { type = NavType.StringType },
+                    navArgument("sagaId") { type = NavType.IntType; defaultValue = 0 }
+                )
+            ) { platformEntry ->
+                com.nuvio.tv.ui.screens.platform.StreamingPlatformScreen(
+                    onOpenSaga = { platform, sagaId ->
+                        navController.navigate(Screen.Platform.createRoute(platform, sagaId))
+                    },
+                    onOpenTitle = { item ->
+                        navController.navigate(
+                            Screen.Detail.createRoute(
+                                item.id, item.apiType, heroBackdropUrl = item.background,
+                                platformId = platformEntry.arguments?.getString("platformId")
+                            )
                         )
-                    )
-                }
-            )
+                    }
+                )
+            }
         }
 
         composable(
@@ -314,6 +346,14 @@ private fun PlaybackNavHost(
                     nullable = true
                     defaultValue = null
                 },
+                navArgument("shelfSession") {
+                    type = NavType.IntType
+                    defaultValue = 0
+                },
+                navArgument("shelfIndex") {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
                 navArgument("playOnLoad") {
                     type = NavType.StringType
                     nullable = true
@@ -347,124 +387,170 @@ private fun PlaybackNavHost(
             val heroBackdropUrl = detailArgs?.getString("heroBackdropUrl")?.takeIf { it.isNotBlank() }
             val playOnLoad = detailArgs?.getString("playOnLoad")?.toBooleanStrictOrNull() == true
             val manualSelection = detailArgs?.getString("manualSelection")?.toBooleanStrictOrNull() == true
-            DetailChildHost(parentNavController = navController) { childNav ->
-            MetaDetailsScreen(
-                returnFocusSeason = returnFocusSeason,
-                returnFocusEpisode = returnFocusEpisode,
-                heroRestoreToken = heroRestoreToken,
-                heroBackdropUrl = heroBackdropUrl,
-                sourcePlatform = com.nuvio.tv.domain.model.StreamingPlatform.entries.firstOrNull {
-                    it.id == detailArgs?.getString("platformId")
-                },
-                playOnLoad = playOnLoad,
-                playOnLoadManually = manualSelection,
-                onReturnFocusConsumed = {
-                    savedState["returnFocusSeason"] = null
-                    savedState["returnFocusEpisode"] = null
-                },
-                onBackPress = {
-                    if (returnToHomeOnBack) {
-                        val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
-                        if (!popped) {
-                            navController.navigate(Screen.Home.route) {
-                                launchSingleTop = true
+            val shelf = remember(backStackEntry) {
+                homeShelfNavigation.session?.takeIf {
+                    it.id == backStackEntry.shelfSessionId &&
+                        backStackEntry.shelfIndex in it.selection.cards.indices
+                }
+            }
+            val shelfIndex = backStackEntry.shelfIndex
+            var expanded by rememberSaveable { mutableStateOf(shelf == null) }
+            var shelfArtworkReady by remember(backStackEntry) { mutableStateOf(false) }
+            val detail: @Composable () -> Unit = {
+                DetailChildHost(parentNavController = navController) { childNav ->
+                    MetaDetailsScreen(
+                        returnFocusSeason = returnFocusSeason,
+                        returnFocusEpisode = returnFocusEpisode,
+                        heroRestoreToken = heroRestoreToken,
+                        heroBackdropUrl = heroBackdropUrl,
+                        fromHomeShelf = shelf != null,
+                        shelfBrowsing = shelf != null && !expanded,
+                        onShelfArtworkReady = { if (shelf != null) shelfArtworkReady = true },
+                        sourcePlatform = com.nuvio.tv.domain.model.StreamingPlatform.entries.firstOrNull {
+                            it.id == detailArgs?.getString("platformId")
+                        },
+                        playOnLoad = playOnLoad,
+                        playOnLoadManually = manualSelection,
+                        onReturnFocusConsumed = {
+                            savedState["returnFocusSeason"] = null
+                            savedState["returnFocusEpisode"] = null
+                        },
+                        onBackPress = {
+                            if (shelf != null) {
+                                if (navController.currentBackStackEntry == backStackEntry) {
+                                    if (expanded) {
+                                        expanded = false
+                                    } else {
+                                        shelf.closingEntry = backStackEntry.id
+                                        homeShelfNavigation.returningTo(shelf, shelf.selection.cards[shelfIndex])
+                                        navController.popBackStack()
+                                    }
+                                }
+                            } else if (returnToHomeOnBack) {
+                                val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
+                                if (!popped) {
+                                    navController.navigate(Screen.Home.route) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } else {
+                                navController.popBackStack()
                             }
+                        },
+                        onNavigateToCastDetail = { personId, personName, preferCrew, roleName, rolePhoto ->
+                            childNav.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew, roleName, rolePhoto))
+                        },
+                        onNavigateToTmdbEntityBrowse = { entityKind, entityId, entityName, sourceType ->
+                            childNav.navigate(
+                                Screen.TmdbEntityBrowse.createRoute(
+                                    entityKind = entityKind,
+                                    entityId = entityId,
+                                    entityName = entityName,
+                                    sourceType = sourceType
+                                )
+                            )
+                        },
+                        onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                            childNav.navigateNestedDetail(itemId, itemType, addonBaseUrl)
+                        },
+                        onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                            savedState["detailPlaybackContentId"] = contentId
+                            navController.navigate(
+                                Screen.Stream.createRoute(
+                                    videoId = videoId,
+                                    contentType = contentType,
+                                    title = title,
+                                    poster = poster,
+                                    backdrop = backdrop,
+                                    logo = logo,
+                                    season = season,
+                                    episode = episode,
+                                    episodeName = episodeName,
+                                    episodeThumbnail = episodeThumbnail,
+                                    genres = genres,
+                                    year = year,
+                                    contentId = contentId,
+                                    contentName = title,
+                                    runtime = runtime,
+                                    returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
+                                    contentLanguage = contentLanguage
+                                )
+                            )
+                        },
+                        onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                            savedState["detailPlaybackContentId"] = contentId
+                            navController.navigate(
+                                Screen.Stream.createRoute(
+                                    videoId = videoId,
+                                    contentType = contentType,
+                                    title = title,
+                                    poster = poster,
+                                    backdrop = backdrop,
+                                    logo = logo,
+                                    season = season,
+                                    episode = episode,
+                                    episodeName = episodeName,
+                                    episodeThumbnail = episodeThumbnail,
+                                    genres = genres,
+                                    year = year,
+                                    contentId = contentId,
+                                    contentName = title,
+                                    runtime = runtime,
+                                    manualSelection = true,
+                                    returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
+                                    contentLanguage = contentLanguage
+                                )
+                            )
+                        },
+                        onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
+                            savedState["detailPlaybackContentId"] = contentId
+                            navController.navigate(
+                                Screen.Stream.createRoute(
+                                    videoId = videoId,
+                                    contentType = contentType,
+                                    title = title,
+                                    poster = poster,
+                                    backdrop = backdrop,
+                                    logo = logo,
+                                    season = season,
+                                    episode = episode,
+                                    episodeName = episodeName,
+                                    episodeThumbnail = episodeThumbnail,
+                                    genres = genres,
+                                    year = year,
+                                    contentId = contentId,
+                                    contentName = title,
+                                    runtime = runtime,
+                                    startFromBeginning = true,
+                                    returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
+                                    contentLanguage = contentLanguage
+                                )
+                            )
                         }
-                    } else {
-                        navController.popBackStack()
-                    }
-                },
-                onNavigateToCastDetail = { personId, personName, preferCrew, roleName, rolePhoto ->
-                    childNav.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew, roleName, rolePhoto))
-                },
-                onNavigateToTmdbEntityBrowse = { entityKind, entityId, entityName, sourceType ->
-                    childNav.navigate(
-                        Screen.TmdbEntityBrowse.createRoute(
-                            entityKind = entityKind,
-                            entityId = entityId,
-                            entityName = entityName,
-                            sourceType = sourceType
-                        )
-                    )
-                },
-                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
-                    childNav.navigateNestedDetail(itemId, itemType, addonBaseUrl)
-                },
-                onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
-                    savedState["detailPlaybackContentId"] = contentId
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
-                            title = title,
-                            poster = poster,
-                            backdrop = backdrop,
-                            logo = logo,
-                            season = season,
-                            episode = episode,
-                            episodeName = episodeName,
-                            episodeThumbnail = episodeThumbnail,
-                            genres = genres,
-                            year = year,
-                            contentId = contentId,
-                            contentName = title,
-                            runtime = runtime,
-                            returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
-                            contentLanguage = contentLanguage
-                        )
-                    )
-                },
-                onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
-                    savedState["detailPlaybackContentId"] = contentId
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
-                            title = title,
-                            poster = poster,
-                            backdrop = backdrop,
-                            logo = logo,
-                            season = season,
-                            episode = episode,
-                            episodeName = episodeName,
-                            episodeThumbnail = episodeThumbnail,
-                            genres = genres,
-                            year = year,
-                            contentId = contentId,
-                            contentName = title,
-                            runtime = runtime,
-                            manualSelection = true,
-                            returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
-                            contentLanguage = contentLanguage
-                        )
-                    )
-                },
-                onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage, episodeThumbnail ->
-                    savedState["detailPlaybackContentId"] = contentId
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
-                            title = title,
-                            poster = poster,
-                            backdrop = backdrop,
-                            logo = logo,
-                            season = season,
-                            episode = episode,
-                            episodeName = episodeName,
-                            episodeThumbnail = episodeThumbnail,
-                            genres = genres,
-                            year = year,
-                            contentId = contentId,
-                            contentName = title,
-                            runtime = runtime,
-                            startFromBeginning = true,
-                            returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
-                            contentLanguage = contentLanguage
-                        )
                     )
                 }
-            )
+            }
+            if (shelf == null) {
+                detail()
+            } else {
+                HomeShelfPage(
+                    session = shelf,
+                    index = shelfIndex,
+                    entryId = backStackEntry.id,
+                    expanded = expanded,
+                    artworkReady = shelfArtworkReady,
+                    onExpand = { expanded = true },
+                    onStep = { step ->
+                        val nextIndex = shelfIndex + step
+                        val next = shelf.selection.cards.getOrNull(nextIndex)
+                        if (next != null && navController.currentBackStackEntry == backStackEntry) {
+                            navController.navigate(next.route(shelf.id, nextIndex)) {
+                                popUpTo(Screen.Home.route)
+                            }
+                        }
+                    },
+                    content = detail
+                )
             }
         }
 

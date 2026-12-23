@@ -34,15 +34,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -94,6 +91,9 @@ import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
 import com.nuvio.tv.ui.components.formatRemainingTime
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
+import com.nuvio.tv.ui.navigation.HomeShelfCard
+import com.nuvio.tv.ui.navigation.HomeShelfSelection
+import com.nuvio.tv.ui.navigation.LocalHomeShelfNavigation
 import com.nuvio.tv.ui.screens.ambient.LocalAmbientIdleController
 import com.nuvio.tv.ui.screens.detail.DetailContextMenu
 import com.nuvio.tv.ui.screens.detail.DetailMenuItem
@@ -111,17 +111,8 @@ import kotlin.math.abs
 
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
-private const val HOME_TITLE_PREVIEW_ENABLED = false
 
 private data class RemovedWatchingCard(val rowKey: String, val cardKey: String, val index: Int)
-
-private val PreviewBoundsSaver = listSaver<Rect?, Float>(
-    save = { bounds -> bounds?.let { listOf(it.left, it.top, it.right, it.bottom) }.orEmpty() },
-    restore = { coordinates ->
-        if (coordinates.size == 4) Rect(coordinates[0], coordinates[1], coordinates[2], coordinates[3])
-        else null
-    }
-)
 
 @OptIn(ExperimentalFoundationApi::class)
 private val KeepHomeHeroAtTop = object : BringIntoViewSpec {
@@ -177,6 +168,7 @@ internal fun BigPictureHomeContent(
             null
         }
     }
+    val shelfNavigation = LocalHomeShelfNavigation.current
     val rows = presentation.rows.list
     val personalRows = remember(rows) {
         rows.filter { it.key == MODERN_CONTINUE_WATCHING_ROW_KEY || it.key == MODERN_UPCOMING_ROW_KEY }
@@ -202,26 +194,6 @@ internal fun BigPictureHomeContent(
     var removedWatchingCard by remember { mutableStateOf<RemovedWatchingCard?>(null) }
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var focusedRow by rememberSaveable { mutableStateOf<String?>(null) }
-    var previewRowKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var previewCardKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var previewSessionItems by remember { mutableStateOf<List<ModernCarouselItem>?>(null) }
-    var previewSource by rememberSaveable(stateSaver = PreviewBoundsSaver) { mutableStateOf<Rect?>(null) }
-    var previewReturning by rememberSaveable { mutableStateOf(false) }
-    var openingDetails by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { openingDetails = false }
-    val previewItems = remember(catalogRows, previewRowKey, previewSessionItems) {
-        val session = previewSessionItems
-        if (session != null) {
-            session
-        } else {
-            val row = catalogRows.firstOrNull { it.key == previewRowKey }
-            val cards = row?.items?.list.orEmpty()
-            val visible = if (row?.title?.trimStart()?.startsWith("Top 10", ignoreCase = true) == true) cards.take(10) else cards
-            visible.previewableCards()
-        }
-    }
-    val previewIndex = previewItems.indexOfFirst { it.key == previewCardKey }
-    val showPreview = HOME_TITLE_PREVIEW_ENABLED && previewIndex >= 0 && !openingDetails
     var restoreKey by remember {
         mutableStateOf<String?>(
             focusedKey ?: if (hero != null) HERO_KEY else
@@ -281,7 +253,7 @@ internal fun BigPictureHomeContent(
         LaunchedEffect(pastHero) { reportPastHero(pastHero) }
         val trailersEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
             uiState.focusedPosterBackdropTrailerEnabled && !scrolled && !railOpen &&
-            !showPreview && !ambientShowing && !heldScroll
+            !ambientShowing && !heldScroll
         val trailerUrl = if (trailersEnabled && hero != null) viewModel.trailerPreviewUrls[hero.id] else null
         var trailerFinished by remember(hero?.id, rotation) { mutableStateOf(false) }
         var trailerStarted by remember(hero?.id, rotation, trailersEnabled) { mutableStateOf(false) }
@@ -293,8 +265,8 @@ internal fun BigPictureHomeContent(
                 trailerStarted = true
             }
         }
-        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, showPreview, ambientShowing) {
-            if (!scrolled && !railOpen && optionsKey == null && !showPreview && !ambientShowing && heroes.size > 1) {
+        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, ambientShowing) {
+            if (!scrolled && !railOpen && optionsKey == null && !ambientShowing && heroes.size > 1) {
                 val hold = when {
                     trailerFinished -> 2500L
                     trailersEnabled && trailerUrl != null -> 35_000L
@@ -306,7 +278,7 @@ internal fun BigPictureHomeContent(
         }
         val menuHaze = heroHaze.takeIf { optionsKey != null }
         val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
-        val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !scrolled && !showPreview }
+        val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !scrolled }
         BigPictureHomeBackdrop(
             artwork = backdrop,
             mediaKey = hero?.id,
@@ -336,14 +308,30 @@ internal fun BigPictureHomeContent(
             sidebarWasExpanded = railOpen
             if (nextRestoreKey != restoreKey) restoreKey = nextRestoreKey
         }
-        LaunchedEffect(restoreKey, deferredRestoreRow, railOpen, showPreview) {
-            if (restoreKey != null && deferredRestoreRow == null && !railOpen && !showPreview) {
+        LaunchedEffect(restoreKey, deferredRestoreRow, railOpen) {
+            if (restoreKey != null && deferredRestoreRow == null && !railOpen) {
                 repeat(2) { withFrameNanos { } }
                 if (!runCatching { restoreFocus.requestFocus() }.getOrDefault(false)) {
                     runCatching { defaultFocus.requestFocus() }
                 }
                 restoreKey = null
             }
+        }
+        val shelfReturn = shelfNavigation?.returnSelection
+        LaunchedEffect(shelfReturn, rowOrder, catalogRows) {
+            val target = shelfReturn ?: return@LaunchedEffect
+            val rowIndex = rowOrder.indexOf(target.rowKey)
+            val row = catalogRows.firstOrNull { it.key == target.rowKey }
+            if (rowIndex >= 0 && row?.items?.list?.any { it.key == target.cardKey } == true) {
+                if (list.layoutInfo.visibleItemsInfo.none { it.key == target.rowKey }) {
+                    list.scrollToItem(rowIndex)
+                }
+                focusedRow = target.rowKey
+                focusedKey = target.cardKey
+                deferredRestoreRow = target.rowKey
+                restoreKey = target.cardKey
+            }
+            shelfNavigation?.consumeReturn(target)
         }
         LaunchedEffect(removedWatchingCard, personalRows, railOpen) {
             val removed = removedWatchingCard ?: return@LaunchedEffect
@@ -427,8 +415,8 @@ internal fun BigPictureHomeContent(
                             logo = heroLogo,
                             scale = scale,
                             height = heroHeight,
-                            canCycle = heroes.size > 1,
-                            canCycleBack = heroIndex > 0,
+                            index = heroIndex,
+                            count = heroes.size,
                             hazeState = heroButtonHaze,
                             onCycle = ::advance,
                             onOpenRail = openRail,
@@ -457,6 +445,7 @@ internal fun BigPictureHomeContent(
                         val horizontal = chronological || (uiState.modernLandscapePostersEnabled && !ranked)
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
                         val rowState = rememberLazyListState()
+                        val cardFrames = remember(row.key) { mutableMapOf<String, Rect>() }
                         LaunchedEffect(restoreKey, deferredRestoreRow, railOpen) {
                             val target = cards.indexOfFirst { it.key == restoreKey }
                             if (target >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
@@ -515,7 +504,10 @@ internal fun BigPictureHomeContent(
                                 Box {
                                     BigPictureCard(
                                         width, height, scale,
-                                        modifier = focus.onGloballyPositioned { bounds = it.boundsInWindow() },
+                                        modifier = focus.onGloballyPositioned {
+                                            bounds = it.boundsInWindow()
+                                            bounds?.let { frame -> cardFrames[card.key] = frame }
+                                        },
                                         cornerRadius = when {
                                             chronological -> (21.6f * scale).dp
                                             horizontal -> (14.4f * scale).dp
@@ -526,17 +518,28 @@ internal fun BigPictureHomeContent(
                                         onClick = {
                                             when (payload) {
                                                 is ModernPayload.Catalog -> if (!loading) {
-                                                    if (card.imageUrl.isPlaceholder() || !HOME_TITLE_PREVIEW_ENABLED) {
+                                                    val selection = if (shelfNavigation != null && !chronological) {
+                                                        val visibleKeys = rowState.layoutInfo.visibleItemsInfo
+                                                            .mapTo(hashSetOf()) { it.key }
+                                                        HomeShelfSelection(
+                                                            row.key,
+                                                            card.key,
+                                                            cards.mapNotNull { candidate ->
+                                                                HomeShelfCard.fromCatalog(
+                                                                    candidate,
+                                                                    artwork = resolveBigPictureCardArtwork(
+                                                                        null, candidate.heroPreview.backdrop,
+                                                                        candidate.imageUrl, horizontal
+                                                                    ),
+                                                                    frame = cardFrames[candidate.key]
+                                                                        ?.takeIf { candidate.key in visibleKeys }
+                                                                )
+                                                            }
+                                                        )
+                                                    } else null
+                                                    if (selection == null || shelfNavigation?.open(selection) != true) {
                                                         HeroBackdropState.update(card.heroPreview.backdrop)
                                                         onNavigateToDetail(payload.itemId, payload.itemType, payload.addonBaseUrl)
-                                                    } else {
-                                                        // Appending a catalog page must not change the slots of an open carousel.
-                                                        previewSessionItems = cards.previewableCards()
-                                                        previewRowKey = row.key
-                                                        previewCardKey = card.key
-                                                        previewSource = bounds
-                                                        previewReturning = false
-                                                        openingDetails = false
                                                     }
                                                 }
                                                 is ModernPayload.CollectionFolder -> onNavigateToFolderDetail(payload.collectionId, payload.folderId)
@@ -562,6 +565,9 @@ internal fun BigPictureHomeContent(
                                         },
                                         onFocused = {
                                             recordFocus(row.key, card.key)
+                                            if (!heldScroll && !chronological && payload is ModernPayload.Catalog) {
+                                                meta?.let(viewModel::onItemFocus)
+                                            }
                                             if (!heldScroll && index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
                                                 catalogId != null && addonId != null && type != null
                                             ) {
@@ -730,34 +736,6 @@ internal fun BigPictureHomeContent(
         }
     }
 
-    if (showPreview) {
-        BigPictureTitlePreview(
-            items = previewItems,
-            selectedIndex = previewIndex,
-            source = previewSource,
-            returning = previewReturning,
-            viewModel = viewModel,
-            onMove = { previewCardKey = previewItems[it].key },
-            onDismiss = {
-                deferredRestoreRow = previewRowKey
-                restoreKey = previewItems[previewIndex].key
-                previewSessionItems = null
-                previewRowKey = null
-                previewCardKey = null
-                previewSource = null
-                previewReturning = false
-            },
-            onExpand = { resolvedBackdrop ->
-                val card = previewItems[previewIndex]
-                val item = card.payload as ModernPayload.Catalog
-                openingDetails = true
-                previewReturning = true
-                HeroBackdropState.update(resolvedBackdrop ?: card.heroPreview.backdrop ?: card.imageUrl)
-                onNavigateToDetail(item.itemId, item.itemType, item.addonBaseUrl)
-            }
-        )
-    }
-
 }
 
 @Composable
@@ -822,9 +800,6 @@ private fun ContinueWatchingContextMenu(
         DetailMenuItem(Icons.Default.DeleteOutline, stringResource(R.string.cw_action_remove), onClick = onRemove)
     }
 }
-
-private fun List<ModernCarouselItem>.previewableCards() =
-    filter { it.payload is ModernPayload.Catalog && !it.imageUrl.isPlaceholder() }
 
 private val RepeatedRowSuffix = Regex(""" - (Movie|Movies|Series|Anime) - \1$""", RegexOption.IGNORE_CASE)
 private val CatalogTypeSuffix = Regex(""" - (Movie|Movies|Anime|Película|Películas)$""", RegexOption.IGNORE_CASE)

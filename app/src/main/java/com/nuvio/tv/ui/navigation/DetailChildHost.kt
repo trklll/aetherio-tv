@@ -192,6 +192,14 @@ internal fun DetailChildHost(
                             nullable = true
                             defaultValue = null
                         },
+                        navArgument("shelfSession") {
+                            type = NavType.IntType
+                            defaultValue = 0
+                        },
+                        navArgument("shelfIndex") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        },
                         navArgument("returnFocusEpisode") {
                             type = NavType.StringType
                             nullable = true

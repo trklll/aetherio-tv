@@ -172,6 +172,7 @@ private const val DETAIL_ENTRY_BACKDROP_FADE_MS = 300
 private const val DETAIL_ENTRY_CONTENT_DELAY_MS = 100L
 private const val DETAIL_ENTRY_CONTENT_FADE_MS = 300
 private const val DETAIL_ENTRY_ARTWORK_TIMEOUT_MS = 1500L
+private const val SHELF_DETAIL_REVEAL_DELAY_MS = 1200L
 
 private enum class DetailShelf(val key: String) {
     TRAILERS("trailers"),
@@ -391,6 +392,9 @@ fun MetaDetailsScreen(
     returnFocusEpisode: Int? = null,
     heroRestoreToken: Int = 0,
     heroBackdropUrl: String? = null,
+    fromHomeShelf: Boolean = false,
+    shelfBrowsing: Boolean = false,
+    onShelfArtworkReady: () -> Unit = {},
     sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform? = null,
     playOnLoad: Boolean = false,
     playOnLoadManually: Boolean = false,
@@ -490,7 +494,7 @@ fun MetaDetailsScreen(
         finishedListener = { playOnLoadReturnContentRevealed = it == 1f }
     )
     val detailEntryBackdropAlpha = animateFloatAsState(
-        targetValue = if (playOnLoad || detailEntryBackdropStarted) 1f else 0f,
+        targetValue = if (fromHomeShelf || playOnLoad || detailEntryBackdropStarted) 1f else 0f,
         animationSpec = tween(
             durationMillis = DETAIL_ENTRY_BACKDROP_FADE_MS,
             easing = FastOutSlowInEasing
@@ -505,12 +509,16 @@ fun MetaDetailsScreen(
         ),
         label = "detailEntryContentAlpha"
     )
-    LaunchedEffect(playOnLoad, uiState.isLoading, uiState.meta != null, detailEntryBackdropStarted) {
+    LaunchedEffect(playOnLoad, uiState.isLoading, uiState.meta != null, detailEntryBackdropStarted, shelfBrowsing) {
         if (!playOnLoad && !detailEntryRevealStarted && !uiState.isLoading && uiState.meta != null) {
-            if (!detailEntryBackdropStarted &&
-                (!entryBackdropUrl.isNullOrBlank() || uiState.meta?.backdropUrl != null)
-            ) delay(DETAIL_ENTRY_ARTWORK_TIMEOUT_MS)
-            delay(DETAIL_ENTRY_CONTENT_DELAY_MS)
+            if (fromHomeShelf) {
+                if (shelfBrowsing) delay(SHELF_DETAIL_REVEAL_DELAY_MS)
+            } else {
+                if (!detailEntryBackdropStarted &&
+                    (!entryBackdropUrl.isNullOrBlank() || uiState.meta?.backdropUrl != null)
+                ) delay(DETAIL_ENTRY_ARTWORK_TIMEOUT_MS)
+                delay(DETAIL_ENTRY_CONTENT_DELAY_MS)
+            }
             detailEntryRevealStarted = true
         }
     }
@@ -677,7 +685,7 @@ fun MetaDetailsScreen(
                 if (playOnLoad && !playOnLoadReturnContentRevealed) {
                     PlaybackHandoffBackdrop(backdropUrl = entryBackdropUrl)
                 } else {
-                    if (!entryBackdropUrl.isNullOrBlank()) {
+                    if (!fromHomeShelf && !entryBackdropUrl.isNullOrBlank()) {
                         val localContext = LocalContext.current
                         val localDensity = LocalDensity.current
                         val configuration = LocalConfiguration.current
@@ -901,8 +909,13 @@ fun MetaDetailsScreen(
                     },
                     contentRevealAlpha = detailEntryContentAlpha,
                     backdropRevealAlpha = detailEntryBackdropAlpha,
-                    onBackdropReady = { detailEntryBackdropStarted = true },
+                    onBackdropReady = {
+                        detailEntryBackdropStarted = true
+                        onShelfArtworkReady()
+                    },
                     heroBackdropUrl = entryBackdropUrl,
+                    fromHomeShelf = fromHomeShelf,
+                    shelfBrowsing = shelfBrowsing,
                     sourcePlatform = sourcePlatform,
                     meta = meta,
                     animeCast = uiState.animeCast,
@@ -1255,6 +1268,8 @@ private fun MetaDetailsContent(
     backdropRevealAlpha: State<Float>? = null,
     onBackdropReady: () -> Unit,
     heroBackdropUrl: String? = null,
+    fromHomeShelf: Boolean,
+    shelfBrowsing: Boolean,
     sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform?,
     meta: Meta,
     animeCast: List<MetaCastMember>?,
@@ -2257,7 +2272,11 @@ private fun MetaDetailsContent(
         frameDetailRow(commentsItemIndex)
     }
 
+    LaunchedEffect(shelfBrowsing) {
+        if (shelfBrowsing) initialHeroFocusRequested = false
+    }
     LaunchedEffect(
+        shelfBrowsing,
         pendingRestoreType,
         pendingRestoreEpisodeId,
         initialHeroFocusRequested,
@@ -2266,7 +2285,7 @@ private fun MetaDetailsContent(
         detailReturnEpisodeFocusRequest?.episode
     ) {
         if (
-            !initialHeroFocusRequested &&
+            !shelfBrowsing && !initialHeroFocusRequested &&
             pendingRestoreType == null &&
             pendingRestoreEpisodeId == null &&
             detailReturnEpisodeFocusRequest?.season == null &&
@@ -2350,7 +2369,7 @@ private fun MetaDetailsContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF1E1E1E))
+            .background(if (fromHomeShelf) Color.Transparent else Color(0xFF1E1E1E))
             .contextMenuScrim(glassOverlayRegistry.menuAnchor)
             .onPreviewKeyEvent { randomEpisodePlaybackPending }
     ) {
@@ -3209,6 +3228,12 @@ private fun MetaDetailsContent(
         }
 
         } // End of the backdrop source; the overlay samples it as a sibling.
+
+        BackHandler(
+            enabled = fromHomeShelf && !shelfBrowsing && isScrolledPastHero && !detailGlassVisible && !childOverlayVisible &&
+                !isTrailerPlaying && selectedComment == null && !isSharedTrailerOverlayVisible &&
+                !showHeroPlayOptionsDialog && !showRandomEpisodeOverlay && !randomEpisodePlaybackPending
+        ) { focusDetailHero() }
 
         openEpisodeDescription?.let { (openedEpisode, requester) ->
             val episode = meta.videos.firstOrNull { it.id == openedEpisode.id } ?: openedEpisode
