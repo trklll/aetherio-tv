@@ -186,8 +186,8 @@ private enum class RestoreTarget {
 
 // Start the artwork fade before revealing the hero copy, actions and rows.
 private const val DETAIL_ENTRY_BACKDROP_FADE_MS = 300
-private const val DETAIL_ENTRY_COLOR_HOLD_MS = 2_000L
-private const val DETAIL_ENTRY_ART_HOLD_MS = 2_000L
+private const val DETAIL_ENTRY_COLOR_HOLD_MS = 1_000L
+private const val DETAIL_ENTRY_ART_HOLD_MS = 1_000L
 private const val DETAIL_ENTRY_CONTENT_FADE_MS = 300
 
 private enum class DetailShelf(val key: String) {
