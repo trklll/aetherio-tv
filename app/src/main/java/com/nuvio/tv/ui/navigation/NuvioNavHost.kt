@@ -489,6 +489,9 @@ private fun PlaybackNavGraph(
                         fromHomeShelf = shelf != null,
                         shelfBrowsing = shelf != null && !expanded,
                         preparedShelfBackdrop = preparedBackdrop,
+                        shelfEntryCovered = homeShelfNavigation.handoff?.let {
+                            it.opening && it.session === shelf
+                        } == true,
                         onShelfBackdropChanged = { backdrop -> shelf?.cacheBackdrop(shelfIndex, backdrop) },
                         onShelfPageReady = { if (shelf != null) homeShelfNavigation.markPageReady(shelf, shelfIndex) },
                         sourcePlatform = com.nuvio.tv.domain.model.StreamingPlatform.entries.firstOrNull {

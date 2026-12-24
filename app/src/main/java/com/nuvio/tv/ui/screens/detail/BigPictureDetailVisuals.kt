@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.detail
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,11 +30,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -54,6 +58,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.data.remote.api.FeaturedDetailAward
 import com.nuvio.tv.domain.model.ContentType
@@ -163,9 +169,18 @@ internal fun DetailHeroArtworkTitle(
     fullScreenHero: Boolean = false
 ) {
     val layout = currentBigPictureDetailLayout()
+    val context = LocalContext.current
     var failed by remember(logo) { mutableStateOf(false) }
     val displayLogo = remember(logo) { logo?.let(::tmdbLogoUrlForDisplay) }
+    val fallbackAlpha = animateFloatAsState(
+        targetValue = if (failed) 1f else 0f,
+        animationSpec = tween(220),
+        label = "Detail title fallback"
+    )
     if (!displayLogo.isNullOrBlank() && !failed) {
+        val request = remember(context, displayLogo) {
+            ImageRequest.Builder(context).data(displayLogo).crossfade(220).build()
+        }
         val alignment = when {
             contentHeader -> Alignment.Center
             fullScreenHero -> Alignment.BottomStart
@@ -177,7 +192,7 @@ internal fun DetailHeroArtworkTitle(
             contentAlignment = alignment
         ) {
             AsyncImage(
-                model = displayLogo,
+                model = request,
                 modifier = Modifier.fillMaxWidth(),
                 contentDescription = if (contentHeader) null else title,
                 onError = { failed = true },
@@ -187,7 +202,9 @@ internal fun DetailHeroArtworkTitle(
         }
     } else {
         SoftShadowText(
-            title, modifier = modifier, color = Color.White,
+            title,
+            modifier = if (failed) modifier.graphicsLayer { alpha = fallbackAlpha.value } else modifier,
+            color = Color.White,
             style = if (contentHeader) detailTextStyle(22, 24, FontWeight.ExtraBold)
             else detailTextStyle(41.6, 44, FontWeight.Black),
             maxLines = 2, overflow = TextOverflow.Ellipsis
@@ -248,22 +265,22 @@ internal fun DetailHeroCopy(
         }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(layout.dp(19)))
-            Box(reveal(120)) {
+            Box(reveal(DETAIL_COPY_REVEAL_DELAY_MS)) {
                 if (synopsis == null) DetailHeroSynopsis(description) else synopsis(description)
             }
             Spacer(Modifier.height(layout.dp(12)))
         }
-        Box(reveal(120)) { ratings() }
+        Box(reveal(DETAIL_COPY_REVEAL_DELAY_MS)) { ratings() }
         val timing = listOfNotNull(year?.takeIf(String::isNotBlank), runtime).joinToString(" · ")
         Spacer(Modifier.height(layout.dp(8)))
         if (timing.isNotEmpty()) {
             SoftShadowText(
-                timing, modifier = reveal(120), color = Color.White.copy(alpha = 0.7f),
+                timing, modifier = reveal(DETAIL_COPY_REVEAL_DELAY_MS), color = Color.White.copy(alpha = 0.7f),
                 style = if (fullScreenHero) detailTextStyle(16, 21) else detailTextStyle(13, 19)
             )
         }
         Spacer(Modifier.height(layout.dp(18)))
-        Box(reveal(240)) { actions() }
+        Box(reveal(DETAIL_ACTION_REVEAL_DELAY_MS)) { actions() }
     }
 }
 

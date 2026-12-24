@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,6 +127,7 @@ internal fun HeroContentSection(
     onSetArtwork: (Boolean, String?) -> Unit,
     isTrailerPlaying: Boolean,
     isBackgroundTrailerPlaying: Boolean,
+    entryRevealElapsed: State<Float>,
     playButtonFocusRequester: FocusRequester,
     restorePlayFocusToken: Int,
     onHeroActionFocused: () -> Unit,
@@ -259,6 +261,9 @@ internal fun HeroContentSection(
                             .padding(horizontal = layout.dp(12), vertical = layout.dp(6))
                     )
                 },
+                reveal = { delayMs ->
+                    Modifier.revealDetailElement(entryRevealElapsed, delayMs, layout.dp(7))
+                },
                 ratings = {
                     if (mdbListRatings?.isEmpty() == false) {
                         MDBListRatingsRow(ratings = mdbListRatings, order = mdbListRatingOrder)
@@ -381,7 +386,9 @@ internal fun HeroContentSection(
                 }).distinct(),
                 directors = meta.director, awards = meta.awards, featuredAward = featuredAward,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = layout.dp(53), bottom = heroContentBottomPadding).then(titleFade)
+                    .padding(end = layout.dp(53), bottom = heroContentBottomPadding)
+                    .then(titleFade)
+                    .revealDetailElement(entryRevealElapsed, DETAIL_ACTION_REVEAL_DELAY_MS, layout.dp(7))
             )
         }
     }

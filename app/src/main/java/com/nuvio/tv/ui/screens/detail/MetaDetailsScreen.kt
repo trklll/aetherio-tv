@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -70,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -85,14 +87,17 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.runtime.State
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -406,6 +411,7 @@ internal fun MetaDetailsScreen(
     fromHomeShelf: Boolean = false,
     shelfBrowsing: Boolean = false,
     preparedShelfBackdrop: ShelfBackdrop? = null,
+    shelfEntryCovered: Boolean = false,
     onShelfBackdropChanged: (ShelfBackdrop?) -> Unit = {},
     onShelfPageReady: () -> Unit = {},
     sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform? = null,
@@ -530,7 +536,12 @@ internal fun MetaDetailsScreen(
     var playOnLoadReturnContentRevealed by remember(playOnLoad) { mutableStateOf(!playOnLoad) }
     val timedEntry = !fromHomeShelf && !playOnLoad
     var colorHoldFinished by rememberSaveable { mutableStateOf(!timedEntry) }
-    var detailEntryRevealStarted by rememberSaveable(entryBackdropUrl) { mutableStateOf(false) }
+    val artworkKey = entryBackdropUrl.orEmpty()
+    var revealedArtworkKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var entryHoldFinished by remember(entryBackdropUrl) { mutableStateOf(false) }
+    val entryReveal = remember(entryBackdropUrl) {
+        Animatable(if (revealedArtworkKey == artworkKey) DETAIL_CONTENT_REVEAL_MS.toFloat() else 0f)
+    }
     LaunchedEffect(timedEntry) {
         if (!colorHoldFinished) {
             delay(DETAIL_ENTRY_COLOR_HOLD_MS)
@@ -560,26 +571,36 @@ internal fun MetaDetailsScreen(
         ),
         label = "detailEntryBackdropAlpha"
     )
-    val detailEntryContentAlpha = animateFloatAsState(
-        targetValue = if (detailEntryRevealStarted) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = DETAIL_ENTRY_CONTENT_FADE_MS,
-            easing = FastOutSlowInEasing
-        ),
-        label = "detailEntryContentAlpha"
-    )
-    val backdropShown = detailEntryBackdropAlpha.value >= 1f
+    val backdropShown by remember(detailEntryBackdropAlpha) {
+        derivedStateOf { detailEntryBackdropAlpha.value >= 1f }
+    }
     // A warm carousel panel already displays the same decoded image underneath.
     val revealBackdropAlpha = if (prepared != null) null else detailEntryBackdropAlpha
-    LaunchedEffect(entryBackdropUrl, colorHoldFinished, backdropShown, artworkSettled, backdropResolved, uiState.isLoading) {
-        if (!detailEntryRevealStarted && colorHoldFinished && backdropResolved && !uiState.isLoading && artworkSettled &&
-            (backdropPainter == null || backdropShown || prepared != null)
-        ) {
-            if (timedEntry) delay(DETAIL_ENTRY_ART_HOLD_MS)
-            detailEntryRevealStarted = true
+    val readyForContent = detailReady && colorHoldFinished && !shelfEntryCovered &&
+        playOnLoadReturnContentRevealed && (backdropPainter == null || backdropShown || prepared != null)
+    LaunchedEffect(entryBackdropUrl, readyForContent) {
+        if (readyForContent && !entryHoldFinished) {
+            if (timedEntry && revealedArtworkKey != artworkKey) delay(DETAIL_ENTRY_ART_HOLD_MS)
+            entryHoldFinished = true
         }
     }
-    val showDetailElements = detailReady && detailEntryRevealStarted
+    val showDetailElements = detailReady && entryHoldFinished
+    var detailElementsPlaced by remember(entryBackdropUrl, showDetailElements) { mutableStateOf(false) }
+    LaunchedEffect(entryReveal, detailElementsPlaced, readyForContent) {
+        if (detailElementsPlaced && readyForContent && revealedArtworkKey != artworkKey) {
+            // Start on the frame after the hidden content is laid out, when it can actually draw.
+            withFrameNanos { }
+            val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            entryReveal.animateTo(
+                DETAIL_CONTENT_REVEAL_MS.toFloat(),
+                tween(
+                    durationMillis = (DETAIL_CONTENT_REVEAL_MS / scale.coerceIn(0.25f, 1f)).roundToInt(),
+                    easing = LinearEasing
+                )
+            )
+            revealedArtworkKey = artworkKey
+        }
+    }
 
     val childOverlayVisible = LocalDetailChildOverlayVisible.current
     BackHandler(enabled = !childOverlayVisible) {
@@ -942,9 +963,10 @@ internal fun MetaDetailsScreen(
                     modifier = Modifier.graphicsLayer {
                         alpha = playOnLoadReturnContentAlpha
                     },
-                    contentRevealAlpha = detailEntryContentAlpha,
+                    entryRevealElapsed = entryReveal.asState(),
                     backdropRevealAlpha = revealBackdropAlpha,
                     showDetailElements = showDetailElements,
+                    onDetailElementsPlaced = { detailElementsPlaced = true },
                     backdropPainter = backdropPainter,
                     resolvedBackdropUrl = entryBackdropUrl.takeIf { decodedImage != null },
                     fromHomeShelf = fromHomeShelf,
@@ -1297,9 +1319,10 @@ internal fun MetaDetailsScreen(
 @Composable
 private fun MetaDetailsContent(
     modifier: Modifier = Modifier,
-    contentRevealAlpha: State<Float>? = null,
+    entryRevealElapsed: State<Float>,
     backdropRevealAlpha: State<Float>? = null,
     showDetailElements: Boolean,
+    onDetailElementsPlaced: () -> Unit,
     backdropPainter: Painter?,
     resolvedBackdropUrl: String?,
     fromHomeShelf: Boolean,
@@ -2308,12 +2331,19 @@ private fun MetaDetailsContent(
         frameDetailRow(commentsItemIndex)
     }
 
+    val entryActionsVisible by remember(entryRevealElapsed) {
+        derivedStateOf { entryRevealElapsed.value >= DETAIL_ACTION_REVEAL_DELAY_MS + 70 }
+    }
+    val entryAnimationFinished by remember(entryRevealElapsed) {
+        derivedStateOf { entryRevealElapsed.value >= DETAIL_CONTENT_REVEAL_MS }
+    }
+    val showBackgroundTrailer = showDetailElements && entryAnimationFinished && isBackgroundTrailerPlaying
     LaunchedEffect(shelfBrowsing) {
         if (shelfBrowsing) initialHeroFocusRequested = false
     }
     LaunchedEffect(
         shelfBrowsing,
-        showDetailElements,
+        entryActionsVisible,
         pendingRestoreType,
         pendingRestoreEpisodeId,
         initialHeroFocusRequested,
@@ -2322,7 +2352,7 @@ private fun MetaDetailsContent(
         detailReturnEpisodeFocusRequest?.episode
     ) {
         if (
-            showDetailElements && !shelfBrowsing && !initialHeroFocusRequested &&
+            entryActionsVisible && !shelfBrowsing && !initialHeroFocusRequested &&
             pendingRestoreType == null &&
             pendingRestoreEpisodeId == null &&
             detailReturnEpisodeFocusRequest?.season == null &&
@@ -2390,7 +2420,7 @@ private fun MetaDetailsContent(
             trailerUrl = trailerUrl,
             trailerAudioUrl = trailerAudioUrl,
             isTrailerPlaying = isTrailerPlaying,
-            isBackgroundTrailerPlaying = showDetailElements && isBackgroundTrailerPlaying,
+            isBackgroundTrailerPlaying = showBackgroundTrailer,
             pauseBackgroundTrailerOnScroll = pauseBackgroundTrailerOnScroll,
             isTrailerPaused = isTrailerPaused,
             showTrailerControls = showTrailerControls,
@@ -2401,7 +2431,7 @@ private fun MetaDetailsContent(
             onTrailerEnded = onTrailerEnded,
             isScrolledPastHero = isScrolledPastHero,
             scrollCssPx = scrollCssPx,
-            contentRevealAlpha = contentRevealAlpha,
+            entryRevealElapsed = entryRevealElapsed,
             backdropRevealAlpha = backdropRevealAlpha,
             modifier = if (detailHeroHaze != null) Modifier.hazeSource(detailHeroHaze) else Modifier,
         )
@@ -2422,9 +2452,9 @@ private fun MetaDetailsContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = contentRevealAlpha?.value ?: 1f }
+                .onPlaced { onDetailElementsPlaced() }
                 .recompositionHighlighter()
-                .fadeBelowHero(listState, belowHeroAlpha)
+                .fadeBelowHero(listState, belowHeroAlpha, entryRevealElapsed, layout.dp(12))
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
                     if (native.action == KeyEvent.ACTION_DOWN) {
@@ -2698,7 +2728,8 @@ private fun MetaDetailsContent(
                         shuffleActionPending = stoppingShuffle,
                         hideLogoDuringTrailer = hideLogoDuringTrailer,
                         isTrailerPlaying = isTrailerPlaying,
-                        isBackgroundTrailerPlaying = isBackgroundTrailerPlaying,
+                        isBackgroundTrailerPlaying = showBackgroundTrailer,
+                        entryRevealElapsed = entryRevealElapsed,
                         playButtonFocusRequester = heroPlayButtonFocusRequester,
                         onHeroActionFocused = {
                             focusedDetailRowKey = null
@@ -3401,30 +3432,36 @@ private fun PlaybackHandoffBackdrop(backdropUrl: String?) {
 }
 
 /**
- * Fades the rows below the hero item while a full-screen trailer plays. On screens
- * taller than the hero (lower-density TV boxes) the next row would otherwise sit over
- * the trailer.
+ * Reveals the rows after the hero copy and hides them while a full-screen trailer
+ * plays. On taller screens the next row would otherwise sit over the trailer.
  */
 private fun Modifier.fadeBelowHero(
     listState: LazyListState,
-    alpha: State<Float>
+    trailerAlpha: State<Float>,
+    entryRevealElapsed: State<Float>,
+    entryLift: Dp
 ): Modifier = drawWithCache {
     val layerPaint = Paint()
     onDrawWithContent {
-        val belowHeroAlpha = alpha.value
+        val entry = detailEntryFraction(entryRevealElapsed.value, DETAIL_ROWS_REVEAL_DELAY_MS)
+        val belowHeroAlpha = trailerAlpha.value * entry
         if (belowHeroAlpha >= 1f) {
             drawContent()
             return@onDrawWithContent
         }
         val heroBottom = listState.layoutInfo.visibleItemsInfo
             .firstOrNull { it.key == "hero" }
-            ?.let { (it.offset + it.size).toFloat() }
+            ?.let { (it.offset + it.size).toFloat().coerceIn(0f, size.height) }
             ?: 0f
         clipRect(bottom = heroBottom) { this@onDrawWithContent.drawContent() }
-        if (belowHeroAlpha > 0f) {
+        if (belowHeroAlpha > 0f && heroBottom < size.height) {
             layerPaint.alpha = belowHeroAlpha
             drawContext.canvas.saveLayer(Rect(0f, heroBottom, size.width, size.height), layerPaint)
-            clipRect(top = heroBottom) { this@onDrawWithContent.drawContent() }
+            clipRect(top = heroBottom) {
+                translate(top = (1f - entry) * entryLift.toPx()) {
+                    this@onDrawWithContent.drawContent()
+                }
+            }
             drawContext.canvas.restore()
         }
     }
@@ -3448,7 +3485,7 @@ private fun BackdropLayer(
     onTrailerEnded: () -> Unit,
     isScrolledPastHero: Boolean,
     scrollCssPx: () -> Float,
-    contentRevealAlpha: State<Float>? = null,
+    entryRevealElapsed: State<Float>,
     backdropRevealAlpha: State<Float>? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -3516,7 +3553,7 @@ private fun BackdropLayer(
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = contentRevealAlpha?.value ?: 1f }
+                .graphicsLayer { alpha = detailEntryFraction(entryRevealElapsed.value) }
                 .drawWithCache {
                     val heroShade = Brush.verticalGradient(
                         0.34f to Color.Transparent,
