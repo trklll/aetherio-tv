@@ -12,12 +12,15 @@ import com.nuvio.tv.domain.model.DebridSettings
 import com.nuvio.tv.domain.model.DebridStreamQuality
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamDebridCacheState
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 import com.nuvio.tv.domain.model.indexOfPluginBingeMatch
 import com.nuvio.tv.domain.model.scraperIdFromPluginBingeGroup
 
 object StreamAutoPlaySelector {
+    private val combiningMarks = Regex("\\p{Mn}+")
+
     internal data class NextEpisodePreference(
         val expectedNames: List<String>,
         val nextEpisodeTitle: String? = null,
@@ -69,6 +72,25 @@ object StreamAutoPlaySelector {
         preferAnimeAv1: Boolean = false
     ): List<AddonStreams> {
         if (streams.isEmpty()) return streams
+        val (spanishAddons, otherAddons) = streams.partition { isSpanishAddon(it.addonName) }
+        val (torrentioAddons, regularAddons) = otherAddons.partition(::isTorrentioSource)
+
+        return orderAddonStreamsByExistingRules(
+            spanishAddons, installedOrder, preferredNames, preferAnimeAv1
+        ) + orderAddonStreamsByExistingRules(
+            regularAddons, installedOrder, preferredNames, preferAnimeAv1
+        ) + orderAddonStreamsByExistingRules(
+            torrentioAddons, installedOrder, preferredNames, preferAnimeAv1
+        )
+    }
+
+    private fun orderAddonStreamsByExistingRules(
+        streams: List<AddonStreams>,
+        installedOrder: List<String>,
+        preferredNames: Set<String>,
+        preferAnimeAv1: Boolean
+    ): List<AddonStreams> {
+        if (streams.isEmpty()) return streams
         if (preferredNames.isNotEmpty()) {
             val (preferred, rest) = streams.partition { it.addonName in preferredNames }
             val orderedPreferred = if (preferAnimeAv1) {
@@ -78,7 +100,9 @@ object StreamAutoPlaySelector {
             } else {
                 preferred
             }
-            return orderedPreferred + orderAddonStreams(rest, installedOrder, preferAnimeAv1 = preferAnimeAv1)
+            return orderedPreferred + orderAddonStreamsByExistingRules(
+                rest, installedOrder, emptySet(), preferAnimeAv1
+            )
         }
 
         val addonRankByName = HashMap<String, Int>(installedOrder.size)
@@ -114,6 +138,18 @@ object StreamAutoPlaySelector {
         val orderedAddons = addonEntries.sortedBy { addonRankByName.getValue(it.addonName) }
         return animePriorityEntries + directDebridEntries + orderedAddons + pluginEntries
     }
+
+    private fun isSpanishAddon(addonName: String): Boolean =
+        "espanol" in normalizedSourceName(addonName)
+
+    private fun isTorrentioSource(group: AddonStreams): Boolean =
+        sequenceOf(group.addonName)
+            .plus(group.streams.asSequence().mapNotNull { it.pluginSourceName })
+            .any { "torrentio" in normalizedSourceName(it) }
+
+    private fun normalizedSourceName(value: String): String = Normalizer
+        .normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .replace(combiningMarks, "")
 
     private fun isPlayable(stream: Stream): Boolean {
         // External URL streams (e.g. error pages, web links) are not playable.

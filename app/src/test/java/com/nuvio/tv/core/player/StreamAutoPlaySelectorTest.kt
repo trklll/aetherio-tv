@@ -51,8 +51,33 @@ class StreamAutoPlaySelectorTest {
             installedOrder = installedOrder
         )
 
-        assertEquals(listOf(animeAv1, animeAddon, animeFlv, torrentio, installedAddon), animeOrdered)
-        assertEquals(listOf(installedAddon, torrentio, animeFlv, animeAddon, animeAv1), regularOrdered)
+        assertEquals(listOf(animeAv1, animeAddon, animeFlv, installedAddon, torrentio), animeOrdered)
+        assertEquals(listOf(installedAddon, animeFlv, animeAddon, animeAv1, torrentio), regularOrdered)
+    }
+
+    @Test
+    fun `Spanish named addons lead and Torrentio is deferred behind other sources`() {
+        val torrentio = addonStreams("Torrentio")
+        val regular = addonStreams("Regular Addon")
+        val spanish = addonStreams("Proveedor Español")
+        val spanishWithoutAccent = addonStreams("Canales ESPANOL")
+        val torrentioPlugin = addonStreams(
+            "Plugin Wrapper",
+            stream("Plugin Wrapper", url = "https://example.com/torrentio.m3u8")
+                .copy(pluginSourceName = "Torrentio")
+        )
+
+        val ordered = StreamAutoPlaySelector.orderAddonStreams(
+            streams = listOf(torrentio, regular, spanish, torrentioPlugin, spanishWithoutAccent),
+            installedOrder = listOf(
+                "Torrentio", "Regular Addon", "Proveedor Español", "Canales ESPANOL", "Plugin Wrapper"
+            )
+        )
+
+        assertEquals(
+            listOf(spanish, spanishWithoutAccent, regular, torrentio, torrentioPlugin),
+            ordered
+        )
     }
 
     @Test
