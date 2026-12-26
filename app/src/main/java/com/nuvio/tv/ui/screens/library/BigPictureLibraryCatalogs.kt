@@ -181,8 +181,7 @@ internal class BigPictureLibraryCatalogs @Inject constructor(
                         title = name,
                         poster = cover?.text("extraLarge") ?: cover?.text("large"),
                         addedAt = 0,
-                        watched = false,
-                        usesOriginalAnimeArtwork = true
+                        watched = false
                     )
                 }
             }.awaitAll().distinctBy(BigPictureLibraryItem::key)
