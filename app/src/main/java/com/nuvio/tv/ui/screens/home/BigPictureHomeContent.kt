@@ -939,12 +939,21 @@ private fun ContinueWatchingContextMenu(
 }
 
 private val CatalogTypeSuffix = Regex(
-    """(?:\s+-\s+(?:Movies?|Series|Anime|Películas?))+$""",
+    """\s+-\s+(Movies?|Series|Anime|Películas?)$""",
     RegexOption.IGNORE_CASE
 )
 
-internal fun normalizeBigPictureShelfTitle(title: String): String =
-    title.trimEnd().replace(CatalogTypeSuffix, "").trim().trimStart { it == '-' || it.isWhitespace() }
+internal fun normalizeBigPictureShelfTitle(title: String): String {
+    val trimmed = title.trimEnd()
+    val suffix = CatalogTypeSuffix.find(trimmed)?.groupValues?.get(1)
+    val normalized = if (suffix == null) {
+        trimmed
+    } else {
+        Regex("""(?:\s+-\s+${Regex.escape(suffix)})+$""", RegexOption.IGNORE_CASE)
+            .replace(trimmed, "")
+    }
+    return normalized.trim().trimStart { it == '-' || it.isWhitespace() }
+}
 
 @Composable
 internal fun BigPictureMediaArtwork(

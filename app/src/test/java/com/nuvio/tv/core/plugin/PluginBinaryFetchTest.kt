@@ -59,7 +59,8 @@ class PluginBinaryFetchTest {
             String::class.java,
             String::class.java,
             Boolean::class.javaPrimitiveType,
-            MutableSet::class.java
+            MutableSet::class.java,
+            Boolean::class.javaPrimitiveType
         ).apply { isAccessible = true }
             .invoke(
                 PluginRuntime(),
@@ -69,7 +70,8 @@ class PluginBinaryFetchTest {
                 bodyKind,
                 body,
                 true,
-                mutableSetOf<Call>()
+                mutableSetOf<Call>(),
+                false
             )
             .let { JsonParser.parseString(it as String).asJsonObject }
 }

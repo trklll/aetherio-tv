@@ -66,6 +66,17 @@ jobs:
       - name: Run full-debug unit tests
         run: ./gradlew :app:testFullDebugUnitTest --stacktrace
 
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: aetherio-tv-unit-test-reports-${{ github.run_id }}
+          path: |
+            app/build/reports/tests/testFullDebugUnitTest
+            app/build/test-results/testFullDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Decode signing keystore
         env:
           AETHERIO_RELEASE_KEYSTORE_BASE64: ${{ secrets.AETHERIO_RELEASE_KEYSTORE_BASE64 }}

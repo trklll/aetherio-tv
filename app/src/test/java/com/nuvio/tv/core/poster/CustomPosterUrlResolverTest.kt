@@ -132,8 +132,14 @@ class CustomPosterUrlResolverTest {
             "series"
         )
 
-        assertEquals("${SharedSpatialPosters.BASE_URL}/api/poster/movie/550?lang=es&region=MX", movie)
-        assertEquals("${SharedSpatialPosters.BASE_URL}/api/poster/series/1396?lang=es&region=MX", series)
+        assertEquals(
+            "${SharedSpatialPosters.BASE_URL}/api/poster/movie/550?lang=es&region=MX&by=0&br=0&ranking=0",
+            movie
+        )
+        assertEquals(
+            "${SharedSpatialPosters.BASE_URL}/api/poster/series/1396?lang=es&region=MX&by=0&br=0&ranking=0",
+            series
+        )
         assertFalse(CustomPosterUrlResolver.supportsShape(SharedSpatialPosters.DEFAULT_POSTER_PATTERN))
     }
 
@@ -150,7 +156,10 @@ class CustomPosterUrlResolverTest {
             "series"
         )
 
-        assertEquals("${SharedSpatialPosters.BASE_URL}/api/poster/movie/tt0137523?lang=es&region=MX", imdb)
+        assertEquals(
+            "${SharedSpatialPosters.BASE_URL}/api/poster/movie/tt0137523?lang=es&region=MX&by=0&br=0&ranking=0",
+            imdb
+        )
         assertNull(unsupported)
     }
 

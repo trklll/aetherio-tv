@@ -139,19 +139,19 @@ class AddonManifestPlaceholderTest {
     }
 
     @Test
-    fun `unsupported addon manifests are rejected before an API request`() = runBlocking {
+    fun `invalid addon urls are rejected before an API request`() = runBlocking {
         val harness = newRepository(reachable = true)
         withTimeout(5_000) {
             harness.repository.getInstalledAddons().first { list ->
                 list.singleOrNull()?.version == REAL_VERSION
             }
         }
-        val callsBeforeUnsupportedFetch = harness.manifestCalls.get()
+        val callsBeforeInvalidFetch = harness.manifestCalls.get()
 
-        val result = harness.repository.fetchAddon("https://addon.example")
+        val result = harness.repository.fetchAddon("file://addon.example")
 
         assertTrue(result is NetworkResult.Error)
-        assertEquals(callsBeforeUnsupportedFetch, harness.manifestCalls.get())
+        assertEquals(callsBeforeInvalidFetch, harness.manifestCalls.get())
     }
 
     /**
