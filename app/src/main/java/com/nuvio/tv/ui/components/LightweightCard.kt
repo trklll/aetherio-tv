@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.layout
@@ -72,15 +74,15 @@ fun LightweightCard(
     modifier: Modifier = Modifier,
     focusedBorder: Border = Border.None,
     focusedGlow: Glow = Glow.None,
+    visualScale: State<Float>? = null,
+    scaleOrigin: TransformOrigin = TransformOrigin.Center,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
-    val zIndex = animateFloatAsState(
-        targetValue = if (focused) FOCUSED_Z_INDEX else NON_FOCUSED_Z_INDEX,
-        label = "zIndex"
-    )
+    val targetZIndex = if (focused) FOCUSED_Z_INDEX else NON_FOCUSED_Z_INDEX
+    val animatedZIndex = if (visualScale == null) animateFloatAsState(targetZIndex, label = "zIndex") else null
     val border = if (focused || pressed) focusedBorder else Border.None
     val glow = if (focused && !pressed) focusedGlow else Glow.None
     val glowColor = if (glow.elevationColor == MaterialTheme.colorScheme.surface) {
@@ -126,7 +128,12 @@ fun LightweightCard(
                     }
                     onLongClick { false }
                 }
-                .graphicsLayer(scaleX = 1f, scaleY = 1f)
+                .graphicsLayer {
+                    val scale = visualScale?.value ?: 1f
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = scaleOrigin
+                }
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         CardGlowElement(shape, glowBlurRadiusPx, glowColor)
@@ -137,7 +144,7 @@ fun LightweightCard(
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     layout(placeable.width, placeable.height) {
-                        placeable.place(0, 0, zIndex = zIndex.value)
+                        placeable.place(0, 0, zIndex = animatedZIndex?.value ?: targetZIndex)
                     }
                 }
                 .then(if (border != Border.None) CardBorderElement(shape, border) else Modifier)

@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -55,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -523,8 +523,8 @@ internal fun EpisodesRow(
             val episodeOnFocusRestored = remember(isRestoreTarget, onRestoreFocusHandled) {
                 if (isRestoreTarget) onRestoreFocusHandled else null
             }
-            var thumbnailBounds by remember(episode.id) { mutableStateOf<Rect?>(null) }
-            var thumbnailFocused by remember(episode.id) { mutableStateOf(false) }
+            var thumbnailCoordinates by remember(episode.id) { mutableStateOf<LayoutCoordinates?>(null) }
+            val thumbnailFocused = remember(episode.id) { mutableStateOf(false) }
             val focusEnabled = restoreEpisodeId.isNullOrBlank() || isRestoreTarget
             Box {
                 Column {
@@ -535,7 +535,7 @@ internal fun EpisodesRow(
                         blurUnwatched = blurUnwatchedEpisodes,
                         layout = layout,
                         fallbackImage = fallbackImage,
-                        modifier = Modifier.onGloballyPositioned { thumbnailBounds = it.boundsInWindow() },
+                        modifier = Modifier.onGloballyPositioned { thumbnailCoordinates = it },
                         onClick = { onEpisodeManualPlayClick(episode) },
                         onLongPress = episodeOnLongPress,
                         upFocusRequester = upFocusRequester,
@@ -543,7 +543,7 @@ internal fun EpisodesRow(
                         downFocusRequester = descriptionFocusRequester,
                         focusRequester = episodeFocusRequester,
                         isFocusEnabled = focusEnabled,
-                        onFocusChanged = { thumbnailFocused = it },
+                        onFocusChanged = { thumbnailFocused.value = it },
                         onFocused = episodeOnFocused,
                         onFocusRestored = episodeOnFocusRestored
                     )
@@ -569,7 +569,7 @@ internal fun EpisodesRow(
                     }
                     DetailEpisodeMenu(
                         episode = episode,
-                        anchor = thumbnailBounds,
+                        anchor = thumbnailCoordinates?.takeIf { it.isAttached }?.boundsInWindow(),
                         isWatched = isMarkedWatched || progress?.isCompleted() == true,
                         pending = episodePendingKey(episode) in episodeWatchedPendingKeys,
                         isSeasonFullyWatched = isSeasonFullyWatched,
@@ -737,7 +737,7 @@ internal fun EpisodeCard(
             .build()
     }
 
-    val scale by androidx.compose.animation.core.animateFloatAsState(
+    val scale = androidx.compose.animation.core.animateFloatAsState(
         if (isFocused) layout.episodeCardFocusScale else 1f, label = "detailEpisodeFocus"
     )
     LightweightCard(
@@ -750,10 +750,6 @@ internal fun EpisodeCard(
         },
         modifier = modifier
             .width(cardWidth)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .bigPictureRailFocusTarget(focusRequester)
             .then(if (isCurrentEpisode) Modifier.semantics { selected = true } else Modifier)
             .onFocusChanged {
@@ -811,7 +807,8 @@ internal fun EpisodeCard(
                 }
             },
         shape = shape,
-        containerColor = Color.Transparent
+        containerColor = Color.Transparent,
+        visualScale = scale
     ) {
         Box(
             Modifier.width(cardWidth).height(cardHeight)

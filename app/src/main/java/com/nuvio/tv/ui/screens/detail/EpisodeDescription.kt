@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,13 +33,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -77,7 +79,7 @@ private val episodeSecondary = Color.White.copy(alpha = 0.62f)
 internal fun EpisodeDescriptionCard(
     episode: Video,
     ageRating: String?,
-    thumbnailFocused: Boolean,
+    thumbnailFocused: State<Boolean>,
     enabled: Boolean,
     requester: FocusRequester,
     thumbnailRequester: FocusRequester,
@@ -87,18 +89,15 @@ internal fun EpisodeDescriptionCard(
 ) {
     val layout = currentBigPictureDetailLayout()
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) layout.episodeCardFocusScale else 1f, label = "episodeDescriptionScale")
-    val background = when {
-        focused -> Color.White
-        thumbnailFocused -> DetailDescriptionTint
-        else -> Color.Transparent
-    }
+    val scale = animateFloatAsState(if (focused) layout.episodeCardFocusScale else 1f, label = "episodeDescriptionScale")
     val shape = RoundedCornerShape(layout.dp(16))
     val thumbnailFocusOverhang = layout.episodeCardHeight * ((layout.episodeCardFocusScale - 1f) / 2f)
     LightweightCard(
         onClick = onClick,
         shape = shape,
         containerColor = Color.Transparent,
+        visualScale = scale,
+        scaleOrigin = TransformOrigin(0.5f, 0f),
         modifier = Modifier.padding(top = thumbnailFocusOverhang + layout.dp(6))
             .width(layout.episodeCardWidth)
             .layout { measurable, constraints ->
@@ -110,11 +109,6 @@ internal fun EpisodeDescriptionCard(
                 }
             }
             .zIndex(if (focused) 1f else 0f)
-            .graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, 0f)
-                scaleX = scale
-                scaleY = scale
-            }
             .bigPictureRailFocusTarget(requester)
             .onFocusChanged {
                 focused = it.isFocused
@@ -127,7 +121,20 @@ internal fun EpisodeDescriptionCard(
             }
     ) {
         EpisodeDescriptionContent(
-            episode, ageRating, Modifier.background(background, shape), highlighted = focused
+            episode,
+            ageRating,
+            Modifier.drawWithCache {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                onDrawBehind {
+                    val background = when {
+                        focused -> Color.White
+                        thumbnailFocused.value -> DetailDescriptionTint
+                        else -> Color.Transparent
+                    }
+                    drawOutline(outline, background)
+                }
+            },
+            highlighted = focused
         )
     }
 }

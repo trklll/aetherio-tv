@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -219,7 +221,8 @@ internal fun BigPictureHomeContent(
     }
 
     fun recordFocus(row: String, key: String) {
-        if (row != focusedRow && focusedRow != null && restoreKey == null && removedWatchingCard == null) {
+        val previousRow = focusedRow
+        if (row != previousRow && previousRow != null && restoreKey == null && removedWatchingCard == null) {
             rowToAlign = row
         }
         focusedRow = row
@@ -303,7 +306,8 @@ internal fun BigPictureHomeContent(
         }
         val menuHaze = heroHaze.takeIf { optionsKey != null }
         val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
-        PrefetchDetailArtwork(backdrop, focusedKey == HERO_KEY || focusedKey == null)
+        val heroFocused by remember { derivedStateOf { focusedKey == HERO_KEY || focusedKey == null } }
+        PrefetchDetailArtwork(backdrop, heroFocused)
         val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !scrolled }
         BigPictureHomeBackdrop(
             artwork = backdrop,
@@ -446,7 +450,9 @@ internal fun BigPictureHomeContent(
                         val horizontal = cardSize.width > cardSize.height
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
                         val rowState = rememberLazyListState()
-                        val cardFrames = remember(row.key) { mutableMapOf<String, Rect>() }
+                        val cardCoordinates = remember(row.key) { mutableMapOf<String, LayoutCoordinates>() }
+                        fun cardFrame(key: String): Rect? =
+                            cardCoordinates[key]?.takeIf { it.isAttached }?.boundsInWindow()
                         LaunchedEffect(restoreKey, deferredRestoreRow, railOpen) {
                             val target = cards.indexOfFirst { it.key == restoreKey }
                             if (target >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
@@ -483,7 +489,6 @@ internal fun BigPictureHomeContent(
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
                                 val subtitle = card.subtitle.takeIf { chronological && !continueWatchingRow }
                                 val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
-                                var bounds by remember { mutableStateOf<Rect?>(null) }
                                 val artwork = if (watching != null) {
                                     continueWatchingImageModel(
                                         watching, uiState.useEpisodeThumbnailsInCw, allowPosterFallback = false
@@ -496,17 +501,19 @@ internal fun BigPictureHomeContent(
                                         preferBackdrop = horizontal
                                     )
                                 }
-                                if (!chronological && payload is ModernPayload.Catalog) {
-                                    PrefetchDetailArtwork(card.heroPreview.backdrop ?: artwork, focusedKey == card.key)
+                                val prefetchArtwork = if (!chronological && payload is ModernPayload.Catalog) {
+                                    card.heroPreview.backdrop ?: artwork
+                                } else null
+                                DisposableEffect(cardCoordinates, card.key) {
+                                    onDispose { cardCoordinates.remove(card.key) }
                                 }
                                 Box {
                                     BigPictureCard(
                                         width, height, scale,
-                                        modifier = focus.onGloballyPositioned {
-                                            bounds = it.boundsInWindow()
-                                            bounds?.let { frame ->
-                                                cardFrames[card.key] = frame
-                                                shelfNavigation?.updateReturnFrame(row.key, card.key, frame)
+                                        modifier = focus.onGloballyPositioned { coordinates ->
+                                            cardCoordinates[card.key] = coordinates
+                                            if (shelfNavigation?.handoff?.opening == false) {
+                                                shelfNavigation.updateReturnFrame(row.key, card.key, coordinates.boundsInWindow())
                                             }
                                         },
                                         cornerRadius = when {
@@ -517,6 +524,10 @@ internal fun BigPictureHomeContent(
                                         focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
                                         stableFocusBounds = true,
                                         keepFocusAppearance = optionsKey == card.key,
+                                        prefetchArtwork = prefetchArtwork,
+                                        onFocusSettled = if (!chronological && payload is ModernPayload.Catalog && meta != null) {
+                                            { viewModel.onItemFocus(meta) }
+                                        } else null,
                                         onClick = {
                                             when (payload) {
                                                 is ModernPayload.Catalog -> if (!loading) {
@@ -533,8 +544,7 @@ internal fun BigPictureHomeContent(
                                                                         null, candidate.heroPreview.backdrop,
                                                                         candidate.imageUrl, horizontal
                                                                     ),
-                                                                    frame = cardFrames[candidate.key]
-                                                                        ?.takeIf { candidate.key in visibleKeys }
+                                                                    frame = if (candidate.key in visibleKeys) cardFrame(candidate.key) else null
                                                                 )
                                                             }
                                                         )
@@ -553,13 +563,13 @@ internal fun BigPictureHomeContent(
                                             loading -> null
                                             watching != null -> {
                                                 {
-                                                    optionsAnchor = bounds
+                                                    optionsAnchor = cardFrame(card.key)
                                                     optionsKey = card.key
                                                 }
                                             }
                                             meta != null && payload is ModernPayload.Catalog -> {
                                                 {
-                                                    optionsAnchor = bounds
+                                                    optionsAnchor = cardFrame(card.key)
                                                     optionsKey = card.key
                                                     viewModel.refreshPosterLibraryStatus(meta)
                                                 }
@@ -568,9 +578,6 @@ internal fun BigPictureHomeContent(
                                         },
                                         onFocused = {
                                             recordFocus(row.key, card.key)
-                                            if (!chronological && payload is ModernPayload.Catalog) {
-                                                meta?.let(viewModel::onItemFocus)
-                                            }
                                             if (index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
                                                 catalogId != null && addonId != null && type != null
                                             ) {

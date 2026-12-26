@@ -26,9 +26,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +56,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.NuvioLazyRow
+import com.nuvio.tv.ui.components.PrefetchDetailArtwork
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.contentRowTitleColor
+import kotlinx.coroutines.delay
 
 internal const val BIG_PICTURE_GUTTER = 38.4f
 
@@ -178,9 +182,23 @@ internal fun BigPictureCard(
     showBorder: Boolean = true,
     onContextMenu: ((Rect?) -> Unit)? = null,
     stableFocusBounds: Boolean = false,
+    prefetchArtwork: String? = null,
+    onFocusSettled: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    if (prefetchArtwork != null) {
+        PrefetchDetailArtwork(prefetchArtwork, focused)
+    }
+    if (onFocusSettled != null) {
+        val onSettled by rememberUpdatedState(onFocusSettled)
+        LaunchedEffect(focused) {
+            if (focused) {
+                delay(180)
+                onSettled()
+            }
+        }
+    }
     val highlighted = focused || keepFocusAppearance
     val focusScale by animateFloatAsState(
         targetValue = if (highlighted) focusedScale else 1f,

@@ -871,6 +871,7 @@ class HomeViewModel @Inject constructor(
 
     /** Called by the Home content when the focused row changes. */
     fun setLiveFocusedRowKey(rowKey: String?) {
+        if (liveFocusedRowKey == rowKey) return
         liveFocusedRowKey = rowKey
         onFocusedRowChangedForMdbBatch(rowKey)
     }
