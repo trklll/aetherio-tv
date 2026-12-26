@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.AvatarInitials
 import com.nuvio.tv.ui.components.TvMediaShelf
 import com.nuvio.tv.ui.components.mediaShelfFocus
 import com.nuvio.tv.ui.components.mediaCardFocusScale
@@ -263,7 +264,6 @@ private fun CastMemberItem(
     val layout = currentBigPictureDetailLayout()
     val nameStyle = detailTextStyle(19, 24, androidx.compose.ui.text.font.FontWeight.Medium)
     val characterStyle = detailTextStyle(16, 20, androidx.compose.ui.text.font.FontWeight.Medium)
-    val initialsStyle = detailTextStyle(42, 44, androidx.compose.ui.text.font.FontWeight.Black)
     val photo = member.photo
     val photoModel = remember(context, photo, cardSizePx) {
         photo?.takeIf { it.isNotBlank() }?.let { url ->
@@ -340,12 +340,7 @@ private fun CastMemberItem(
                         modifier = Modifier.fillMaxSize().background(currentBgColor),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = member.name.split(' ').filter(String::isNotBlank).take(2)
-                                .joinToString("") { it.take(1).uppercase() },
-                            style = initialsStyle,
-                            color = NuvioTheme.colors.TextPrimary
-                        )
+                        AvatarInitials(member.name, cardSize)
                     }
                 }
             }

@@ -110,6 +110,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import com.nuvio.tv.R
 import com.nuvio.tv.LocalBigPicturePastHero
+import com.nuvio.tv.LocalBigPictureVideoVisible
 import com.nuvio.tv.ui.util.dpadVerticalFastScroll
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -3478,6 +3479,10 @@ private fun BackdropLayer(
     // background and full-screen trailer keeps the same player running, so no new first frame
     // arrives and resetting here would leave the gradient and backdrop stuck on screen.
     val isAnyTrailerPlaying = isTrailerPlaying || isBackgroundTrailerPlaying
+    val reportVideoVisible = LocalBigPictureVideoVisible.current
+    val videoVisible = isTrailerPlaying || isBackgroundTrailerVisible
+    LaunchedEffect(videoVisible, reportVideoVisible) { reportVideoVisible(videoVisible) }
+    DisposableEffect(reportVideoVisible) { onDispose { reportVideoVisible(false) } }
     var isTrailerRendered by remember(isAnyTrailerPlaying, trailerUrl) { mutableStateOf(false) }
     val backdropAlphaState = animateFloatAsState(
         targetValue = when {

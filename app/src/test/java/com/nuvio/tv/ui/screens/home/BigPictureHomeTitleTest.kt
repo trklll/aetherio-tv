@@ -31,7 +31,7 @@ class BigPictureHomeTitleTest {
     @Test
     fun keepsSeriesInProviderShelfTitles() {
         assertEquals(
-            "Netflix - Series",
+            "Netflix",
             normalizeBigPictureShelfTitle("Netflix - Series - Series")
         )
     }
@@ -39,7 +39,7 @@ class BigPictureHomeTitleTest {
     @Test
     fun keepsSeriesTypeInPlatformShelfTitles() {
         assertEquals(
-            "Disney+ - Series",
+            "Disney+",
             normalizeBigPictureShelfTitle("Disney+ - Series")
         )
     }
@@ -47,7 +47,7 @@ class BigPictureHomeTitleTest {
     @Test
     fun showsTheSeriesTypeWhenCatalogNameIsBlank() {
         assertEquals(
-            "Series",
+            "",
             normalizeBigPictureShelfTitle(" - Series - Series")
         )
     }

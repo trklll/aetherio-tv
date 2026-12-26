@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.ui.components.AvatarInitials
 import com.nuvio.tv.ui.components.BigPictureCard
 import com.nuvio.tv.ui.components.TvMediaShelf
 import com.nuvio.tv.ui.components.mediaShelfFocus
@@ -1230,7 +1231,7 @@ private fun SearchPeopleRail(
                         if (person.photo != null) {
                             AsyncImage(person.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         } else {
-                            SearchText(person.name.take(1), 56, scale, weight = FontWeight.SemiBold)
+                            AvatarInitials(person.name, 200.dp * scale)
                         }
                     }
                     Spacer(Modifier.height(48.dp * scale))

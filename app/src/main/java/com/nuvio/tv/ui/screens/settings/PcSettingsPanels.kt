@@ -117,33 +117,32 @@ internal fun PcSettingsPageContent(
         PcSettingsPage.CONNECTION, PcSettingsPage.AETHERIO_CLOUD ->
             AetherioCloudAccountSettingsContent(rowFocus = rowFocus)
 
-        PcSettingsPage.PROFILES -> {
+        PcSettingsPage.PROFILES, PcSettingsPage.MANAGE_PROFILES -> {
             if (activeProfileId == 1) {
+                profiles.forEach { profile ->
+                    val id = "profile_${profile.id}"
+                    PcPillRow(
+                        title = profile.name,
+                        description = stringResource(R.string.profile_edit_header),
+                        value = if (profile.id == activeProfileId) stringResource(R.string.bp_settings_profile_active) else null,
+                        modifier = Modifier.focusRequester(rowFocus(id)),
+                        onClick = { onExternal(id) { onManageProfile(profile.id) } },
+                        leading = {
+                            ProfileAvatarCircle(
+                                name = profile.name,
+                                colorHex = profile.avatarColorHex,
+                                size = 28.dp,
+                                avatarImageUrl = profileAvatars[profile.id],
+                                neutralFallback = true
+                            )
+                        }
+                    )
+                }
                 if (canCreateProfile) {
                     action("create", R.string.profile_create_title, R.string.bp_settings_profiles_help, navigate = onCreateProfile)
                 }
-                link(PcSettingsPage.MANAGE_PROFILES, R.string.profile_manage_title, R.string.profile_subtitle)
             }
             action("switch", R.string.bp_rail_switch_profile, R.string.bp_settings_switch_help, navigate = onSwitchProfile)
-        }
-
-        PcSettingsPage.MANAGE_PROFILES -> profiles.forEach { profile ->
-            val id = "profile_${profile.id}"
-            PcPillRow(
-                title = profile.name,
-                description = stringResource(R.string.profile_subtitle),
-                value = if (profile.id == activeProfileId) stringResource(R.string.bp_settings_profile_active) else null,
-                modifier = Modifier.focusRequester(rowFocus(id)),
-                onClick = { onExternal(id) { onManageProfile(profile.id) } },
-                leading = {
-                    ProfileAvatarCircle(
-                        name = profile.name,
-                        colorHex = profile.avatarColorHex,
-                        size = 22.dp,
-                        avatarImageUrl = profileAvatars[profile.id]
-                    )
-                }
-            )
         }
 
         PcSettingsPage.DESIGN -> {

@@ -43,6 +43,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import com.nuvio.tv.ui.screens.profile.ProfileSelectionMode
+import com.nuvio.tv.ui.screens.player.StaticVideoGlass
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -117,6 +119,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import java.util.Date
 
+internal val LocalBigPictureVideoVisible = compositionLocalOf<(Boolean) -> Unit> { {} }
 internal val LocalBigPicturePastHero = compositionLocalOf<(Boolean) -> Unit> { {} }
 internal val LocalBigPictureIntroActive = compositionLocalOf<(Boolean) -> Unit> { {} }
 internal val LocalBigPictureOpenRail = compositionLocalOf<() -> Unit> { {} }
@@ -211,7 +214,8 @@ internal fun BigPictureNavigation(
     var createProfile by remember(currentRoute) { mutableStateOf(false) }
     var unlockProfile by remember(currentRoute) { mutableStateOf<UserProfile?>(null) }
     var selectingProfile by remember(currentRoute) { mutableStateOf(false) }
-    val profileOverlayOpen = createProfile || unlockProfile != null
+    var profileOptionsId by remember(currentRoute) { mutableStateOf<Int?>(null) }
+    val profileOverlayOpen = createProfile || unlockProfile != null || profileOptionsId != null
     var restoreContent by remember(currentRoute) { mutableStateOf(false) }
     var contentHasFocus by remember { mutableStateOf(false) }
     val navigationKeys = remember { BigPictureNavigationKeyTracker() }
@@ -226,7 +230,9 @@ internal fun BigPictureNavigation(
     }
     val railPastHero = if (isDetail) detailPastHero else currentRoute == Screen.Home.route && pastHero
     // Only the expanded menu samples the page; rail focus and scrolling don't need a live copy.
-    val useRailBlur = showRail && supportsBlur && expanded
+    var videoVisible by remember(currentRoute) { mutableStateOf(false) }
+    val reportVideoVisible: (Boolean) -> Unit = remember(currentRoute) { { videoVisible = it } }
+    val useRailBlur = showRail && supportsBlur && expanded && !videoVisible
     val needsPillFocus = showRail && !hideRailPill && !isDetail && !expanded && !contentHasFocus && !railPastHero
 
     fun open() {
@@ -358,6 +364,7 @@ internal fun BigPictureNavigation(
                 LocalSidebarExpanded provides expanded,
                 LocalContentFocusRequester provides contentFallback,
                 LocalBigPicturePastHero provides reportPastHero,
+                LocalBigPictureVideoVisible provides reportVideoVisible,
                 LocalBigPictureIntroActive provides reportIntro,
                 LocalBigPictureNavigationKeyIsRepeat provides { navigationKeys.isRepeat },
                 LocalBigPictureRailFocus provides detailRailFocus,
@@ -404,6 +411,7 @@ internal fun BigPictureNavigation(
                         }
                     },
                 hazeState = haze.takeIf { useRailBlur },
+                staticVideoGlass = videoVisible,
                 scale = scale,
                 panelMaxHeight = maxHeight - railTop - 16.dp * scale,
                 modifier = Modifier.align(Alignment.TopStart).offset(railStart, railTop),
@@ -433,6 +441,7 @@ internal fun BigPictureNavigation(
                         },
                         onBack = ::closeProfiles,
                         onAddProfile = { if (profilesOpen && !profileOverlayOpen) createProfile = true },
+                        onProfileOptions = if (activeProfileId == 1) { profile -> profileOptionsId = profile.id } else null,
                         onProfileClick = { profile ->
                             if (profilesOpen && !profileOverlayOpen && !selectingProfile) {
                                 val locks = profileViewModel.profilePinEnabled.value
@@ -461,6 +470,17 @@ internal fun BigPictureNavigation(
             )
         }
 
+        profileOptionsId?.let { id ->
+            ProfileSelectionScreen(
+                onProfileSelected = {},
+                screenMode = ProfileSelectionMode.Management,
+                viewModel = profileViewModel,
+                initialOptionsProfileId = id,
+                optionsOpenedByLongPress = true,
+                onBackPress = { profileOptionsId = null },
+                onProfileOptionsDismiss = { profileOptionsId = null }
+            )
+        }
         if (createProfile) {
             ProfileSelectionScreen(
                 onProfileSelected = {},
@@ -504,6 +524,7 @@ private fun BigPictureRail(
     hidePill: Boolean,
     pillModifier: Modifier,
     hazeState: HazeState?,
+    staticVideoGlass: Boolean,
     scale: Float,
     panelMaxHeight: Dp,
     modifier: Modifier,
@@ -620,8 +641,8 @@ private fun BigPictureRail(
                     blurRadius = 60.dp * scale
                     noiseFactor = 0f
                     inputScale = HazeInputScale.Fixed(0.25f)
-                } else Modifier.background(Color(0xE6232325)))
-                .background(Color.White.copy(alpha = 0.12f))
+                } else Modifier.background(if (staticVideoGlass) StaticVideoGlass else Color(0xE6232325)))
+                .background(Color.White.copy(alpha = if (staticVideoGlass) 0f else 0.12f))
                 .border(1.dp * scale, Color(0xFFE1E6EE).copy(alpha = 0.09f), shape)
         ) {
             if (!expanded && !hidePill && reveal < 0.18f) {

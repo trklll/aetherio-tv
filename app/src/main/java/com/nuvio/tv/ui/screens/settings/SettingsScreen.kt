@@ -1,6 +1,8 @@
 package com.nuvio.tv.ui.screens.settings
 
 import androidx.activity.compose.BackHandler
+import com.nuvio.tv.ui.screens.profile.ProfileSelectionMode
+import com.nuvio.tv.ui.screens.profile.ProfileSelectionScreen
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +46,6 @@ fun SettingsScreen(
     onNavigateToAddons: () -> Unit,
     onNavigateToPlugins: () -> Unit,
     onNavigateToCatalogOrder: () -> Unit,
-    onManageProfile: (Int) -> Unit,
     onCreateProfile: () -> Unit,
     onSwitchProfile: () -> Unit
 ) {
@@ -67,6 +68,7 @@ fun SettingsScreen(
         else -> savedPage
     }
     var rootCategory by rememberSaveable { mutableStateOf(PcSettingsCategory.ACCOUNT) }
+    var profileOptionsId by rememberSaveable { mutableStateOf<Int?>(null) }
     var serverId by rememberSaveable { mutableStateOf<String?>(null) }
     // The row that opened a page or external destination is the return target.
     var returnRow by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,9 +88,10 @@ fun SettingsScreen(
         savedPage = page.parent ?: PcSettingsPage.ROOT
     }
 
-    BackHandler(enabled = page != PcSettingsPage.ROOT && !LocalSidebarExpanded.current) { leave() }
+    BackHandler(enabled = page != PcSettingsPage.ROOT && profileOptionsId == null && !LocalSidebarExpanded.current) { leave() }
 
-    LaunchedEffect(page) {
+    LaunchedEffect(page, profileOptionsId) {
+        if (profileOptionsId != null) return@LaunchedEffect
         val settingsRootRow = rootCategory.name.takeIf { page == PcSettingsPage.ROOT }
         val target = requesters[returnRow ?: settingsRootRow]
         if (target?.requestFocusAfterFrames() != true) paneFocus.requestFocusAfterFrames()
@@ -110,7 +113,7 @@ fun SettingsScreen(
                 identity = { page.identity ?: rootCategory },
                 help = { help },
                 modifier = identityModifier,
-                profile = profile.takeIf { page == PcSettingsPage.MANAGE_PROFILES },
+                profile = profile.takeIf { page == PcSettingsPage.PROFILES || page == PcSettingsPage.MANAGE_PROFILES },
                 avatarUrl = activeAvatarUrl ?: profile?.avatarUrl
             )
 
@@ -159,7 +162,7 @@ fun SettingsScreen(
                         onNavigateToAddons = onNavigateToAddons,
                         onNavigateToPlugins = onNavigateToPlugins,
                         onNavigateToCatalogOrder = onNavigateToCatalogOrder,
-                        onManageProfile = onManageProfile,
+                        onManageProfile = { profileOptionsId = it },
                         onCreateProfile = onCreateProfile,
                         onSwitchProfile = onSwitchProfile
                     )
@@ -174,6 +177,19 @@ fun SettingsScreen(
                     Box(panel.fillMaxSize()) { panelContent() }
                 }
             }
+        }
+        profileOptionsId?.let { id ->
+            fun dismissOptions() {
+                profileOptionsId = null
+            }
+            ProfileSelectionScreen(
+                onProfileSelected = {},
+                screenMode = ProfileSelectionMode.Management,
+                viewModel = profilesViewModel,
+                initialOptionsProfileId = id,
+                onBackPress = ::dismissOptions,
+                onProfileOptionsDismiss = ::dismissOptions
+            )
         }
     }
 }

@@ -140,6 +140,7 @@ internal fun HeroContentSection(
 ) {
     val layout = currentBigPictureDetailLayout()
     val heroContentBottomPadding = layout.dp(37)
+    val logoInset = layout.dp(53)
     val viewportHeight = detailViewportHeight()
     val detailHeroHeight = if (isSeries) {
         layout.seriesHeroHeight(viewportHeight)
@@ -197,7 +198,7 @@ internal fun HeroContentSection(
                 val logoTop = heroLogoTop ?: detailHeroHeight - layout.dp(195)
                 Column(
                     Modifier.align(Alignment.TopStart)
-                        .padding(start = layout.gutter)
+                        .padding(start = logoInset)
                         .onSizeChanged { trailerCopyHeight = with(density) { it.height.toDp() } }
                         .graphicsLayer {
                             val start = logoTop.coerceAtLeast(0.dp)
@@ -206,11 +207,7 @@ internal fun HeroContentSection(
                             translationY = (start + (end - start) * trailerLogoProgress).toPx()
                         }
                 ) {
-                    DetailHeroArtworkTitle(meta.name, meta.logo)
-                    Text(
-                        stringResource(R.string.hero_press_back_trailer),
-                        color = Color.White.copy(alpha = 0.7f), style = detailTextStyle(13, 19)
-                    )
+                    DetailHeroArtworkTitle(meta.name, meta.logo, fullScreenHero = true)
                 }
             }
         } else {
@@ -228,7 +225,7 @@ internal fun HeroContentSection(
                 },
                 modifier = Modifier.align(Alignment.BottomStart)
                     .padding(
-                        start = layout.dp(53),
+                        start = logoInset,
                         bottom = heroContentBottomPadding + (heroHeight - detailHeroHeight).coerceAtLeast(0.dp)
                     )
                     .onPlaced { coordinates ->

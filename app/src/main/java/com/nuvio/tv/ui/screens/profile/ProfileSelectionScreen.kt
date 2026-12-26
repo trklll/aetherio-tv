@@ -147,13 +147,13 @@ import kotlinx.coroutines.launch
 private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = 24.dp
     val ScreenPaddingVertical = 40.dp
-    val GridItemGap = 48.dp
+    val GridItemGap = 22.dp
     val CompactGridItemGap = 28.dp
-    val CardWidth = 175.dp
+    val CardWidth = 169.dp
     val CompactCardWidth = 140.dp
     val CardPaddingHorizontal = 0.dp
     val CardPaddingVertical = 0.dp
-    val AvatarContainer = 175.dp
+    val AvatarContainer = 145.dp
     val CompactAvatarContainer = 132.dp
     val CompactAvatarSize = 132.dp
     val CompactFocusedAvatarSize = 132.dp
@@ -210,6 +210,8 @@ fun ProfileSelectionScreen(
     viewModel: ProfileSelectionViewModel = hiltViewModel(),
     openCreateProfile: Boolean = false,
     onCreateOverlayDismiss: (() -> Unit)? = null,
+    onProfileOptionsDismiss: (() -> Unit)? = null,
+    optionsOpenedByLongPress: Boolean = false,
     initialOptionsProfileId: Int? = null,
     requiredPrimaryProfileSetup: Boolean = false,
     onRequiredProfileSetupComplete: suspend () -> Unit = {}
@@ -251,9 +253,9 @@ fun ProfileSelectionScreen(
     LaunchedEffect(initialOptionsPending, profiles, loadedProfileLocks != null) {
         if (screenMode == ProfileSelectionMode.Management && initialOptionsPending && loadedProfileLocks != null) {
             val initialProfile = profiles.firstOrNull { it.id == initialOptionsProfileId }
+            initialOptionsPending = false
             if (initialProfile != null) {
-                initialOptionsPending = false
-                suppressOptionsDialogFirstKeyUp = false
+                suppressOptionsDialogFirstKeyUp = optionsOpenedByLongPress
                 longPressedProfile = initialProfile
             }
         }
@@ -263,6 +265,11 @@ fun ProfileSelectionScreen(
     var pinOverlayState by remember { mutableStateOf<ProfilePinOverlayState?>(null) }
     var pinOverlayError by remember { mutableStateOf<String?>(null) }
     var profileActionMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialOptionsPending, longPressedProfile, profileToEdit, pinOverlayState, profileToDelete) {
+        if (!initialOptionsPending && longPressedProfile == null && profileToEdit == null &&
+            pinOverlayState == null && profileToDelete == null
+        ) onProfileOptionsDismiss?.invoke()
+    }
     var requiredPrimaryProfileCreated by rememberSaveable(requiredPrimaryProfileSetup) {
         mutableStateOf(false)
     }
@@ -338,7 +345,7 @@ fun ProfileSelectionScreen(
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-        if (onCreateOverlayDismiss == null) {
+        if (onCreateOverlayDismiss == null && onProfileOptionsDismiss == null) {
         val backgroundProfile = pinOverlayState?.profile
             ?: focusedProfile
             ?: profiles.firstOrNull { it.id == activeProfileId }
@@ -393,7 +400,9 @@ fun ProfileSelectionScreen(
             avatarImageUrl = backgroundAvatarUrl
         )
 
-        AnimatedContent(
+        }
+
+        if (onCreateOverlayDismiss == null) AnimatedContent(
             targetState = pinOverlayState,
             transitionSpec = {
                 val entering = fadeIn(tween(240)) + slideInHorizontally(
@@ -414,6 +423,7 @@ fun ProfileSelectionScreen(
             label = "profilePinTransition"
         ) { activePinOverlay ->
             if (activePinOverlay == null) {
+                if (onProfileOptionsDismiss != null) return@AnimatedContent
                 ProfileSelectionMainContent(
                     screenTitle = screenTitle,
                     screenSubtitle = screenSubtitle,
@@ -446,6 +456,7 @@ fun ProfileSelectionScreen(
                     onAddProfileClick = { showCreateProfile = true }
                 )
             } else {
+                if (onProfileOptionsDismiss != null) Box(Modifier.fillMaxSize().background(Color(0xF2121214)))
                 ProfilePinOverlay(
                     state = activePinOverlay,
                     isWorking = isPinOperationInProgress,
@@ -562,8 +573,6 @@ fun ProfileSelectionScreen(
                     }
                 )
             }
-        }
-
         }
 
         // Create Profile Overlay
@@ -908,9 +917,8 @@ private fun ProfileSelectionMainContent(
             Text(
                 text = screenTitle,
                 color = Color.White.copy(alpha = 0.92f),
-                fontSize = 48.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.96).sp,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
 
@@ -925,7 +933,7 @@ private fun ProfileSelectionMainContent(
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (isManagementMode) 52.dp else 67.dp))
+            Spacer(modifier = Modifier.height(if (isManagementMode) 52.dp else 35.dp))
 
             ProfileGrid(
                 profiles = profiles,
@@ -1054,7 +1062,7 @@ private fun ProfileCard(
         animationSpec = tween(durationMillis = 210, easing = ProfileCardFocusEasing),
         label = "profileFocusProgress"
     )
-    val itemScale = 1f + (0.12f * focusProgress)
+    val itemScale = 1f + (0.27f * focusProgress)
     val avatarSize = if (compact) ProfileSelectionSpacing.CompactAvatarSize else ProfileSelectionSpacing.AvatarContainer
     val nameColor = lerp(
         Color.White.copy(alpha = 0.70f),
@@ -1065,10 +1073,6 @@ private fun ProfileCard(
     Column(
         modifier = Modifier
             .width(if (compact) ProfileSelectionSpacing.CompactCardWidth else ProfileSelectionSpacing.CardWidth)
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-            }
             .focusRequester(focusRequester)
             .onFocusChanged {
                 isFocused = it.isFocused
@@ -1117,7 +1121,10 @@ private fun ProfileCard(
             colorHex = profile.avatarColorHex,
             size = avatarSize,
             avatarImageUrl = avatarImageUrl,
-            modifier = Modifier.shadow(8.dp, CircleShape)
+            imageCrossfade = false,
+            neutralFallback = true,
+            modifier = Modifier.graphicsLayer { scaleX = itemScale; scaleY = itemScale }
+                .shadow(10.dp * focusProgress, CircleShape)
         )
 
         Spacer(modifier = Modifier.height(if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName))
@@ -1151,7 +1158,7 @@ private fun AddProfileCard(
         animationSpec = tween(durationMillis = 210, easing = ProfileCardFocusEasing),
         label = "addFocusProgress"
     )
-    val itemScale = 1f + (0.12f * focusProgress)
+    val itemScale = 1f + (0.27f * focusProgress)
     val avatarSize = if (compact) ProfileSelectionSpacing.CompactAvatarContainer else ProfileSelectionSpacing.AvatarContainer
     val nameColor = lerp(Color.White.copy(alpha = 0.40f), Color.White, focusProgress)
     val plusColor = lerp(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.92f), focusProgress)
@@ -1160,10 +1167,6 @@ private fun AddProfileCard(
     Column(
         modifier = Modifier
             .width(if (compact) ProfileSelectionSpacing.CompactCardWidth else ProfileSelectionSpacing.CardWidth)
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-            }
             .focusRequester(focusRequester)
             .onFocusChanged {
                 isFocused = it.isFocused
@@ -1184,6 +1187,7 @@ private fun AddProfileCard(
         Box(
             modifier = Modifier
                 .size(avatarSize)
+                .graphicsLayer { scaleX = itemScale; scaleY = itemScale }
                 .clip(CircleShape)
                 .background(addBackgroundColor, CircleShape),
             contentAlignment = Alignment.Center

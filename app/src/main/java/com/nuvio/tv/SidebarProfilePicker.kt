@@ -3,7 +3,9 @@ package com.nuvio.tv
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.clickable
+import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +83,7 @@ internal fun SidebarProfilePicker(
     avatarUrl: (UserProfile) -> String?,
     onBack: () -> Unit,
     onAddProfile: () -> Unit,
+    onProfileOptions: ((UserProfile) -> Unit)?,
     onProfileClick: (UserProfile) -> Unit
 ) {
     val entries: List<UserProfile?> = if (canAddProfile) profiles + listOf<UserProfile?>(null) else profiles
@@ -162,6 +165,7 @@ internal fun SidebarProfilePicker(
                                 active = profile?.id == activeProfileId,
                                 scale = scale,
                                 enabled = focusEnabled,
+                                onOptions = if (profile != null && selectionEnabled) onProfileOptions?.let { open -> { open(profile) } } else null,
                                 onClick = {
                                     if (profile == null) onAddProfile()
                                     else if (selectionEnabled) onProfileClick(profile)
@@ -206,14 +210,27 @@ private fun SidebarProfileTile(
     scale: Float,
     enabled: Boolean,
     onClick: () -> Unit,
+    onOptions: (() -> Unit)?,
     modifier: Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
+    val hold = rememberLongPressKeyTracker()
     val zoom by animateFloatAsState(if (focused && enabled) 1.08f else 1f, tween(180), label = "Profile focus")
     val avatarSize = 160.dp * scale
     Column(
         modifier.focusProperties { canFocus = enabled }
             .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                val open = onOptions ?: return@onPreviewKeyEvent false
+                val native = event.nativeKeyEvent
+                if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
+                    if (event.type == KeyEventType.KeyDown && native.repeatCount == 0) open()
+                    true
+                } else {
+                    hold.handle(native, { it == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                        it == AndroidKeyEvent.KEYCODE_ENTER || it == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER }, open)
+                }
+            }
             .selectable(
                 selected = active,
                 enabled = enabled,
@@ -243,6 +260,7 @@ private fun SidebarProfileTile(
                     size = avatarSize,
                     avatarImageUrl = avatarUrl,
                     imageCrossfade = false,
+                    neutralFallback = true,
                     modifier = Modifier.clearAndSetSemantics {}
                 )
             }

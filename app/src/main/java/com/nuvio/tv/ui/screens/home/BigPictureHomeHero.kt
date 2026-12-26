@@ -1,7 +1,22 @@
 package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.ui.components.BIG_PICTURE_GUTTER
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.nuvio.tv.ui.screens.player.StaticVideoGlass
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -73,25 +87,39 @@ import com.nuvio.tv.ui.util.BlurTransformation
 import dev.chrisbanes.haze.HazeState
 
 private const val HOME_BLUR_DISTANCE = 240f
-private const val FEATURED_DISSOLVE_MS = 380
+private const val FEATURED_DISSOLVE_MS = 360
+
+private fun featuredEnter(direction: Int, distance: Int) =
+    fadeIn(tween(FEATURED_DISSOLVE_MS, easing = shelfMotionEasing)) +
+        slideInHorizontally(tween(FEATURED_DISSOLVE_MS, easing = shelfMotionEasing)) { it * direction / distance }
+
+private fun featuredExit(direction: Int, distance: Int) =
+    fadeOut(tween(260, easing = shelfMotionEasing)) +
+        slideOutHorizontally(tween(FEATURED_DISSOLVE_MS, easing = shelfMotionEasing)) { -it * direction / distance }
 
 @Composable
 internal fun BigPictureHomeBackdrop(
     artwork: String?,
     mediaKey: String?,
+    direction: Int,
     scroll: () -> Float,
     trailerUrl: String?,
     trailerAudioUrl: String?,
     trailerMuted: Boolean,
+    onTrailerFirstFrame: () -> Unit,
     onTrailerFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
-        Crossfade(
+        val physicalDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) direction else -direction
+        AnimatedContent(
             targetState = mediaKey to artwork,
-            animationSpec = tween(FEATURED_DISSOLVE_MS, easing = shelfMotionEasing),
+            transitionSpec = {
+                (featuredEnter(physicalDirection, 24) togetherWith featuredExit(physicalDirection, 24))
+                    .using(SizeTransform(clip = true))
+            },
             modifier = Modifier.fillMaxSize(),
-            label = "Big Picture backdrop"
+            label = "Featured artwork"
         ) { (_, url) ->
             if (!url.isNullOrBlank()) {
                 var blurReady by remember(url) { mutableStateOf(false) }
@@ -121,17 +149,30 @@ internal fun BigPictureHomeBackdrop(
                 )
             }
         }
-        if (trailerUrl != null) {
-            TrailerPlayer(
-                trailerUrl = trailerUrl,
-                trailerAudioUrl = trailerAudioUrl,
-                isPlaying = true,
-                muted = trailerMuted,
-                onEnded = onTrailerFinished,
-                onError = onTrailerFinished,
-                cropToFill = true,
-                modifier = Modifier.fillMaxSize()
-            )
+        // Keep the still image underneath; the preview only becomes visible on a decoded frame.
+        AnimatedVisibility(
+            visible = trailerUrl != null,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(260, easing = shelfMotionEasing))
+        ) {
+            var retainedSource by remember { mutableStateOf(trailerUrl to trailerAudioUrl) }
+            LaunchedEffect(trailerUrl, trailerAudioUrl) {
+                if (trailerUrl != null) retainedSource = trailerUrl to trailerAudioUrl
+            }
+            val (video, audio) = if (trailerUrl != null) trailerUrl to trailerAudioUrl else retainedSource
+            if (video != null) {
+                TrailerPlayer(
+                    trailerUrl = video,
+                    trailerAudioUrl = audio,
+                    isPlaying = true,
+                    muted = trailerMuted || trailerUrl == null,
+                    onEnded = { if (trailerUrl != null) onTrailerFinished() },
+                    onError = { if (trailerUrl != null) onTrailerFinished() },
+                    onFirstFrameRendered = { if (trailerUrl != null) onTrailerFirstFrame() },
+                    cropToFill = true,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
         Box(
             Modifier.fillMaxSize().drawWithCache {
@@ -170,6 +211,10 @@ internal fun BigPictureHomeHero(
     height: Dp,
     index: Int,
     count: Int,
+    direction: Int,
+    videoVisible: Boolean,
+    inLibrary: Boolean,
+    onLibrary: () -> Unit,
     hazeState: HazeState?,
     onCycle: (Int) -> Unit,
     onOpenRail: () -> Unit,
@@ -177,25 +222,47 @@ internal fun BigPictureHomeHero(
     focusRequester: FocusRequester,
     onFocused: () -> Unit
 ) {
-    val nextFocus = remember { FocusRequester() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val forward = if (rtl) Key.DirectionLeft else Key.DirectionRight
+    val back = if (rtl) Key.DirectionRight else Key.DirectionLeft
+    val physicalDirection = if (rtl) -direction else direction
+    val previewLowering by animateDpAsState(
+        (if (videoVisible) 26f * scale else 0f).dp,
+        tween(420, easing = shelfMotionEasing),
+        label = "Featured preview copy"
+    )
     Box(
-        Modifier.fillMaxWidth().height(height),
+        Modifier.fillMaxWidth().height(height)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.ButtonR1 -> onCycle(1)
+                    Key.ButtonL1 -> onCycle(-1)
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            },
         contentAlignment = Alignment.BottomStart
     ) {
         Column(
-            Modifier.padding(start = (BIG_PICTURE_GUTTER * scale).dp, bottom = (72 * scale).dp)
-                .widthIn(max = (768 * scale).dp)
+            Modifier.padding(start = (BIG_PICTURE_GUTTER * scale).dp, bottom = (82 * scale).dp)
+                .widthIn(max = (700 * scale).dp)
+                .graphicsLayer { translationY = previewLowering.toPx() }
         ) {
-            Crossfade(
-                targetState = item to logo,
-                animationSpec = tween(FEATURED_DISSOLVE_MS, easing = shelfMotionEasing),
-                label = "Big Picture title"
-            ) { (title, titleLogo) ->
-                BigPictureHeroCopy(title, titleLogo, scale)
+            AnimatedContent(
+                targetState = item,
+                transitionSpec = {
+                    (featuredEnter(physicalDirection, 12) togetherWith featuredExit(physicalDirection, 12))
+                        .using(SizeTransform(clip = false))
+                },
+                contentKey = { it.apiType to it.id },
+                label = "Featured title"
+            ) { title ->
+                BigPictureHeroCopy(title, if (title.id == item.id) logo else title.logo, scale)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy((21.6f * scale).dp),
+                horizontalArrangement = Arrangement.spacedBy((13.6f * scale).dp),
                 modifier = Modifier.padding(top = (14.4f * scale).dp)
             ) {
                 Button(
@@ -203,62 +270,52 @@ internal fun BigPictureHomeHero(
                     modifier = Modifier
                         .height((49.2f * scale).dp)
                         .focusRequester(focusRequester)
-                        .focusProperties { if (count > 1) right = nextFocus }
                         .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                Key.DirectionLeft -> onOpenRail()
-                                Key.ButtonR1 -> if (count > 1 && event.nativeKeyEvent.repeatCount == 0) onCycle(1)
-                                Key.ButtonL1 -> if (index > 0 && event.nativeKeyEvent.repeatCount == 0) onCycle(-1)
-                                else -> return@onPreviewKeyEvent false
-                            }
+                            if (event.key != back) return@onPreviewKeyEvent false
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onOpenRail()
                             true
                         }
                         .onFocusChanged { if (it.isFocused) onFocused() },
                     colors = ButtonDefaults.colors(
-                        containerColor = Color.White,
-                        contentColor = Color.Black,
+                        containerColor = StaticVideoGlass,
+                        contentColor = Color.White,
                         focusedContainerColor = Color.White,
                         focusedContentColor = Color.Black
                     ),
                     scale = ButtonDefaults.scale(focusedScale = 1.06f),
-                    contentPadding = PaddingValues(horizontal = (31.2f * scale).dp)
+                    contentPadding = PaddingValues(horizontal = (27f * scale).dp)
                 ) {
                     Icon(Icons.Rounded.PlayArrow, null, Modifier.size((19 * scale).dp))
                     Text(
                         stringResource(R.string.big_picture_watch_now),
                         fontSize = (16.8f * scale).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(start = (9.6f * scale).dp)
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = (8 * scale).dp)
                     )
                 }
+                FeaturedHeroButton(
+                    icon = if (inLibrary) Icons.Rounded.Check else Icons.Rounded.Add,
+                    label = stringResource(if (inLibrary) R.string.hero_remove_from_library else R.string.hero_add_to_library),
+                    scale = scale, hazeState = hazeState, videoVisible = videoVisible,
+                    onFocus = onFocused, onClick = onLibrary
+                )
+                FeaturedHeroButton(
+                    icon = Icons.Rounded.Info, label = stringResource(R.string.tmdb_details_title),
+                    scale = scale, hazeState = hazeState, videoVisible = videoVisible,
+                    onFocus = onFocused, onClick = onOpen
+                )
                 if (count > 1) {
-                    Button(
-                        onClick = { onCycle(1) },
-                        modifier = Modifier.size((52.8f * scale).dp)
-                            .focusRequester(nextFocus)
-                            .focusProperties { left = focusRequester }
-                            .onFocusChanged { if (it.isFocused) onFocused() }
-                            .onPreviewKeyEvent { event ->
-                                if (event.key != Key.DirectionRight) return@onPreviewKeyEvent false
-                                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                                    onCycle(1)
-                                }
-                                true
-                            }
-                            .playerGlassSurface(hazeState, CircleShape, scale),
-                        colors = ButtonDefaults.colors(
-                            containerColor = Color.Transparent, contentColor = Color.White,
-                            focusedContainerColor = Color.White, focusedContentColor = Color.Black
-                        ),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            stringResource(R.string.big_picture_next_feature),
-                            Modifier.size((25 * scale).dp)
-                        )
-                    }
+                    FeaturedHeroButton(
+                        icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        label = stringResource(R.string.big_picture_next_feature),
+                        scale = scale, hazeState = hazeState, videoVisible = videoVisible,
+                        onFocus = onFocused, onClick = { onCycle(1) },
+                        modifier = Modifier.onPreviewKeyEvent { event ->
+                            if (event.key != forward) return@onPreviewKeyEvent false
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onCycle(1)
+                            true
+                        }
+                    )
                 }
             }
         }
@@ -278,6 +335,36 @@ internal fun BigPictureHomeHero(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FeaturedHeroButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    scale: Float,
+    hazeState: HazeState?,
+    videoVisible: Boolean,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.size((49.2f * scale).dp)
+            .onFocusChanged { if (it.isFocused) onFocus() }
+            .playerGlassSurface(
+                hazeState.takeUnless { videoVisible }, CircleShape, scale,
+                fallbackBackground = StaticVideoGlass
+            ),
+        colors = ButtonDefaults.colors(
+            containerColor = Color.Transparent, contentColor = Color.White,
+            focusedContainerColor = Color.White, focusedContentColor = Color.Black
+        ),
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Icon(icon, label, Modifier.size((23 * scale).dp))
     }
 }
 

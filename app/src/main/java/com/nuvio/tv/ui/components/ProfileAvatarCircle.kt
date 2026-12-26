@@ -41,12 +41,11 @@ fun ProfileAvatarCircle(
     size: Dp = 80.dp,
     isSelected: Boolean = false,
     avatarImageUrl: String? = null,
-    imageCrossfade: Boolean = true
+    imageCrossfade: Boolean = true,
+    neutralFallback: Boolean = false
 ) {
     val avatarColor = runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
         .getOrDefault(NuvioPrimitives.blue500)
-    val initial = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-    val fontSize = (size.value * 0.4f).sp
     val context = LocalContext.current
     val imageRequest = remember(context, avatarImageUrl, imageCrossfade) {
         avatarImageUrl?.let {
@@ -57,11 +56,12 @@ fun ProfileAvatarCircle(
         }
     }
 
+    var imageFailed by remember(avatarImageUrl) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(avatarColor, CircleShape)
+            .background(if (neutralFallback) Color(0xFF9298A3) else avatarColor, CircleShape)
             .then(
                 if (isSelected) {
                     Modifier.border(3.dp, Color.White, CircleShape)
@@ -71,22 +71,35 @@ fun ProfileAvatarCircle(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (imageRequest != null) {
+        if (imageRequest != null && !imageFailed) {
             AsyncImage(
                 model = imageRequest,
                 contentDescription = name,
                 modifier = Modifier
                     .size(size)
                     .clip(CircleShape),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                onError = { imageFailed = true }
             )
         } else {
-            Text(
-                text = initial,
-                color = Color.White,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Bold
-            )
+            AvatarInitials(name, size)
         }
     }
+}
+
+
+@Composable
+internal fun AvatarInitials(name: String, size: Dp) {
+    val initials = remember(name) {
+        name.trim().split(Regex("""\s+""")).filter(String::isNotBlank).take(2)
+            .joinToString("") { word -> word.take(Character.charCount(word.codePointAt(0))).uppercase() }
+            .ifEmpty { "?" }
+    }
+    Text(
+        text = initials,
+        color = Color.White,
+        fontSize = (size.value * 0.40f).sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1
+    )
 }

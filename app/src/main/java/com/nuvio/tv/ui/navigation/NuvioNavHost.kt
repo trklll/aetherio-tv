@@ -1473,7 +1473,6 @@ private fun PlaybackNavGraph(
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onNavigateToPlugins = { navController.navigate(Screen.Plugins.route) },
                 onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
-                onManageProfile = { id -> navController.navigate(Screen.ManageProfiles.createRoute(id)) },
                 onCreateProfile = { navController.navigate(Screen.CreateProfile.route) },
                 onSwitchProfile = onSwitchProfile
             )

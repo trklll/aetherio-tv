@@ -1109,13 +1109,6 @@ fun PlayerScreen(
                 viewModel.controller.loadEpisodesIfNeeded()
             }
         }
-        val playerVideoBackdrop = rememberPlayerVideoBackdrop(
-            viewModel = viewModel,
-            uiState = uiState,
-            visible = pauseSummaryVisible || playerControlsVisible || streamInfoOverlayVisible ||
-                uiState.showSourcesPanel || showEpisodeStreamsPanel ||
-                (postPlayOverlayMode is PostPlayMode.AutoPlay && nextEpisodePrompt == null)
-        )
         val latestPlayerControlsVisible by rememberUpdatedState(playerControlsVisible)
         LaunchedEffect(playerControlsVisible, uiState.contextMenu) {
             if (!playerControlsVisible && uiState.contextMenu != null) {
@@ -1407,53 +1400,45 @@ fun PlayerScreen(
             )
         }
 
-        CompositionLocalProvider(
-            LocalPlayerVideoBackdrop provides playerVideoBackdrop
-        ) {
-            PauseOverlay(
-                visible = pauseSummaryVisible,
-                onClose = { viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay) },
-                title = uiState.title,
-                isEpisode = uiState.contentType?.equals("series", ignoreCase = true) == true ||
-                    uiState.contentType?.equals("tv", ignoreCase = true) == true ||
-                    (uiState.currentSeason != null && uiState.currentEpisode != null),
-                episodeTitle = uiState.currentEpisodeTitle,
-                genres = uiState.pauseGenres,
-                season = uiState.currentSeason,
-                episode = uiState.currentEpisode,
-                durationMinutes = uiState.pauseRuntimeMinutes
-                    ?: viewModel.playbackTimeline.value.duration
-                        .takeIf { duration -> duration > 0L }
-                        ?.div(60_000L)
-                        ?.toInt(),
-                badges = playerBadges,
-                episodeThumbnailUrl = uiState.tmdbEpisodeThumbnailUrl ?: uiState.episodeThumbnailUrl,
-                posterUrl = uiState.tmdbPosterUrl,
-                description = uiState.tmdbDescription ?: uiState.description,
-                ageRating = uiState.playbackAgeRating ?: "NR",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(2.5f)
-                    .then(playerControlsDim)
-            )
-        }
+        PauseOverlay(
+            visible = pauseSummaryVisible,
+            onClose = { viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay) },
+            title = uiState.title,
+            isEpisode = uiState.contentType?.equals("series", ignoreCase = true) == true ||
+                uiState.contentType?.equals("tv", ignoreCase = true) == true ||
+                (uiState.currentSeason != null && uiState.currentEpisode != null),
+            episodeTitle = uiState.currentEpisodeTitle,
+            genres = uiState.pauseGenres,
+            season = uiState.currentSeason,
+            episode = uiState.currentEpisode,
+            durationMinutes = uiState.pauseRuntimeMinutes
+                ?: viewModel.playbackTimeline.value.duration
+                    .takeIf { duration -> duration > 0L }
+                    ?.div(60_000L)
+                    ?.toInt(),
+            badges = playerBadges,
+            episodeThumbnailUrl = uiState.tmdbEpisodeThumbnailUrl ?: uiState.episodeThumbnailUrl,
+            posterUrl = uiState.tmdbPosterUrl,
+            description = uiState.tmdbDescription ?: uiState.description,
+            ageRating = uiState.playbackAgeRating ?: "NR",
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.5f)
+                .then(playerControlsDim)
+        )
 
-        CompositionLocalProvider(
-            LocalPlayerVideoBackdrop provides playerVideoBackdrop
-        ) {
-            StreamInfoOverlay(
-                visible = streamInfoOverlayVisible,
-                onClose = dismissStreamInfoOverlay,
-                data = uiState.streamInfoData,
-                hudEnabled = uiState.playerStatsHudEnabled,
-                hudButtonShown = uiState.playerStatsHudButtonAvailable,
-                onToggleHud = { viewModel.onEvent(PlayerEvent.OnTogglePlayerStatsHud) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(2.6f)
-                    .then(playerControlsDim)
-            )
-        }
+        StreamInfoOverlay(
+            visible = streamInfoOverlayVisible,
+            onClose = dismissStreamInfoOverlay,
+            data = uiState.streamInfoData,
+            hudEnabled = uiState.playerStatsHudEnabled,
+            hudButtonShown = uiState.playerStatsHudButtonAvailable,
+            onToggleHud = { viewModel.onEvent(PlayerEvent.OnTogglePlayerStatsHud) },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.6f)
+                .then(playerControlsDim)
+        )
 
         if (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable && uiState.error == null) {
             PlayerDebugStatsOverlay(
@@ -1571,7 +1556,7 @@ fun PlayerScreen(
                         .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it },
                 )
             }
-            CompositionLocalProvider(LocalPlayerVideoBackdrop provides playerVideoBackdrop) {
+            run {
                 PostPlayOverlay(
                     mode = postPlayOverlayMode.takeIf { nextEpisodePrompt == null },
                     controlsVisible = uiState.showControls,
@@ -1691,60 +1676,56 @@ fun PlayerScreen(
             exit = fadeOut(tween(PLAYER_CONTROLS_FADE_DURATION_MS, easing = FastOutLinearInEasing)),
             modifier = playerControlsDim
         ) {
-            CompositionLocalProvider(
-                LocalPlayerVideoBackdrop provides playerVideoBackdrop
-            ) {
-                PlayerControlsOverlay(
-                    uiState = uiState,
-                    playerBadges = playerBadges,
-                    viewModel = viewModel,
-                    subtitleReportingActive = playerControlsVisible,
-                    onActionRowInsetsChanged = { controlsActionInsetsPx = it },
-                    onSubtitleClearanceChanged = {
-                        if (latestPlayerControlsVisible) subtitleControlsClearancePx = it
-                    },
-                    onSubtitleTitleBoundsChanged = { progressBarClearance, titleRight ->
-                        if (latestPlayerControlsVisible) {
-                            progressBarSubtitleClearancePx = progressBarClearance
-                            controlsTitleRightPx = titleRight
-                        }
-                    },
-                    playPauseFocusRequester = playPauseFocusRequester,
-                    progressBarFocusRequester = progressBarFocusRequester,
-                    streamInfoFocusRequester = streamInfoFocusRequester,
-                    reportCodeVisible = reportCodeVisible,
-                    onPlayPause = { viewModel.onEvent(PlayerEvent.OnPlayPause) },
-                    onPlayNextEpisode = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
-                    onSeekTo = { viewModel.onEvent(PlayerEvent.OnSeekTo(it)) },
-                    onShowChaptersPanel = { viewModel.onEvent(PlayerEvent.OnShowChaptersPanel) },
-                    onShowEpisodesPanel = { viewModel.onEvent(PlayerEvent.OnShowEpisodesPanel) },
-                    onShowSourcesPanel = { viewModel.onEvent(PlayerEvent.OnShowSourcesPanel) },
-                    onToggleAspectRatio = {
-                        Log.d("PlayerScreen", "onToggleAspectRatio called - dispatching event")
-                        viewModel.onEvent(PlayerEvent.OnToggleAspectRatio)
-                    },
-                    onSwitchPlayerEngine = { viewModel.onEvent(PlayerEvent.OnSwitchInternalPlayerEngine) },
-                    onReportPlaybackIssue = { viewModel.onEvent(PlayerEvent.OnReportPlaybackIssue) },
-                    onToggleMoreActions = {
-                        if (uiState.showMoreDialog) {
-                            viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
-                        } else {
-                            viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
-                        }
-                    },
-                    onShowStreamInfo = {
-                        restoreStreamInfoFocus = true
-                        viewModel.onEvent(PlayerEvent.OnShowStreamInfo)
-                    },
-                    onResetHideTimer = {
-                        viewModel.scheduleHideControls()
-                        viewModel.onUserInteraction()
-                    },
-                    onHideControls = { viewModel.hideControls() },
-                    onBack = { exitPlayer() },
-                    skipButtonVisible = skipButtonActuallyVisible
-                )
-            }
+            PlayerControlsOverlay(
+                uiState = uiState,
+                playerBadges = playerBadges,
+                viewModel = viewModel,
+                subtitleReportingActive = playerControlsVisible,
+                onActionRowInsetsChanged = { controlsActionInsetsPx = it },
+                onSubtitleClearanceChanged = {
+                    if (latestPlayerControlsVisible) subtitleControlsClearancePx = it
+                },
+                onSubtitleTitleBoundsChanged = { progressBarClearance, titleRight ->
+                    if (latestPlayerControlsVisible) {
+                        progressBarSubtitleClearancePx = progressBarClearance
+                        controlsTitleRightPx = titleRight
+                    }
+                },
+                playPauseFocusRequester = playPauseFocusRequester,
+                progressBarFocusRequester = progressBarFocusRequester,
+                streamInfoFocusRequester = streamInfoFocusRequester,
+                reportCodeVisible = reportCodeVisible,
+                onPlayPause = { viewModel.onEvent(PlayerEvent.OnPlayPause) },
+                onPlayNextEpisode = { viewModel.onEvent(PlayerEvent.OnPlayNextEpisode) },
+                onSeekTo = { viewModel.onEvent(PlayerEvent.OnSeekTo(it)) },
+                onShowChaptersPanel = { viewModel.onEvent(PlayerEvent.OnShowChaptersPanel) },
+                onShowEpisodesPanel = { viewModel.onEvent(PlayerEvent.OnShowEpisodesPanel) },
+                onShowSourcesPanel = { viewModel.onEvent(PlayerEvent.OnShowSourcesPanel) },
+                onToggleAspectRatio = {
+                    Log.d("PlayerScreen", "onToggleAspectRatio called - dispatching event")
+                    viewModel.onEvent(PlayerEvent.OnToggleAspectRatio)
+                },
+                onSwitchPlayerEngine = { viewModel.onEvent(PlayerEvent.OnSwitchInternalPlayerEngine) },
+                onReportPlaybackIssue = { viewModel.onEvent(PlayerEvent.OnReportPlaybackIssue) },
+                onToggleMoreActions = {
+                    if (uiState.showMoreDialog) {
+                        viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
+                    } else {
+                        viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
+                    }
+                },
+                onShowStreamInfo = {
+                    restoreStreamInfoFocus = true
+                    viewModel.onEvent(PlayerEvent.OnShowStreamInfo)
+                },
+                onResetHideTimer = {
+                    viewModel.scheduleHideControls()
+                    viewModel.onUserInteraction()
+                },
+                onHideControls = { viewModel.hideControls() },
+                onBack = { exitPlayer() },
+                skipButtonVisible = skipButtonActuallyVisible
+            )
         }
 
         // Aspect ratio indicator (floating pill)
@@ -1893,7 +1874,6 @@ fun PlayerScreen(
                     uiState.episodeAllStreams.groupingBy { it.addonName }.eachCount()
                 }
                 CompositionLocalProvider(
-                    LocalPlayerVideoBackdrop provides playerVideoBackdrop,
                     LocalDensity provides Density(density.density * scale, density.fontScale)
                 ) {
                     RightStreamSection(
@@ -1947,7 +1927,6 @@ fun PlayerScreen(
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val glassScale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
                 CompositionLocalProvider(
-                    LocalPlayerVideoBackdrop provides playerVideoBackdrop,
                     LocalPlayerGlassScale provides glassScale
                 ) {
                     StreamSourcesSidePanel(

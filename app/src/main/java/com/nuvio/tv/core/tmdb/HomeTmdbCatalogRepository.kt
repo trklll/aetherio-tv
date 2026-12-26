@@ -483,12 +483,12 @@ class HomeTmdbCatalogRepository @Inject constructor(
             ), itemType = itemType)
 
             return listOf(
-                discover("mal.airing_anime", "En emisión", anime.copy(
+                discover("mal.airing_anime", "Animes en emisión", anime.copy(
                     sortBy = "popularity.desc",
                     firstAirDateGte = now.minusDays(90).toString(),
                     firstAirDateLte = now.plusDays(90).toString()
                 )),
-                discover("jikan.recommendations", "La comunidad lo recomienda", anime.copy(
+                discover("jikan.recommendations", "La comunidad del anime lo recomienda", anime.copy(
                     sortBy = "vote_average.desc", voteCountGte = 200
                 )),
                 discover("jikan.top_favorites", "Los animes más queridos del momento", anime.copy(
@@ -502,7 +502,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
                 discover("mal.top_anime", "Los reyes del anime", anime.copy(
                     sortBy = "vote_average.desc", voteCountGte = 200
                 )),
-                discover("jikan.most_popular", "Fenómenos populares", anime.copy(
+                discover("jikan.most_popular", "Fenómenos populares del anime", anime.copy(
                     sortBy = "vote_count.desc", voteCountGte = 100
                 )),
                 discover("mal.trending_anime", "Animes en tendencia", anime.copy(sortBy = "popularity.desc")),

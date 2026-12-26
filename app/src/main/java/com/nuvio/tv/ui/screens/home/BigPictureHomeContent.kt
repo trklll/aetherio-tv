@@ -80,6 +80,7 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.Button
 import coil3.compose.AsyncImage
 import com.nuvio.tv.LocalBigPicturePastHero
+import com.nuvio.tv.LocalBigPictureVideoVisible
 import com.nuvio.tv.LocalBigPictureOpenRail
 import com.nuvio.tv.LocalContentFocusRequester
 import com.nuvio.tv.LocalSidebarExpanded
@@ -149,6 +150,7 @@ internal fun BigPictureHomeContent(
     val heroes = remember(uiState.heroItems, uiState.catalogRows) { uiState.bigPictureHeroItems() }
     var heroIndex by rememberSaveable { mutableIntStateOf(0) }
     var rotation by remember { mutableIntStateOf(0) }
+    var heroDirection by remember { mutableIntStateOf(1) }
     val hero = heroes.getOrNull(heroIndex) ?: heroes.firstOrNull()
     val tmdbSettings by viewModel.tmdbSettingsDataStore.settings.collectAsStateWithLifecycle()
     var heroLogo by remember(hero?.id, hero?.logo) {
@@ -196,6 +198,7 @@ internal fun BigPictureHomeContent(
     val restoreFocus = remember { FocusRequester() }
     val railOpen = LocalSidebarExpanded.current
     val reportPastHero = LocalBigPicturePastHero.current
+    val reportVideoVisible = LocalBigPictureVideoVisible.current
     val openRail = LocalBigPictureOpenRail.current
     val horizontalBringIntoView = LocalBringIntoViewSpec.current
     var optionsKey by remember { mutableStateOf<String?>(null) }
@@ -239,6 +242,7 @@ internal fun BigPictureHomeContent(
 
     fun advance(step: Int = 1) {
         val nextIndex = bigPictureHeroIndexAfterStep(heroIndex, heroes.size, step) ?: return
+        heroDirection = if (step < 0) -1 else 1
         heroIndex = nextIndex
         rotation++
     }
@@ -285,43 +289,60 @@ internal fun BigPictureHomeContent(
             }
         }
         LaunchedEffect(pastHero) { reportPastHero(pastHero) }
+        val heroFocused = focusedRow == HERO_KEY || focusedRow == null
+        val heroVisible = !scrolled && heroFocused && !ambientShowing && optionsKey == null &&
+            shelfNavigation?.handoff == null
         val trailersEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
-            uiState.focusedPosterBackdropTrailerEnabled && !scrolled && !railOpen &&
-            !ambientShowing
+            uiState.focusedPosterBackdropTrailerEnabled && heroVisible
         val trailerUrl = if (trailersEnabled && hero != null) viewModel.trailerPreviewUrls[hero.id] else null
-        var trailerFinished by remember(hero?.id, rotation) { mutableStateOf(false) }
         var trailerStarted by remember(hero?.id, rotation, trailersEnabled) { mutableStateOf(false) }
-        LaunchedEffect(hero?.id, rotation, trailersEnabled) {
-            if (hero != null && trailersEnabled) {
+        var trailerFinished by remember(hero?.id, rotation) { mutableStateOf(false) }
+        var trailerFirstFrame by remember(hero?.id, rotation) { mutableStateOf(false) }
+        var videoGlass by remember { mutableStateOf(false) }
+        LaunchedEffect(hero?.id) {
+            hero?.let(viewModel::refreshPosterLibraryStatus)
+        }
+        LaunchedEffect(hero?.id, rotation, trailersEnabled, railOpen) {
+            if (hero != null && trailersEnabled && !railOpen && !trailerStarted && !trailerFinished) {
                 delay(1200)
                 viewModel.requestTrailerPreview(hero)
                 delay(1300)
                 trailerStarted = true
             }
         }
-        LaunchedEffect(hero?.id, rotation, railOpen, scrolled, trailersEnabled, trailerUrl, trailerFinished, optionsKey, ambientShowing) {
-            if (!scrolled && !railOpen && optionsKey == null && !ambientShowing && heroes.size > 1) {
-                val hold = when {
-                    trailerFinished -> 2500L
-                    trailersEnabled && trailerUrl != null -> 35_000L
-                    else -> 6500L
+        val playingUrl = trailerUrl.takeIf { trailerStarted && !trailerFinished }
+        val previewVisible = playingUrl != null && trailerFirstFrame
+        LaunchedEffect(previewVisible) {
+            if (!previewVisible && videoGlass) delay(280)
+            videoGlass = previewVisible
+            reportVideoVisible(previewVisible)
+        }
+        DisposableEffect(reportVideoVisible) {
+            onDispose { reportVideoVisible(false) }
+        }
+        LaunchedEffect(hero?.id, rotation, railOpen, heroVisible, playingUrl, trailerFinished, heroes.size) {
+            if (heroVisible && !railOpen && heroes.size > 1) {
+                when {
+                    trailerFinished -> delay(1800)
+                    playingUrl != null -> return@LaunchedEffect
+                    else -> delay(if (trailersEnabled) 9000 else 6500)
                 }
-                delay(hold)
                 advance()
             }
         }
-        val menuHaze = heroHaze.takeIf { optionsKey != null }
+        val menuHaze = heroHaze.takeIf { optionsKey != null && !videoGlass }
         val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
-        val heroFocused by remember { derivedStateOf { focusedKey == HERO_KEY || focusedKey == null } }
         PrefetchDetailArtwork(backdrop, heroFocused)
-        val heroButtonHaze = heroHaze.takeIf { heroes.size > 1 && !scrolled }
+        val heroButtonHaze = heroHaze.takeIf { !scrolled && !videoGlass }
         BigPictureHomeBackdrop(
             artwork = backdrop,
             mediaKey = hero?.id,
+            direction = heroDirection,
             scroll = { scroll },
-            trailerUrl = trailerUrl.takeIf { trailerStarted && !trailerFinished },
+            trailerUrl = playingUrl,
             trailerAudioUrl = hero?.id?.let { viewModel.trailerPreviewAudioUrls[it] },
             trailerMuted = uiState.focusedPosterBackdropTrailerMuted,
+            onTrailerFirstFrame = { trailerFirstFrame = true },
             onTrailerFinished = { trailerFinished = true },
             modifier = (menuHaze ?: heroButtonHaze)?.let { Modifier.hazeSource(it) } ?: Modifier
         )
@@ -467,6 +488,16 @@ internal fun BigPictureHomeContent(
                             height = heroHeight,
                             index = heroIndex,
                             count = heroes.size,
+                            direction = heroDirection,
+                            videoVisible = videoGlass,
+                            inLibrary = uiState.posterLibraryMembership[homeItemStatusKey(hero.id, hero.apiType)] == true,
+                            onLibrary = {
+                                if (uiState.librarySourceMode == LibrarySourceMode.LOCAL) {
+                                    viewModel.togglePosterLibrary(hero, hero.sourceAddonBaseUrl)
+                                } else {
+                                    viewModel.openPosterListPicker(hero, hero.sourceAddonBaseUrl)
+                                }
+                            },
                             hazeState = heroButtonHaze,
                             onCycle = ::advance,
                             onOpenRail = openRail,
@@ -865,20 +896,13 @@ private fun ContinueWatchingContextMenu(
     }
 }
 
-private val RepeatedRowSuffix = Regex(""" - (Movie|Movies|Series|Anime) - \1$""", RegexOption.IGNORE_CASE)
-private val CatalogTypeSuffix = Regex(""" - (Movie|Movies|Anime|Película|Películas)$""", RegexOption.IGNORE_CASE)
+private val CatalogTypeSuffix = Regex(
+    """(?:\s+-\s+(?:Movies?|Series|Anime|Películas?))+$""",
+    RegexOption.IGNORE_CASE
+)
 
-internal fun normalizeBigPictureShelfTitle(title: String): String {
-    val repeated = RepeatedRowSuffix.find(title)
-    val normalized = if (repeated == null) {
-        title.replace(CatalogTypeSuffix, "")
-    } else if (repeated.groupValues[1].equals("Series", ignoreCase = true)) {
-        title.replaceRange(repeated.range, " - ${repeated.groupValues[1]}")
-    } else {
-        title.replaceRange(repeated.range, "")
-    }
-    return normalized.trim().trimStart { it == '-' || it.isWhitespace() }
-}
+internal fun normalizeBigPictureShelfTitle(title: String): String =
+    title.trimEnd().replace(CatalogTypeSuffix, "").trim().trimStart { it == '-' || it.isWhitespace() }
 
 @Composable
 internal fun BigPictureMediaArtwork(
