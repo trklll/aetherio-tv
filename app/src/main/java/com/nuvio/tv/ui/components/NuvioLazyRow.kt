@@ -60,6 +60,7 @@ internal fun NuvioLazyRow(
     state: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+    heldFocus: ((Int) -> Boolean)? = null,
     content: LazyListScope.() -> Unit
 ) {
     val parentSpec = LocalBringIntoViewSpec.current
@@ -90,8 +91,15 @@ internal fun NuvioLazyRow(
     }
 
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+        val rowModifier = if (heldFocus == null) modifier.trackShelfRepeat(horizontalScroll, horizontal = true)
+        else modifier.heldShelfScroll(
+            state = state,
+            horizontal = true,
+            viewportSize = { state.layoutInfo.viewportSize.width },
+            onLand = { state.landHorizontalShelf(it, heldFocus) }
+        )
         LazyRow(
-            modifier = modifier.trackShelfRepeat(horizontalScroll, horizontal = true),
+            modifier = rowModifier,
             state = state,
             contentPadding = contentPadding,
             horizontalArrangement = horizontalArrangement,

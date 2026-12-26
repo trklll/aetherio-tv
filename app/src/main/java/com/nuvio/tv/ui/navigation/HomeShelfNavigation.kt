@@ -23,6 +23,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -48,6 +49,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
 import coil3.compose.asPainter
 import androidx.compose.foundation.Image
 import com.nuvio.tv.LocalBigPictureOpenRail
@@ -276,10 +279,33 @@ private fun shelfTint(card: HomeShelfCard, resolvedBackdrop: String? = null): Co
 
 @Composable
 private fun ShelfArtwork(backdrop: ShelfBackdrop?, modifier: Modifier = Modifier) {
-    if (backdrop == null) return
+    var displayed by remember { mutableStateOf(backdrop) }
+    var incoming by remember { mutableStateOf<ShelfBackdrop?>(null) }
+    val opacity = remember { Animatable(1f) }
+    LaunchedEffect(backdrop) {
+        val next = backdrop ?: return@LaunchedEffect
+        if (displayed == null || displayed?.url == next.url) {
+            displayed = next
+            incoming = null
+        } else {
+            opacity.snapTo(0f)
+            incoming = next
+            withShelfMotion { opacity.animateTo(1f, tween(190, easing = shelfMotionEasing)) }
+            displayed = next
+            incoming = null
+        }
+    }
     val context = LocalContext.current
-    val painter = remember(backdrop.image, context) { backdrop.image.asPainter(context) }
-    Image(painter, null, modifier, contentScale = ContentScale.Crop)
+    Box(modifier) {
+        displayed?.let {
+            val painter = remember(it.image, context) { it.image.asPainter(context) }
+            Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        incoming?.let {
+            val painter = remember(it.image, context) { it.image.asPainter(context) }
+            Image(painter, null, Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }, contentScale = ContentScale.Crop)
+        }
+    }
 }
 
 @Composable
@@ -432,6 +458,14 @@ internal fun HomeShelfPage(
         ) {
             // Keep the panel artwork separate from the live detail. When the destination
             // is disposed, its neighbor preview still reads this same decoded artwork.
+            if (backdrop == null && stepDirection != 0) {
+                Text(
+                    selected.title,
+                    modifier = Modifier.align(Alignment.Center),
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 28.sp
+                )
+            }
             ShelfArtwork(backdrop, Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize()

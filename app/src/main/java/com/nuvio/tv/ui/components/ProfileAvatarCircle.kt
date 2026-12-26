@@ -21,7 +21,17 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.nuvio.tv.R
 import com.nuvio.tv.ui.theme.NuvioPrimitives
+
+internal val profileMascotDrawables = linkedMapOf(
+    "profile_mascot_3" to R.drawable.profile_mascot_3,
+    "profile_mascot_4" to R.drawable.profile_mascot_4,
+    "profile_mascot_5" to R.drawable.profile_mascot_5
+)
+
+internal fun profileAvatarImageModel(url: String): Any =
+    if (url.startsWith("android.resource://")) profileMascotDrawables[url.substringAfterLast('/')] ?: url else url
 
 @Composable
 fun ProfileAvatarCircle(
@@ -41,7 +51,7 @@ fun ProfileAvatarCircle(
     val imageRequest = remember(context, avatarImageUrl, imageCrossfade) {
         avatarImageUrl?.let {
             ImageRequest.Builder(context)
-                .data(it)
+                .data(profileAvatarImageModel(it))
                 .crossfade(imageCrossfade)
                 .build()
         }

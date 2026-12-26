@@ -475,6 +475,7 @@ internal fun EpisodesRow(
     }
 
     var anchorPlaced by remember { mutableStateOf(false) }
+    var descriptionFocused by remember { mutableStateOf(false) }
     LaunchedEffect(dedupedEpisodes) {
         if (anchorPlaced) return@LaunchedEffect
         if (!restoreEpisodeId.isNullOrBlank() || !scrollToEpisodeId.isNullOrBlank()) {
@@ -502,6 +503,12 @@ internal fun EpisodesRow(
             .onFocusChanged { onRowFocusChanged(it.hasFocus) }
             .focusGroup(),
         state = lazyListState,
+        heldFocus = if (restoreEpisodeId != null) null else { index ->
+            val episodeId = dedupedEpisodes.getOrNull(index)?.id
+            val requester = if (descriptionFocused) episodeId?.let(descriptionFocusRequesters::get)
+                else episodeId?.let(episodeFocusRequesters::get)
+            runCatching { requester?.requestFocus() == true }.getOrDefault(false)
+        },
         contentPadding = PaddingValues(
             horizontal = layout.shelfGutter,
             vertical = layout.dp(4)
@@ -547,7 +554,10 @@ internal fun EpisodesRow(
                         focusRequester = episodeFocusRequester,
                         isFocusEnabled = focusEnabled,
                         onFocusChanged = { thumbnailFocused.value = it },
-                        onFocused = episodeOnFocused,
+                        onFocused = {
+                            descriptionFocused = false
+                            episodeOnFocused()
+                        },
                         onFocusRestored = episodeOnFocusRestored
                     )
                     EpisodeDescriptionCard(
@@ -558,7 +568,10 @@ internal fun EpisodesRow(
                         requester = descriptionFocusRequester,
                         thumbnailRequester = episodeFocusRequester,
                         downRequester = downFocusRequester,
-                        onFocused = { onDescriptionFocused(episode.id) },
+                        onFocused = {
+                            descriptionFocused = true
+                            onDescriptionFocused(episode.id)
+                        },
                         onClick = { onDescriptionClick(episode, descriptionFocusRequester) }
                     )
                 }

@@ -131,6 +131,16 @@ fun MoreLikeThisSection(
     ) {
         NuvioLazyRow(
             state = listState,
+            heldFocus = if (restorePending) null else { index ->
+                val item = items.getOrNull(index)
+                val requester = when {
+                    item == null -> null
+                    item.id == restoreItemId -> restoreFocusRequester
+                    index == 0 -> firstItemFocusRequester
+                    else -> itemFocusRequesters[item.id]
+                }
+                runCatching { requester?.requestFocus() == true }.getOrDefault(false)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .detailRowNavigation()
@@ -176,16 +186,18 @@ fun MoreLikeThisSection(
                     )
                 ) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalLandscapePosterMode provides false) {
-                        var cardBounds by remember(item.id) { mutableStateOf<Rect?>(null) }
+                        var cardCoordinates by remember(item.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                         GridContentCard(
                             item = item.copy(posterShape = PosterShape.POSTER),
                             onClick = { onItemClick(item) },
-                            onLongPress = { onItemLongPress(item, cardBounds) },
+                            onLongPress = {
+                                onItemLongPress(item, cardCoordinates?.takeIf { it.isAttached }?.boundsInWindow())
+                            },
                             modifier = Modifier.bigPictureRailFocusTarget(focusRequester)
-                                .onGloballyPositioned { cardBounds = it.boundsInWindow() },
+                                .onGloballyPositioned { cardCoordinates = it },
                             posterCardStyle = cardStyle,
                             showLabel = false,
-                            imageCrossfade = true,
+                            imageCrossfade = false,
                             isWatched = isItemWatched(item),
                             upFocusRequester = upFocusRequester,
                             downFocusRequester = downFocusRequester,

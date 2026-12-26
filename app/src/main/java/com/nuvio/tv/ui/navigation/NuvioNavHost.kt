@@ -27,8 +27,11 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -143,13 +146,27 @@ private fun PlaybackNavHost(
     val session = shelf.session
     LaunchedEffect(session, profileId) {
         val active = session ?: return@LaunchedEffect
-        snapshotFlow { active.focusedIndex to active.stepDirection }.conflate().collect { (index, direction) ->
-            if (index < 0) return@collect
+        snapshotFlow { active.focusedIndex to active.stepDirection }.collectLatest { (index, direction) ->
+            if (index < 0) return@collectLatest
+            val neighbors = nearbyShelfIndices(index, active.selection.cards.size, direction)
+            // A catalog preview is ready much sooner than the enriched Detail artwork.
+            // Warm both visible sides concurrently so a slow addon cannot leave one side empty.
+            coroutineScope {
+                for (neighbor in neighbors.take(2)) {
+                    if (active.backdrops[neighbor] != null) continue
+                    launch {
+                        val preview = withTimeoutOrNull(350) { prefetch.loadPreview(active.selection.cards[neighbor]) }
+                        if (preview != null && prefetch.profileId.value == profileId &&
+                            active.backdrops[neighbor] == null
+                        ) active.cacheBackdrop(neighbor, preview)
+                    }
+                }
+            }
             // Give the focused page the first network slot, then prepare artwork only.
             delay(150)
-            for (neighbor in nearbyShelfIndices(index, active.selection.cards.size, direction)) {
+            for (neighbor in neighbors) {
                 if (active.focusedIndex != index) break
-                if (active.backdrops[neighbor] != null) continue
+                if (active.backdrops[neighbor]?.isPreview == false) continue
                 val backdrop = try {
                     prefetch.load(active.selection.cards[neighbor])
                 } catch (cancelled: CancellationException) {
@@ -158,7 +175,7 @@ private fun PlaybackNavHost(
                     null
                 }
                 if (backdrop != null && prefetch.profileId.value == profileId &&
-                    active.focusedIndex != neighbor && active.backdrops[neighbor] == null
+                    active.focusedIndex != neighbor && active.backdrops[neighbor]?.isPreview != false
                 ) {
                     active.cacheBackdrop(neighbor, backdrop)
                 }
@@ -172,7 +189,7 @@ private fun PlaybackNavHost(
     )) {
         CompositionLocalProvider(LocalHomeShelfNavigation provides shelf) {
             PlaybackNavGraph(
-                navController, startDestination, hideBuiltInHeaders, activeProfileAvatarUrl, onSwitchProfile, shelf
+                navController, startDestination, hideBuiltInHeaders, activeProfileAvatarUrl, onSwitchProfile, shelf, prefetch
             )
         }
         HomeShelfHandoffLayer(shelf)
@@ -186,7 +203,8 @@ private fun PlaybackNavGraph(
     hideBuiltInHeaders: Boolean,
     activeProfileAvatarUrl: String?,
     onSwitchProfile: () -> Unit,
-    homeShelfNavigation: HomeShelfNavigation
+    homeShelfNavigation: HomeShelfNavigation,
+    prefetch: ShelfBackdropPrefetch
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val context = LocalContext.current
@@ -639,9 +657,18 @@ private fun PlaybackNavGraph(
                         navController.currentBackStackEntry == backStackEntry
                     ) {
                         val step = pendingStep
-                        pendingStep = 0
                         val nextIndex = wrappedShelfIndex(shelfIndex, step, shelf.selection.cards.size)
                             ?: return@LaunchedEffect
+                        if (shelf.backdrops[nextIndex] == null) {
+                            val preview = withTimeoutOrNull(260) {
+                                prefetch.loadPreview(shelf.selection.cards[nextIndex])
+                            }
+                            if (preview != null && shelf.backdrops[nextIndex] == null) {
+                                shelf.cacheBackdrop(nextIndex, preview)
+                            }
+                        }
+                        if (navController.currentBackStackEntry != backStackEntry) return@LaunchedEffect
+                        pendingStep = 0
                         shelf.stepDirection = step
                         shelf.focusedIndex = nextIndex
                         navController.navigate(shelf.selection.cards[nextIndex].route(shelf.id, nextIndex)) {
@@ -660,7 +687,7 @@ private fun PlaybackNavGraph(
                     enterProgress = enterProgress,
                     stepDirection = shelf.stepDirection,
                     onExpand = { expanded = true },
-                    onStep = { step -> pendingStep = step },
+                    onStep = { step -> if (pendingStep == 0) pendingStep = step },
                     content = { if (mounted) detail(entryBackdrop) }
                 )
             }

@@ -81,6 +81,7 @@ internal fun BigPictureShelf(
     subtitle: String? = null,
     horizontalBringIntoViewSpec: BringIntoViewSpec = LocalBringIntoViewSpec.current,
     homeGrid: HomeShelfGrid? = null,
+    heldFocus: ((Int) -> Boolean)? = null,
     modifier: Modifier = Modifier,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
@@ -159,6 +160,7 @@ internal fun BigPictureShelf(
                     bottom = bigPictureShelfBottomPadding(scale, preserveLandscapeGeometry)
                 ),
                 horizontalArrangement = Arrangement.spacedBy(gap),
+                heldFocus = heldFocus,
                 content = content
             )
         }

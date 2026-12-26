@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -98,7 +99,8 @@ import com.nuvio.tv.ui.components.canStream
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
 import com.nuvio.tv.ui.components.formatRemainingTime
-import com.nuvio.tv.ui.components.trackShelfRepeat
+import com.nuvio.tv.ui.components.heldShelfScroll
+import com.nuvio.tv.ui.components.heldShelfLandingAnimation
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.navigation.HomeShelfCard
 import com.nuvio.tv.ui.navigation.HomeShelfSelection
@@ -212,6 +214,8 @@ internal fun BigPictureHomeContent(
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var deferredRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
+    var verticalHold by remember { mutableStateOf(false) }
+    val focusedCardsByRow = remember { mutableMapOf<String, String>() }
     val rowOrder = remember(personalRows, catalogRows, uiState.kidsProfileEnabled) {
         // The hero slot still exists as a spacer while there is no featured title.
         listOf(HERO_KEY) + personalRows.map { it.key } +
@@ -223,6 +227,7 @@ internal fun BigPictureHomeContent(
     }
 
     fun recordFocus(row: String, key: String) {
+        focusedCardsByRow[row] = key
         val previousRow = focusedRow
         if (row != previousRow && previousRow != null && restoreKey == null && removedWatchingCard == null) {
             rowToAlign = row
@@ -402,19 +407,54 @@ internal fun BigPictureHomeContent(
                 else -> viewportCenter.toFloat()
             }
         }
-        LaunchedEffect(rowToAlign != null, list, verticalScroll) {
-            if (rowToAlign != null) {
+        LaunchedEffect(rowToAlign != null, list, verticalScroll, verticalHold) {
+            if (rowToAlign != null && !verticalHold) {
                 list.followShelfFocus(verticalScroll) { distanceToFocusedRow() }
                 rowToAlign = null
             }
         }
 
-        // Each D-pad repeat moves focus one row and the focused row retargets the scroll.
-        // Disable Compose's different default pivot, including on the hero CTA.
+        // Single steps center the focused row. During a hold, move the viewport first
+        // and transfer focus after the chosen row has settled at that same anchor.
         CompositionLocalProvider(LocalBringIntoViewSpec provides KeepHomeHeroAtTop) {
+            val holdModifier = Modifier.heldShelfScroll(
+                state = list,
+                horizontal = false,
+                viewportSize = { list.layoutInfo.viewportSize.height },
+                onActive = { active ->
+                    verticalHold = active
+                    if (active) rowToAlign = null
+                },
+                onLand = landing@{
+                    val landing = list.layoutInfo.visibleItemsInfo
+                        .filter { item ->
+                            when (item.key) {
+                                HERO_KEY -> hero != null
+                                PLATFORMS_KEY -> true
+                                else -> rows.any { it.key == item.key && it.items.list.isNotEmpty() }
+                            }
+                        }
+                        .minByOrNull { kotlin.math.abs(it.offset - shelfAnchor(it)) }
+                        ?: return@landing
+                    val rowKey = landing.key as String
+                    val delta = landing.offset - shelfAnchor(landing)
+                    if (delta != 0) list.animateScrollBy(delta.toFloat(), heldShelfLandingAnimation)
+                    val previous = focusedCardsByRow[rowKey]
+                    val key = when (rowKey) {
+                        HERO_KEY -> HERO_KEY
+                        PLATFORMS_KEY -> previous ?: PLATFORMS_KEY
+                        else -> {
+                            val cards = rows.firstOrNull { it.key == rowKey }?.items?.list.orEmpty()
+                            cards.firstOrNull { it.key == previous }?.key ?: cards.firstOrNull()?.key
+                        }
+                    } ?: return@landing
+                    deferredRestoreRow = rowKey.takeUnless { it == HERO_KEY || it == PLATFORMS_KEY }
+                    restoreKey = key
+                }
+            )
             LazyColumn(
                 Modifier.fillMaxSize()
-                    .trackShelfRepeat(verticalScroll, horizontal = false)
+                    .then(holdModifier)
                     .then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier),
                 state = list,
                 contentPadding = PaddingValues(bottom = bottomPadding)
@@ -457,12 +497,16 @@ internal fun BigPictureHomeContent(
                         val horizontal = cardSize.width > cardSize.height
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
                         val rowState = rememberLazyListState()
+                        val cardFocus = remember(row.key) { mutableMapOf<String, FocusRequester>() }
+                        val allKey = "${row.key}_all"
                         val cardCoordinates = remember(row.key) { mutableMapOf<String, LayoutCoordinates>() }
                         fun cardFrame(key: String): Rect? =
                             cardCoordinates[key]?.takeIf { it.isAttached }?.boundsInWindow()
                         LaunchedEffect(restoreKey, deferredRestoreRow, railOpen) {
-                            val target = cards.indexOfFirst { it.key == restoreKey }
-                            if (target >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+                            val target = if (restoreKey == allKey) cards.size else cards.indexOfFirst { it.key == restoreKey }
+                            if (target in 0 until rowState.layoutInfo.totalItemsCount &&
+                                rowState.layoutInfo.visibleItemsInfo.none { it.index == target }
+                            ) {
                                 rowState.scrollToItem(target)
                             }
                             if (deferredRestoreRow == row.key && !railOpen) {
@@ -488,14 +532,20 @@ internal fun BigPictureHomeContent(
                             shelfTitle, scale, state = rowState, preserveLandscapeGeometry = horizontal,
                             landscapeGap = if (chronological) 33.6f else 21.6f,
                             horizontalBringIntoViewSpec = horizontalBringIntoView,
-                            homeGrid = HomeShelfGrid(viewportWidth, cardSize)
+                            homeGrid = HomeShelfGrid(viewportWidth, cardSize),
+                            heldFocus = { index ->
+                                val key = cards.getOrNull(index)?.key ?: allKey
+                                runCatching { cardFocus[key]?.requestFocus() == true }.getOrDefault(false)
+                            }
                         ) {
                             itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
                                 val payload = card.payload
                                 val meta = card.metaPreview
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
                                 val subtitle = card.subtitle.takeIf { chronological && !continueWatchingRow }
-                                val focus = if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier
+                                val heldRequester = remember(card.key) { cardFocus.getOrPut(card.key) { FocusRequester() } }
+                                val focus = Modifier.focusRequester(heldRequester)
+                                    .then(if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier)
                                 val artwork = if (watching != null) {
                                     continueWatchingImageModel(
                                         watching, uiState.useEpisodeThumbnailsInCw, allowPosterFallback = false
@@ -512,7 +562,10 @@ internal fun BigPictureHomeContent(
                                     card.heroPreview.backdrop ?: artwork
                                 } else null
                                 DisposableEffect(cardCoordinates, card.key) {
-                                    onDispose { cardCoordinates.remove(card.key) }
+                                    onDispose {
+                                        cardCoordinates.remove(card.key)
+                                        cardFocus.remove(card.key, heldRequester)
+                                    }
                                 }
                                 Box {
                                     BigPictureCard(
@@ -682,13 +735,14 @@ internal fun BigPictureHomeContent(
                                 }
                             }
                             if (row.hasMore && catalogId != null && addonId != null && type != null) {
-                                val allKey = "${row.key}_all"
                                 item(allKey) {
+                                    val heldRequester = remember { cardFocus.getOrPut(allKey) { FocusRequester() } }
                                     BigPictureCard(
                                         width, height, scale,
                                         focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
                                         stableFocusBounds = true,
-                                        modifier = if (restoreKey == allKey) Modifier.focusRequester(restoreFocus) else Modifier,
+                                        modifier = Modifier.focusRequester(heldRequester)
+                                            .then(if (restoreKey == allKey) Modifier.focusRequester(restoreFocus) else Modifier),
                                         onClick = { onNavigateToCatalogSeeAll(catalogId, addonId, type) },
                                         onFocused = { recordFocus(row.key, allKey) }
                                     ) {
@@ -703,13 +757,17 @@ internal fun BigPictureHomeContent(
                 personalRows.forEach { addShelf(it) }
                 if (!uiState.kidsProfileEnabled) {
                     item(PLATFORMS_KEY) {
+                        val platformFocus = remember { StreamingPlatform.entries.map { FocusRequester() } }
                         BigPictureShelf(
                             stringResource(R.string.big_picture_explore_platforms),
                             scale,
                             headingAlwaysBright = true,
                             preserveLandscapeGeometry = true,
                             horizontalBringIntoViewSpec = horizontalBringIntoView,
-                            homeGrid = HomeShelfGrid(viewportWidth, platformCardSize)
+                            homeGrid = HomeShelfGrid(viewportWidth, platformCardSize),
+                            heldFocus = { index ->
+                                runCatching { platformFocus.getOrNull(index)?.requestFocus() == true }.getOrDefault(false)
+                            }
                         ) {
                             items(StreamingPlatform.entries, key = { it.id }) { platform ->
                                 val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
@@ -717,11 +775,11 @@ internal fun BigPictureHomeContent(
                                     platformCardSize.width,
                                     platformCardSize.height,
                                     scale,
-                                    modifier = when {
+                                    modifier = Modifier.focusRequester(platformFocus[platform.ordinal]).then(when {
                                         restoreKey == key -> Modifier.focusRequester(restoreFocus)
                                         platform == StreamingPlatform.NETFLIX && hero == null -> Modifier.focusRequester(defaultFocus)
                                         else -> Modifier
-                                    },
+                                    }),
                                     accent = Color(platform.accent),
                                     cornerRadius = (21.6f * scale).dp,
                                     focusedScale = 1.045f,

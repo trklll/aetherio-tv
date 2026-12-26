@@ -18,9 +18,10 @@ import com.nuvio.tv.ui.screens.detail.DetailMetadataLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
-internal data class ShelfBackdrop(val url: String, val image: Image)
+internal data class ShelfBackdrop(val url: String, val image: Image, val isPreview: Boolean = false)
 
 internal fun shelfBackdropRequest(context: Context, url: String): ImageRequest =
     ImageRequest.Builder(context).data(url).size(1280, 720).crossfade(false).build()
@@ -44,14 +45,30 @@ internal class ShelfBackdropPrefetch @Inject constructor(
 ) : ViewModel() {
     val profileId = profiles.activeProfileId
 
+    suspend fun loadPreview(card: HomeShelfCard): ShelfBackdrop? {
+        if (profiles.activeProfile?.isKids != false) return null
+        val url = card.backdrop.detailArtworkUrl() ?: card.artwork.detailArtworkUrl() ?: return null
+        return decode(url, isPreview = true)
+    }
+
     suspend fun load(card: HomeShelfCard): ShelfBackdrop? {
         // Kids titles must pass the detail screen's content gate before any art is displayed.
         if (profiles.activeProfile?.isKids != false) return null
         val key = customization.mediaKey(card.itemType, card.itemId)
         val custom = customization.observe(key).first().backdrop.detailArtworkUrl()
         val url = custom ?: defaultBackdrop(card) ?: return null
-        val result = context.imageLoader.execute(shelfBackdropRequest(context, url)) as? SuccessResult
-        return result?.let { ShelfBackdrop(url, it.image) }
+        return decode(url, isPreview = false)
+    }
+
+    private suspend fun decode(url: String, isPreview: Boolean): ShelfBackdrop? {
+        val result = try {
+            context.imageLoader.execute(shelfBackdropRequest(context, url)) as? SuccessResult
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        return result?.let { ShelfBackdrop(url, it.image, isPreview) }
     }
 
     private suspend fun defaultBackdrop(card: HomeShelfCard): String? {
