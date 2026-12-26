@@ -72,6 +72,8 @@ private const val PAGE_GUTTER = 0.0625f
 private const val PAGE_TOP = 0.035f
 private const val PAGE_GAP = 0.02f
 private const val NEIGHBOR_ALPHA = 0.65f
+private const val NEIGHBOR_HANDOFF_START = 0.88f
+private const val NEIGHBOR_HANDOFF_END = 0.98f
 internal const val SHELF_PAGE_STRIDE = 1f - 2f * PAGE_GUTTER + PAGE_GAP
 internal const val SHELF_STEP_MS = 460
 internal val shelfMotionEasing = CubicBezierEasing(0.16f, 0.67f, 0.26f, 1f)
@@ -286,7 +288,9 @@ private fun ShelfNeighbors(
     index: Int,
     progress: () -> Float,
     expansion: () -> Float,
-    visibleSide: Int = 0
+    visibleSide: Int = 0,
+    replacingSide: Int = 0,
+    replacementProgress: () -> Float = { 1f }
 ) {
     val cards = session.selection.cards
     for (side in listOf(-1, 1)) {
@@ -295,16 +299,28 @@ private fun ShelfNeighbors(
         val neighbor = cards[neighborIndex]
         val backdrop = session.backdrops[neighborIndex]
         val tint = shelfTint(neighbor, backdrop?.url)
+        val replacing = side == replacingSide
         Box(
             Modifier.shelfFrame { width, height ->
                 val reveal = progress()
                 val offset = width * side * (SHELF_PAGE_STRIDE + (1f - reveal + expansion()) * PAGE_GUTTER)
                 panelFrame(width, height).translate(offset, 0f)
             }.graphicsLayer {
-                alpha = NEIGHBOR_ALPHA * progress() * (1f - expansion())
+                alpha = if (replacing) {
+                    val handoff = (replacementProgress() - NEIGHBOR_HANDOFF_START) /
+                        (NEIGHBOR_HANDOFF_END - NEIGHBOR_HANDOFF_START)
+                    handoff.coerceIn(0f, 1f) * (1f - expansion())
+                } else {
+                    NEIGHBOR_ALPHA * progress() * (1f - expansion())
+                }
             }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint) }
         ) {
             ShelfArtwork(backdrop, Modifier.fillMaxSize())
+            if (replacing) {
+                // Match the regular preview's brightness without compositing two translucent
+                // copies of the same artwork over each other during the handoff.
+                Box(Modifier.fillMaxSize().background(shelfBackground.copy(alpha = 1f - NEIGHBOR_ALPHA)))
+            }
         }
     }
 }
@@ -373,10 +389,11 @@ internal fun HomeShelfPage(
     session: HomeShelfSession,
     index: Int,
     expanded: Boolean,
-    visibleNeighborSide: Int,
+    stepDirection: Int,
     showLiveDetail: Boolean,
     outgoing: Boolean,
     exitProgress: State<Float>,
+    enterProgress: State<Float>,
     onExpand: () -> Unit,
     onStep: (Int) -> Unit,
     content: @Composable () -> Unit
@@ -399,7 +416,12 @@ internal fun HomeShelfPage(
     }
     Box(Modifier.fillMaxSize()) {
         ShelfNeighbors(
-            session, index, progress = { 1f }, expansion = { expansion.value }, visibleSide = visibleNeighborSide
+            session, index,
+            progress = { 1f },
+            expansion = { expansion.value },
+            visibleSide = if (outgoing) -stepDirection else 0,
+            replacingSide = if (outgoing) 0 else -stepDirection,
+            replacementProgress = { enterProgress.value }
         )
         Box(Modifier.shelfFrame { width, height -> panelFrame(width, height, expansion.value) }
             .graphicsLayer {

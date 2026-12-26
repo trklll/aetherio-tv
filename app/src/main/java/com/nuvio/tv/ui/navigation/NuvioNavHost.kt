@@ -626,6 +626,12 @@ private fun PlaybackNavGraph(
                 ) { state ->
                     if (outgoing && state == EnterExitState.PostExit) 1f else 0f
                 }
+                // The outgoing destination can stop drawing before this entry reports
+                // Visible. Put its preview in place before that last frame.
+                val enterProgress = transition.animateFloat(
+                    transitionSpec = { tween(stepMillis, easing = shelfMotionEasing) },
+                    label = "Shelf neighbor handoff"
+                ) { state -> if (state == EnterExitState.PreEnter) 0f else 1f }
                 val entryBackdrop = remember(mounted) { shelf.backdrops[shelfIndex].takeIf { mounted } }
                 var pendingStep by remember { mutableIntStateOf(0) }
                 LaunchedEffect(pendingStep, lifecycleState, expanded) {
@@ -651,11 +657,8 @@ private fun PlaybackNavGraph(
                     showLiveDetail = mounted,
                     outgoing = outgoing,
                     exitProgress = exitProgress,
-                    visibleNeighborSide = when {
-                        outgoing -> -shelf.stepDirection
-                        transition.currentState != EnterExitState.Visible -> shelf.stepDirection
-                        else -> 0
-                    },
+                    enterProgress = enterProgress,
+                    stepDirection = shelf.stepDirection,
                     onExpand = { expanded = true },
                     onStep = { step -> pendingStep = step },
                     content = { if (mounted) detail(entryBackdrop) }
