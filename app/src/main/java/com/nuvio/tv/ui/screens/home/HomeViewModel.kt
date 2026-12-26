@@ -55,6 +55,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
@@ -357,6 +360,31 @@ class HomeViewModel @Inject constructor(
         get() = trailerPreviewUrlsState
     val trailerPreviewAudioUrls: Map<String, String>
         get() = trailerPreviewAudioUrlsState
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val featuredTrending = combine(
+        profileManager.activeProfileReady,
+        profileManager.activeProfileId,
+        profileManager.profiles
+    ) { ready, id, profiles ->
+        ready && profiles.any { it.id == id && !it.isKids }
+    }.distinctUntilChanged()
+        .mapLatest { allowed ->
+            if (allowed) homeTmdbCatalogRepository.loadFeaturedTrending() else emptyList()
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    internal suspend fun resolveFeaturedTrailer(item: MetaPreview): com.nuvio.tv.data.trailer.TrailerPlaybackSource? {
+        // Featured items come directly from TMDB and retain the typed catalog ID.
+        val tmdbId = item.id.removePrefix("tmdb:")
+        return trailerService.getTrailerPlaybackSourceFromTmdbId(
+            tmdbId = tmdbId,
+            type = item.apiType,
+            title = item.name,
+            year = extractYear(item.releaseInfo),
+            latinAmericanOnly = true
+        )
+    }
 
     init {
         // Accumulates individual watched status changes and flushes them as a single

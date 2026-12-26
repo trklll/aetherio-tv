@@ -88,6 +88,7 @@ import dev.chrisbanes.haze.HazeState
 
 private const val HOME_BLUR_DISTANCE = 240f
 private const val FEATURED_DISSOLVE_MS = 360
+internal const val FEATURED_TRAILER_FADE_OUT_MS = 260
 
 private fun featuredEnter(direction: Int, distance: Int) =
     fadeIn(tween(FEATURED_DISSOLVE_MS, easing = shelfMotionEasing)) +
@@ -105,7 +106,6 @@ internal fun BigPictureHomeBackdrop(
     scroll: () -> Float,
     trailerUrl: String?,
     trailerAudioUrl: String?,
-    trailerMuted: Boolean,
     onTrailerFirstFrame: () -> Unit,
     onTrailerFinished: () -> Unit,
     modifier: Modifier = Modifier
@@ -153,7 +153,7 @@ internal fun BigPictureHomeBackdrop(
         AnimatedVisibility(
             visible = trailerUrl != null,
             enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(260, easing = shelfMotionEasing))
+            exit = fadeOut(tween(FEATURED_TRAILER_FADE_OUT_MS, easing = shelfMotionEasing))
         ) {
             var retainedSource by remember { mutableStateOf(trailerUrl to trailerAudioUrl) }
             LaunchedEffect(trailerUrl, trailerAudioUrl) {
@@ -165,11 +165,13 @@ internal fun BigPictureHomeBackdrop(
                     trailerUrl = video,
                     trailerAudioUrl = audio,
                     isPlaying = true,
-                    muted = trailerMuted || trailerUrl == null,
+                    muted = trailerUrl == null,
+                    volume = 0.75f,
                     onEnded = { if (trailerUrl != null) onTrailerFinished() },
                     onError = { if (trailerUrl != null) onTrailerFinished() },
                     onFirstFrameRendered = { if (trailerUrl != null) onTrailerFirstFrame() },
                     cropToFill = true,
+                    autoCropLetterbox = true,
                     modifier = Modifier.fillMaxSize()
                 )
             }

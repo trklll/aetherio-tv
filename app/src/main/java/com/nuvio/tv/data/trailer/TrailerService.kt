@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "TrailerService"
 private const val TMDB_TRAILER_FALLBACK_LANGUAGE = "en-US"
+private const val TMDB_LATIN_AMERICAN_TRAILER_LANGUAGE = "es-MX"
 private val YOUTUBE_SOURCE_CACHE_TTL: Duration = Duration.ofHours(3)
 private val YOUTUBE_VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
 private const val MAX_YOUTUBE_CANDIDATES = 3
@@ -201,17 +202,27 @@ class TrailerService(
         type: String?,
         title: String? = null,
         year: String? = null,
-        languageOverride: String? = null
+        languageOverride: String? = null,
+        latinAmericanOnly: Boolean = false
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
         val numericTmdbId = tmdbId?.toIntOrNull() ?: return@withContext null
         val mediaType = normalizeTmdbMediaType(type)
-        val tmdbLanguage = languageOverride ?: getPreferredTmdbTrailerLanguage()
+        val tmdbLanguage = if (latinAmericanOnly) TMDB_LATIN_AMERICAN_TRAILER_LANGUAGE
+            else languageOverride ?: getPreferredTmdbTrailerLanguage()
         Log.d(
             TAG,
             "TMDB trailer lookup start: tmdbId=$numericTmdbId type=${mediaType ?: "unknown"} language=$tmdbLanguage"
         )
 
-        val tmdbResults = when (mediaType) {
+        val tmdbResults = if (latinAmericanOnly) {
+            suspend fun localizedVideos(language: String) = when (mediaType) {
+                "movie" -> fetchTmdbMovieVideosOnce(numericTmdbId, language)
+                "tv" -> fetchTmdbTvVideosOnce(numericTmdbId, language)
+                else -> emptyList()
+            }.filter(TmdbVideoResult::isLatinAmericanSpanish)
+
+            localizedVideos(tmdbLanguage).ifEmpty { localizedVideos("es") }
+        } else when (mediaType) {
             "movie" -> fetchTmdbMovieVideos(numericTmdbId, tmdbLanguage)
             "tv" -> fetchTmdbTvVideos(numericTmdbId, tmdbLanguage)
             else -> fetchTmdbMovieVideos(numericTmdbId, tmdbLanguage) + fetchTmdbTvVideos(numericTmdbId, tmdbLanguage)
@@ -579,6 +590,19 @@ internal fun normalizeTmdbMediaType(type: String?): String? {
         "tv", "series", "show", "tvshow" -> "tv"
         else -> null
     }
+}
+
+private val latinAmericanTrailerRegions = setOf(
+    "419", "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "GT", "HN", "MX",
+    "NI", "PA", "PE", "PR", "PY", "SV", "UY", "VE"
+)
+
+internal fun TmdbVideoResult.isLatinAmericanSpanish(): Boolean {
+    if (!iso6391.equals("es", ignoreCase = true)) return false
+    val label = name.orEmpty().lowercase()
+    if ("subtitulad" in label || "castellano" in label || "español de españa" in label) return false
+    return iso31661?.uppercase() in latinAmericanTrailerRegions ||
+        "latino" in label || "latam" in label || "español latinoamericano" in label
 }
 
 /**

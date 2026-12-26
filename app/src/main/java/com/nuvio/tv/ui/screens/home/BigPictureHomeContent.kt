@@ -51,7 +51,15 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.snapshotFlow
+import com.nuvio.tv.data.trailer.TrailerPlaybackSource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -151,8 +159,14 @@ internal fun BigPictureHomeContent(
     onOpenPlatform: (StreamingPlatform) -> Unit,
     isCatalogItemWatched: (MetaPreview) -> Boolean
 ) {
-    // The old Hero visibility switch is no longer part of Big Picture Settings.
-    val heroes = remember(uiState.heroItems, uiState.catalogRows) { uiState.bigPictureHeroItems() }
+    val trending by viewModel.featuredTrending.collectAsStateWithLifecycle()
+    val heroes = if (uiState.kidsProfileEnabled) {
+        remember(uiState.heroItems, uiState.catalogRows) { uiState.bigPictureHeroItems() }
+    } else {
+        trending
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     var heroIndex by rememberSaveable { mutableIntStateOf(0) }
     var rotation by remember { mutableIntStateOf(0) }
     var heroDirection by remember { mutableIntStateOf(1) }
@@ -296,44 +310,68 @@ internal fun BigPictureHomeContent(
         LaunchedEffect(pastHero) { reportPastHero(pastHero) }
         val heroFocused = focusedRow == HERO_KEY || focusedRow == null
         val heroVisible = !scrolled && heroFocused && !ambientShowing && optionsKey == null &&
-            shelfNavigation?.handoff == null
-        val trailersEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
-            uiState.focusedPosterBackdropTrailerEnabled && heroVisible
-        val trailerUrl = if (trailersEnabled && hero != null) viewModel.trailerPreviewUrls[hero.id] else null
-        var trailerStarted by remember(hero?.id, rotation, trailersEnabled) { mutableStateOf(false) }
-        var trailerFinished by remember(hero?.id, rotation) { mutableStateOf(false) }
-        var trailerFirstFrame by remember(hero?.id, rotation) { mutableStateOf(false) }
+            !uiState.showPosterListPicker && shelfNavigation?.handoff == null &&
+            lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+        val trailersEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled && !uiState.kidsProfileEnabled
+        val latestRailOpen by rememberUpdatedState(railOpen)
+        val heroKey = hero?.let { it.apiType to it.id }
+        var source by remember(heroKey, rotation) { mutableStateOf<TrailerPlaybackSource?>(null) }
+        var firstFrame by remember(heroKey, rotation) { mutableStateOf(false) }
+        var trailerFinished by remember(heroKey, rotation) { mutableStateOf(false) }
         var videoGlass by remember { mutableStateOf(false) }
-        LaunchedEffect(hero?.id) {
+        LaunchedEffect(heroKey) {
             hero?.let(viewModel::refreshPosterLibraryStatus)
         }
-        LaunchedEffect(hero?.id, rotation, trailersEnabled, railOpen) {
-            if (hero != null && trailersEnabled && !railOpen && !trailerStarted && !trailerFinished) {
-                delay(1200)
-                viewModel.requestTrailerPreview(hero)
-                delay(1300)
-                trailerStarted = true
+
+        LaunchedEffect(heroKey, rotation, heroVisible, trailersEnabled, heroes.size) {
+            val item = hero ?: return@LaunchedEffect
+            if (!heroVisible) return@LaunchedEffect
+
+            source = null
+            firstFrame = false
+            trailerFinished = false
+            snapshotFlow { latestRailOpen }.first { !it }
+            try {
+                val preview = if (trailersEnabled) coroutineScope {
+                    val resolved = async {
+                        withTimeoutOrNull(12_000) { viewModel.resolveFeaturedTrailer(item) }
+                    }
+                    delay(2500)
+                    resolved.await()
+                } else null
+
+                if (preview != null) {
+                    snapshotFlow { latestRailOpen }.first { !it }
+                    source = preview
+                    withTimeoutOrNull(10_000) {
+                        snapshotFlow { firstFrame || trailerFinished }.first { it }
+                    }
+                    if (firstFrame && !trailerFinished) {
+                        snapshotFlow { trailerFinished }.first { it }
+                    }
+                    source = null
+                    if (firstFrame) delay(FEATURED_TRAILER_FADE_OUT_MS.toLong())
+                    delay(700)
+                } else {
+                    delay(if (trailersEnabled) 2500 else 6500)
+                }
+
+                snapshotFlow { latestRailOpen }.first { !it }
+                if (heroes.size > 1) advance()
+            } finally {
+                source = null
             }
         }
-        val playingUrl = trailerUrl.takeIf { trailerStarted && !trailerFinished }
-        val previewVisible = playingUrl != null && trailerFirstFrame
-        LaunchedEffect(previewVisible) {
-            if (!previewVisible && videoGlass) delay(280)
+
+        val playingSource = source.takeIf { heroVisible }
+        val previewVisible = playingSource != null && firstFrame
+        LaunchedEffect(previewVisible, reportVideoVisible) {
+            if (!previewVisible && videoGlass) delay(FEATURED_TRAILER_FADE_OUT_MS.toLong())
             videoGlass = previewVisible
             reportVideoVisible(previewVisible)
         }
         DisposableEffect(reportVideoVisible) {
             onDispose { reportVideoVisible(false) }
-        }
-        LaunchedEffect(hero?.id, rotation, railOpen, heroVisible, playingUrl, trailerFinished, heroes.size) {
-            if (heroVisible && !railOpen && heroes.size > 1) {
-                when {
-                    trailerFinished -> delay(1800)
-                    playingUrl != null -> return@LaunchedEffect
-                    else -> delay(if (trailersEnabled) 9000 else 6500)
-                }
-                advance()
-            }
         }
         val menuHaze = heroHaze.takeIf { optionsKey != null && !videoGlass }
         val backdrop = remember(hero) { hero?.bigPictureHeroArtwork() }
@@ -344,10 +382,9 @@ internal fun BigPictureHomeContent(
             mediaKey = hero?.id,
             direction = heroDirection,
             scroll = { scroll },
-            trailerUrl = playingUrl,
-            trailerAudioUrl = hero?.id?.let { viewModel.trailerPreviewAudioUrls[it] },
-            trailerMuted = uiState.focusedPosterBackdropTrailerMuted,
-            onTrailerFirstFrame = { trailerFirstFrame = true },
+            trailerUrl = playingSource?.videoUrl,
+            trailerAudioUrl = playingSource?.audioUrl,
+            onTrailerFirstFrame = { firstFrame = true },
             onTrailerFinished = { trailerFinished = true },
             modifier = (menuHaze ?: heroButtonHaze)?.let { Modifier.hazeSource(it) } ?: Modifier
         )

@@ -20,6 +20,20 @@ import retrofit2.Response
 class TrailerServiceCandidateRankingTest {
 
     @Test
+    fun `featured trailers accept Latin American Spanish and reject subtitles and other dubs`() {
+        val mexico = TmdbVideoResult(iso6391 = "es", iso31661 = "MX", name = "Tráiler oficial")
+        val latino = mexico.copy(iso31661 = "US", name = "Tráiler oficial en español latino")
+        val castilian = mexico.copy(iso31661 = "ES")
+        val subtitled = mexico.copy(name = "Tráiler subtitulado")
+        val english = mexico.copy(iso6391 = "en")
+
+        assertEquals(
+            listOf(mexico, latino),
+            listOf(mexico, latino, castilian, subtitled, english).filter(TmdbVideoResult::isLatinAmericanSpanish)
+        )
+    }
+
+    @Test
     fun `video type remains higher priority than resolution`() {
         val lowResolutionTrailer = youtubeVideo(
             key = LOW_RESOLUTION_KEY,

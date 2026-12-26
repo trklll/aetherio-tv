@@ -98,6 +98,66 @@ class HomeTmdbCatalogRepository @Inject constructor(
 
     suspend fun loadStarterRows(): List<CatalogRow> = fetchRows(STARTER_RAILS)
 
+    /** TMDB's trending endpoint mixes anime and other titles in each media type. */
+    internal suspend fun loadFeaturedTrending(): List<MetaPreview> = coroutineScope {
+        val movies = async { featuredTrendingByType("movie") }
+        val series = async { featuredTrendingByType("series") }
+        val (regularMovies, animeMovies) = movies.await()
+        val (regularSeries, animeSeries) = series.await()
+        regularMovies + regularSeries + animeSeries + animeMovies
+    }
+
+    private suspend fun featuredTrendingByType(type: String): Pair<List<MetaPreview>, List<MetaPreview>> {
+        val regular = mutableListOf<MetaPreview>()
+        val anime = mutableListOf<MetaPreview>()
+        val seen = mutableSetOf<Int>()
+
+        fun add(results: List<TmdbDiscoverResult>) {
+            for (result in results) {
+                val isAnime = result.originalLanguage.equals("ja", ignoreCase = true) &&
+                    result.genreIds.orEmpty().contains(16)
+                val group = if (isAnime) anime else regular
+                if (group.size >= FEATURED_PER_CATEGORY || result.id in seen) continue
+                val preview = result.toTmdbPreview(type, requireArtwork = true) ?: continue
+                seen.add(result.id)
+                group.add(preview)
+            }
+        }
+
+        for (page in 1..3) {
+            val results = featuredResults {
+                tmdbApi.getTrendingDay(
+                    mediaType = if (type == "movie") "movie" else "tv",
+                    apiKey = BuildConfig.TMDB_API_KEY,
+                    language = HOME_LANGUAGE,
+                    page = page
+                )
+            }
+            if (results.isEmpty()) break
+            add(results)
+            if (regular.size == FEATURED_PER_CATEGORY && anime.size == FEATURED_PER_CATEGORY) break
+        }
+
+        // Sparse anime categories are filled with TMDB's current popularity ranking for anime.
+        if (anime.size < FEATURED_PER_CATEGORY) {
+            val definition = ANIME_RAILS.first {
+                it.id == if (type == "movie") "jikan.top_movies" else "mal.trending_anime"
+            }
+            add(featuredResults { request(definition, definition.params, HOME_LANGUAGE) })
+        }
+        return regular to anime
+    }
+
+    private suspend fun featuredResults(
+        fetch: suspend () -> Response<TmdbDiscoverResponse>
+    ): List<TmdbDiscoverResult> = try {
+        fetch().body()?.results.orEmpty()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     suspend fun loadKidsRows(language: String): List<CatalogRow> {
         return fetchRows(
             buildKidsRails { context.getString(it) },
@@ -263,6 +323,7 @@ class HomeTmdbCatalogRepository @Inject constructor(
     }
 
     companion object {
+        private const val FEATURED_PER_CATEGORY = 3
         internal val STARTER_RAILS = buildStarterRails()
         internal val CURATED_RAILS = buildCuratedRails()
         internal val ANIME_RAILS = buildAnimeRails()

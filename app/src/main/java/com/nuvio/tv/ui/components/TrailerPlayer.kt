@@ -67,7 +67,8 @@ fun TrailerPlayer(
     enter: EnterTransition = fadeIn(animationSpec = tween(800)),
     exit: ExitTransition = fadeOut(animationSpec = tween(500)),
     trailerPlayerPool: TrailerPlayerPool? = null,
-    loop: Boolean = false
+    loop: Boolean = false,
+    volume: Float = 1f
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -111,9 +112,12 @@ fun TrailerPlayer(
     }
 
     // Configure player settings when acquired
-    LaunchedEffect(trailerPlayer, muted, cropToFill, loop) {
+    LaunchedEffect(trailerPlayer, muted, volume) {
+        trailerPlayer?.volume = if (muted) 0f else volume.coerceIn(0f, 1f)
+    }
+
+    LaunchedEffect(trailerPlayer, cropToFill, loop) {
         val player = trailerPlayer ?: return@LaunchedEffect
-        player.volume = if (muted) 0f else 1f
         player.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         player.videoScalingMode = if (cropToFill) {
             C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
@@ -122,9 +126,8 @@ fun TrailerPlayer(
         }
     }
 
-    LaunchedEffect(isPlaying, trailerUrl, trailerAudioUrl, muted, trailerPlayer) {
+    LaunchedEffect(isPlaying, trailerUrl, trailerAudioUrl, trailerPlayer) {
         val player = trailerPlayer ?: return@LaunchedEffect
-        player.volume = if (muted) 0f else 1f
         if (isPlaying && trailerUrl != null) {
             hasRenderedFirstFrame = false
             if (!trailerAudioUrl.isNullOrBlank()) {
