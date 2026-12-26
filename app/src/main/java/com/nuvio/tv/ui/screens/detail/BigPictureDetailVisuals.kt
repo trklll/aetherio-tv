@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.TvMediaShelfHeading
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image

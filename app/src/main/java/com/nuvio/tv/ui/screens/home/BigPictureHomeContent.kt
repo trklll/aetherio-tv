@@ -2,6 +2,11 @@
 
 package com.nuvio.tv.ui.screens.home
 
+import com.nuvio.tv.ui.components.mediaShelfBottomPadding
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaShelfFocus
+import com.nuvio.tv.ui.components.BigPictureCard
+import com.nuvio.tv.ui.components.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.components.PrefetchDetailArtwork
 import android.os.Build

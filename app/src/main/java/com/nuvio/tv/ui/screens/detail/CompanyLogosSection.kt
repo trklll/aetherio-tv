@@ -5,6 +5,9 @@
 
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaShelfFocus
+import com.nuvio.tv.ui.components.mediaCardFocusScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box

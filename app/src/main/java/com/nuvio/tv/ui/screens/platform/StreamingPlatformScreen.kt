@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.platform
 
+import com.nuvio.tv.ui.components.mediaShelfFocus
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 
 import androidx.compose.animation.AnimatedVisibility
