@@ -9,6 +9,7 @@ import com.nuvio.tv.data.remote.supabase.SupabaseProfile
 import com.nuvio.tv.data.remote.supabase.SupabaseProfilePinVerifyResult
 import com.nuvio.tv.domain.model.UserProfile
 import com.nuvio.tv.domain.model.AuthState
+import com.nuvio.tv.domain.model.ServerConfiguration
 import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,11 +54,16 @@ class ProfileSyncService @Inject constructor(
     private val authManager: AuthManager,
     private val postgrest: Postgrest,
     private val profileManager: ProfileManager,
-    private val syncClientIdentity: SyncClientIdentity
+    private val syncClientIdentity: SyncClientIdentity,
+    private val serverConfiguration: ServerConfiguration
 ) {
     private val pullMutex = Mutex()
     private var pullFreshness = ProfilePullFreshness()
     private var lastPulledProfiles = emptyList<UserProfile>()
+
+    val canUseRemoteProfilePin: Boolean
+        get() = serverConfiguration.backendUrl.isNotBlank() && serverConfiguration.publishableKey.isNotBlank() &&
+            authManager.authState.value is AuthState.FullAccount
 
     private suspend fun <T> withJwtRefreshRetry(block: suspend () -> T): T {
         return try {

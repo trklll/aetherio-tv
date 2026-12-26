@@ -279,7 +279,7 @@ class ProfileSelectionViewModel @Inject constructor(
     fun deleteProfile(id: Int) {
         viewModelScope.launch {
             if (!cloudSyncService.deleteLocalProfile(id)) return@launch
-            profileLockStateDataStore.setPinEnabled(id, false)
+            profileLockStateDataStore.clearDeletedProfile(id)
             profileSyncService.deleteProfileData(id)
             profileSyncService.pushToRemote()
             refreshProfilePinStates()
@@ -288,6 +288,7 @@ class ProfileSelectionViewModel @Inject constructor(
 
     fun refreshProfilePinStates() {
         viewModelScope.launch {
+            if (!profileSyncService.canUseRemoteProfilePin) return@launch
             var attempt = 0
             while (attempt < 4) {
                 val result = profileSyncService.pullProfileLockStates()
@@ -319,13 +320,22 @@ class ProfileSelectionViewModel @Inject constructor(
         if (_isPinOperationInProgress.value) return
         viewModelScope.launch {
             _isPinOperationInProgress.value = true
-            val result = profileSyncService.setProfilePin(profileId, pin, currentPin)
-            // Server reporting CurrentPinRequired means a PIN exists remotely —
-            // reconcile local cache so we never forget it again.
-            if (result is SetProfilePinResult.Success || result is SetProfilePinResult.CurrentPinRequired) {
-                profileLockStateDataStore.setPinEnabled(profileId, true)
+            val result = try {
+                pinOperation {
+                    if (profileLockStateDataStore.usesLocalPin(profileId, profileSyncService.canUseRemoteProfilePin)) {
+                        if (profileLockStateDataStore.setLocalPin(profileId, pin, currentPin)) SetProfilePinResult.Success
+                        else SetProfilePinResult.CurrentPinRequired
+                    } else {
+                        val remote = profileSyncService.setProfilePin(profileId, pin, currentPin)
+                        if (remote is SetProfilePinResult.Success || remote is SetProfilePinResult.CurrentPinRequired) {
+                            profileLockStateDataStore.setPinEnabled(profileId, true)
+                        }
+                        remote
+                    }
+                }.getOrElse { SetProfilePinResult.Failure(it) }
+            } finally {
+                _isPinOperationInProgress.value = false
             }
-            _isPinOperationInProgress.value = false
             onComplete(result)
         }
     }
@@ -334,11 +344,19 @@ class ProfileSelectionViewModel @Inject constructor(
         if (_isPinOperationInProgress.value) return
         viewModelScope.launch {
             _isPinOperationInProgress.value = true
-            val success = profileSyncService.clearProfilePin(profileId, currentPin).isSuccess
-            if (success) {
-                profileLockStateDataStore.setPinEnabled(profileId, false)
+            val success = try {
+                pinOperation {
+                    if (profileLockStateDataStore.usesLocalPin(profileId, profileSyncService.canUseRemoteProfilePin)) {
+                        profileLockStateDataStore.clearLocalPin(profileId, currentPin)
+                    } else {
+                        val cleared = profileSyncService.clearProfilePin(profileId, currentPin).isSuccess
+                        if (cleared) profileLockStateDataStore.setPinEnabled(profileId, false)
+                        cleared
+                    }
+                }.getOrDefault(false)
+            } finally {
+                _isPinOperationInProgress.value = false
             }
-            _isPinOperationInProgress.value = false
             onComplete(success)
         }
     }
@@ -347,11 +365,28 @@ class ProfileSelectionViewModel @Inject constructor(
         if (_isPinOperationInProgress.value) return
         viewModelScope.launch {
             _isPinOperationInProgress.value = true
-            val result = profileSyncService.verifyProfilePin(profileId, pin)
-            _isPinOperationInProgress.value = false
+            val result = try {
+                pinOperation {
+                    if (profileLockStateDataStore.usesLocalPin(profileId, profileSyncService.canUseRemoteProfilePin)) {
+                        val verify = profileLockStateDataStore.verifyLocalPin(profileId, pin)
+                        SupabaseProfilePinVerifyResult(verify.unlocked, verify.retryAfterSeconds)
+                    } else {
+                        profileSyncService.verifyProfilePin(profileId, pin).getOrThrow()
+                    }
+                }
+            } finally {
+                _isPinOperationInProgress.value = false
+            }
             onComplete(result)
         }
     }
 
-
+    private suspend fun <T> pinOperation(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Result.failure(failure)
+        }
 }
