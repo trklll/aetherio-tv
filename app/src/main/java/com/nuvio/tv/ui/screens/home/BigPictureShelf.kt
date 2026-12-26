@@ -115,7 +115,6 @@ internal fun BigPictureShelf(
                     if (lastCenter < firstCenter) {
                         return horizontalBringIntoViewSpec.calculateScrollDistance(offset, size, containerSize)
                     }
-                    // Focus zoom changes the bounds' width, but leaves their center in its slot.
                     val center = offset + size / 2f
                     return center - center.coerceIn(firstCenter, lastCenter)
                 }
@@ -178,6 +177,7 @@ internal fun BigPictureCard(
     keepFocusAppearance: Boolean = false,
     showBorder: Boolean = true,
     onContextMenu: ((Rect?) -> Unit)? = null,
+    stableFocusBounds: Boolean = false,
     content: @Composable () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -189,10 +189,24 @@ internal fun BigPictureCard(
     )
     val shape = RoundedCornerShape(cornerRadius)
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    val interaction = Modifier
+        .onFocusChanged {
+            focused = it.isFocused
+            if (it.isFocused) onFocused()
+        }
+        .combinedClickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onContextMenu?.let { open -> { open(cardBounds) } } ?: onLongClick
+        )
     Column(Modifier.width(width).zIndex(if (highlighted) 1f else 0f)) {
         Box(
             modifier
                 .size(width, height)
+                // Home scrolls layout slots; only the artwork should grow when focus moves.
+                .then(if (stableFocusBounds) interaction else Modifier)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -204,17 +218,7 @@ internal fun BigPictureCard(
                 )
                 .clip(shape)
                 .background(Color(0xFF15171D))
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (it.isFocused) onFocused()
-                }
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onContextMenu?.let { open -> { open(cardBounds) } } ?: onLongClick
-                ),
+                .then(if (stableFocusBounds) Modifier else interaction),
             contentAlignment = Alignment.Center
         ) {
             content()

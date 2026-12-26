@@ -515,6 +515,7 @@ internal fun BigPictureHomeContent(
                                             else -> TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale)
                                         },
                                         focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
+                                        stableFocusBounds = true,
                                         keepFocusAppearance = optionsKey == card.key,
                                         onClick = {
                                             when (payload) {
@@ -672,6 +673,7 @@ internal fun BigPictureHomeContent(
                                     BigPictureCard(
                                         width, height, scale,
                                         focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
+                                        stableFocusBounds = true,
                                         modifier = if (restoreKey == allKey) Modifier.focusRequester(restoreFocus) else Modifier,
                                         onClick = { onNavigateToCatalogSeeAll(catalogId, addonId, type) },
                                         onFocused = { recordFocus(row.key, allKey) }
@@ -709,6 +711,7 @@ internal fun BigPictureHomeContent(
                                     accent = Color(platform.accent),
                                     cornerRadius = (21.6f * scale).dp,
                                     focusedScale = 1.045f,
+                                    stableFocusBounds = true,
                                     onClick = { onOpenPlatform(platform) },
                                     onFocused = { recordFocus(PLATFORMS_KEY, key) }
                                 ) {
