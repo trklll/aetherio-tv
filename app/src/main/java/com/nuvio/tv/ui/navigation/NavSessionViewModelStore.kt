@@ -24,8 +24,8 @@ val LocalNavViewModelStoreOwner = staticCompositionLocalOf<ViewModelStoreOwner?>
 /**
  * Keeps the back stack ViewModels of the current main UI session in a store of their own.
  *
- * Switching profile takes the main UI, and with it the NavController, out of composition
- * without popping the back stack. With the activity's store the back stack ViewModels were
+ * Switching profile replaces the NavController without popping the old back stack.
+ * With the activity's store the back stack ViewModels were
  * never cleared, so every switch left another Home (and any open Search or Library) running
  * its pipelines for whichever profile became active next.
  *
@@ -54,8 +54,11 @@ class NavSessionViewModelStoreHolder : ViewModel() {
  * controller's back stack is destroyed and the store is cleared.
  */
 @Composable
-fun rememberNavSessionViewModelStoreOwner(navController: NavHostController): ViewModelStoreOwner {
-    val holder: NavSessionViewModelStoreHolder = viewModel()
+fun rememberNavSessionViewModelStoreOwner(
+    navController: NavHostController,
+    profileId: Int
+): ViewModelStoreOwner {
+    val holder: NavSessionViewModelStoreHolder = viewModel(key = "nav-session-$profileId")
     val activity = LocalActivity.current
     val hostLifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(holder, navController) {

@@ -1,7 +1,13 @@
 package com.nuvio.tv
 
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDp
@@ -37,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -57,6 +64,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -83,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.tv.material3.Icon
@@ -92,7 +101,12 @@ import com.nuvio.tv.ui.navigation.LocalReportShelfHandoff
 import com.nuvio.tv.ui.navigation.NuvioNavHost
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.domain.model.StreamingPlatform
+import com.nuvio.tv.domain.model.UserProfile
+import com.nuvio.tv.ui.components.profileAvatarImageModel
 import com.nuvio.tv.ui.screens.platform.railArt
+import com.nuvio.tv.ui.screens.profile.ProfileSelectionScreen
+import com.nuvio.tv.ui.screens.profile.ProfileSelectionViewModel
+import com.nuvio.tv.ui.screens.profile.SidebarProfileUnlock
 import com.nuvio.tv.ui.util.rememberDrawerItemFocusRequesters
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
@@ -133,6 +147,7 @@ internal fun BigPictureNavigation(
     activeProfileAvatarImageUrl: String?,
     isKidsProfile: Boolean,
     onSwitchProfile: () -> Unit,
+    onSidebarProfileSwitched: () -> Unit,
     onNavigate: (String) -> Unit,
     onExitApp: () -> Unit
 ) {
@@ -173,6 +188,12 @@ internal fun BigPictureNavigation(
     val selectedItem = activeItem ?: home
 
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val profileViewModel: ProfileSelectionViewModel = hiltViewModel()
+    val profiles by profileViewModel.profiles.collectAsState()
+    val activeProfileId by profileViewModel.activeProfileId.collectAsState()
+    val profileLocks by profileViewModel.profilePinEnabled.collectAsState()
+    val avatarCatalog by profileViewModel.avatarCatalog.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     val contentFocus = remember { FocusRequester() }
     val contentFallback = remember { FocusRequester() }
@@ -185,6 +206,12 @@ internal fun BigPictureNavigation(
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     var expanded by remember(currentRoute) { mutableStateOf(false) }
+    var profilesOpen by remember(currentRoute) { mutableStateOf(false) }
+    var restoreProfileHeader by remember(currentRoute) { mutableStateOf(false) }
+    var createProfile by remember(currentRoute) { mutableStateOf(false) }
+    var unlockProfile by remember(currentRoute) { mutableStateOf<UserProfile?>(null) }
+    var selectingProfile by remember(currentRoute) { mutableStateOf(false) }
+    val profileOverlayOpen = createProfile || unlockProfile != null
     var restoreContent by remember(currentRoute) { mutableStateOf(false) }
     var contentHasFocus by remember { mutableStateOf(false) }
     val navigationKeys = remember { BigPictureNavigationKeyTracker() }
@@ -207,23 +234,55 @@ internal fun BigPictureNavigation(
             detailRailFocus?.save()
             contentFocus.saveFocusedChild()
             restoreContent = false
+            restoreProfileHeader = false
             expanded = true
         }
     }
 
     fun close() {
         restoreContent = detailRailFocus?.restore() != true
+        profilesOpen = false
         expanded = false
+    }
+
+    fun closeProfiles() {
+        if (selectingProfile) return
+        restoreProfileHeader = true
+        profilesOpen = false
+    }
+
+    fun selectProfile(profile: UserProfile) {
+        if (selectingProfile || profileViewModel.isSelectingProfile) return
+        selectingProfile = true
+        profileViewModel.selectProfile(
+            id = profile.id,
+            onComplete = {
+                unlockProfile = null
+                close()
+                selectingProfile = false
+                onSidebarProfileSwitched()
+            },
+            onFailure = {
+                selectingProfile = false
+                unlockProfile = null
+                Toast.makeText(context, R.string.account_error_generic_retry, Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 
     fun requestRailOpenFromContent() {
         if (!navigationKeys.isRepeat) open()
     }
 
-    LaunchedEffect(expanded, selectedItem) {
-        if (expanded) {
+    LaunchedEffect(expanded, profilesOpen, selectedItem) {
+        if (expanded && !profilesOpen) {
             withFrameNanos { }
-            itemFocus[selectedItem.route]?.requestFocus()
+            if (restoreProfileHeader) {
+                profileFocus.requestFocus()
+                restoreProfileHeader = false
+            } else {
+                itemFocus[selectedItem.route]?.requestFocus()
+            }
         }
     }
     LaunchedEffect(expanded, restoreContent) {
@@ -315,8 +374,10 @@ internal fun BigPictureNavigation(
             }
         }
 
-        BackHandler(enabled = showRail && expanded) {
-            if (!longPressBackHeld.value) close()
+        BackHandler(enabled = showRail && expanded && !profileOverlayOpen) {
+            if (!longPressBackHeld.value && !selectingProfile) {
+                if (profilesOpen) closeProfiles() else close()
+            }
         }
 
         if (showRail) {
@@ -327,6 +388,8 @@ internal fun BigPictureNavigation(
                 profileFocus = profileFocus,
                 profileName = activeProfileName,
                 profileAvatar = activeProfileAvatarImageUrl,
+                profilesOpen = profilesOpen,
+                profileOverlayOpen = profileOverlayOpen,
                 expanded = expanded,
                 pastHero = railPastHero,
                 hidePill = hideRailPill,
@@ -345,11 +408,44 @@ internal fun BigPictureNavigation(
                 panelMaxHeight = maxHeight - railTop - 16.dp * scale,
                 modifier = Modifier.align(Alignment.TopStart).offset(railStart, railTop),
                 onOpen = ::open,
-                onClose = { if (!navigationKeys.isRepeat) close() },
+                onClose = {
+                    if (!navigationKeys.isRepeat && !selectingProfile && !profileOverlayOpen) {
+                        if (profilesOpen) closeProfiles() else close()
+                    }
+                },
                 onSelectProfile = {
-                    detailRailFocus?.clear()
-                    expanded = false
-                    onSwitchProfile()
+                    if (expanded && !profilesOpen) profilesOpen = true
+                },
+                profilePicker = {
+                    SidebarProfilePicker(
+                        profiles = profiles,
+                        activeProfileId = activeProfileId,
+                        focusEnabled = profilesOpen && !profileOverlayOpen,
+                        selectionEnabled = profileLocks != null && !selectingProfile,
+                        canAddProfile = profileViewModel.canAddProfile,
+                        scale = scale,
+                        maxHeight = maxHeight - railTop - 16.dp * scale,
+                        hazeState = haze.takeIf { useRailBlur },
+                        avatarUrl = { profile ->
+                            profile.avatarUrl?.takeIf(String::isNotBlank)
+                                ?: avatarCatalog.firstOrNull { it.id == profile.avatarId }?.imageUrl
+                                ?: profileViewModel.getAvatarImageUrl(profile.avatarId)
+                        },
+                        onBack = ::closeProfiles,
+                        onAddProfile = { if (profilesOpen && !profileOverlayOpen) createProfile = true },
+                        onProfileClick = { profile ->
+                            if (profilesOpen && !profileOverlayOpen && !selectingProfile) {
+                                val locks = profileViewModel.profilePinEnabled.value
+                                if (profile.id == profileViewModel.activeProfileId.value) {
+                                    close()
+                                } else if (locks?.get(profile.id) == true) {
+                                    unlockProfile = profile
+                                } else if (locks != null) {
+                                    selectProfile(profile)
+                                }
+                            }
+                        }
+                    )
                 },
                 onSelectItem = { item ->
                     keyboard?.hide()
@@ -362,6 +458,23 @@ internal fun BigPictureNavigation(
                         close()
                     }
                 }
+            )
+        }
+
+        if (createProfile) {
+            ProfileSelectionScreen(
+                onProfileSelected = {},
+                viewModel = profileViewModel,
+                onBackPress = { createProfile = false },
+                onCreateOverlayDismiss = { createProfile = false }
+            )
+        }
+        unlockProfile?.let { profile ->
+            SidebarProfileUnlock(
+                profile = profile,
+                viewModel = profileViewModel,
+                onDismiss = { if (!selectingProfile) unlockProfile = null },
+                onUnlocked = { selectProfile(profile) }
             )
         }
     }
@@ -384,6 +497,8 @@ private fun BigPictureRail(
     profileFocus: FocusRequester,
     profileName: String,
     profileAvatar: String?,
+    profilesOpen: Boolean,
+    profileOverlayOpen: Boolean,
     expanded: Boolean,
     pastHero: Boolean,
     hidePill: Boolean,
@@ -395,6 +510,7 @@ private fun BigPictureRail(
     onOpen: () -> Unit,
     onClose: () -> Unit,
     onSelectProfile: () -> Unit,
+    profilePicker: @Composable () -> Unit,
     onSelectItem: (RailItem) -> Unit
 ) {
     val density = LocalDensity.current
@@ -402,6 +518,13 @@ private fun BigPictureRail(
     var focusedIndex by remember { mutableStateOf<Int?>(null) }
     val indicatorIndex = focusedIndex ?: selectedIndex
     val layoutDirection = LocalLayoutDirection.current
+    val anchor = TransformOrigin(if (layoutDirection == LayoutDirection.Ltr) 0f else 1f, 0f)
+    val pickerProgress = updateTransition(profilesOpen, label = "Sidebar profiles")
+    val menuVisibility by pickerProgress.animateFloat(
+        transitionSpec = { tween(200, easing = RailEase) },
+        label = "Sidebar menu opacity"
+    ) { if (it) 0f else 1f }
+    val menuInteractive = expanded && !profilesOpen && !profileOverlayOpen
     val iconOnly = pastHero && !expanded
     var parked by remember { mutableStateOf(false) }
     LaunchedEffect(iconOnly) {
@@ -485,6 +608,12 @@ private fun BigPictureRail(
         }
         Box(
             Modifier.size(width, height)
+                .graphicsLayer {
+                    alpha = menuVisibility
+                    transformOrigin = anchor
+                    scaleX = 0.92f + 0.08f * menuVisibility
+                    scaleY = scaleX
+                }
                 .shadow(8.dp * scale, shape)
                 .clip(shape)
                 .then(if (hazeState != null) Modifier.hazeEffect(hazeState) {
@@ -534,7 +663,7 @@ private fun BigPictureRail(
                         }
                         .padding(padding)
                         .onPreviewKeyEvent { event ->
-                            if (!expanded || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            if (!menuInteractive || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             when (event.key) {
                                 Key.DirectionLeft, Key.DirectionRight -> {
                                     onClose()
@@ -555,7 +684,7 @@ private fun BigPictureRail(
                     RailProfile(
                         profileName, profileAvatar, scale,
                         Modifier.fillMaxWidth().height(profileHeight).focusRequester(profileFocus),
-                        expanded,
+                        menuInteractive,
                         onFocused = { if (it) focusedIndex = -1 },
                         onClick = onSelectProfile
                     )
@@ -591,11 +720,11 @@ private fun BigPictureRail(
                                                 Modifier.background(Color.White.copy(alpha = 0.10f), CircleShape)
                                             } else Modifier)
                                             .focusRequester(itemFocus.getValue(item.route))
-                                            .focusProperties { canFocus = expanded }
+                                            .focusProperties { canFocus = menuInteractive }
                                             .onFocusChanged { if (it.isFocused) focusedIndex = index }
                                             .selectable(
                                                 selected = item == selectedItem,
-                                                enabled = expanded,
+                                                enabled = menuInteractive,
                                                 role = Role.Tab,
                                                 interactionSource = remember { MutableInteractionSource() },
                                                 indication = null,
@@ -618,6 +747,15 @@ private fun BigPictureRail(
                     }
                 }
             }
+        }
+        AnimatedVisibility(
+            visible = expanded && profilesOpen,
+            enter = fadeIn(tween(180, delayMillis = 45)) +
+                scaleIn(tween(265, easing = RailEase), initialScale = 0.86f, transformOrigin = anchor),
+            exit = fadeOut(tween(150)) +
+                scaleOut(tween(190, easing = RailEase), targetScale = 0.9f, transformOrigin = anchor)
+        ) {
+            profilePicker()
         }
     }
 
@@ -682,7 +820,7 @@ private fun RailProfile(
             contentAlignment = Alignment.Center
         ) {
             RailText(profileName.take(1).uppercase(), 14f, scale, FontWeight.ExtraBold, Color.White.copy(alpha = 0.94f))
-            if (avatar != null) AsyncImage(avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (avatar != null) AsyncImage(profileAvatarImageModel(avatar), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         RailText(
             profileName, 19f, scale, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.78f),

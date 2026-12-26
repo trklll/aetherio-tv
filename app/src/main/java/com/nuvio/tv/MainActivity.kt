@@ -712,11 +712,11 @@ open class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
-                    } else {
+                    } else key(activeProfileId) {
 
                     val startDestination = Screen.Home.route
                     val navController = rememberNavController()
-                    val navViewModelStoreOwner = rememberNavSessionViewModelStoreOwner(navController)
+                    val navViewModelStoreOwner = rememberNavSessionViewModelStoreOwner(navController, activeProfileId)
                     var optimisticRoute by remember { mutableStateOf<String?>(null) }
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val actualRoute = navBackStackEntry?.destination?.route
@@ -939,6 +939,11 @@ open class MainActivity : ComponentActivity() {
                                     activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
                                     isKidsProfile = activeProfile?.isKids != false,
                                     onSwitchProfile = handleSwitchProfile,
+                                    onSidebarProfileSwitched = {
+                                        if (authManager.authState.value is AuthState.FullAccount) {
+                                            startupSyncService.requestSyncNow()
+                                        }
+                                    },
                                     onNavigate = { optimisticRoute = it },
                                     onExitApp = handleExitApp
                                 )

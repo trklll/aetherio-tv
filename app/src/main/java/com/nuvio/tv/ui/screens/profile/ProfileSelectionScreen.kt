@@ -209,6 +209,7 @@ fun ProfileSelectionScreen(
     onBackPress: (() -> Unit)? = null,
     viewModel: ProfileSelectionViewModel = hiltViewModel(),
     openCreateProfile: Boolean = false,
+    onCreateOverlayDismiss: (() -> Unit)? = null,
     initialOptionsProfileId: Int? = null,
     requiredPrimaryProfileSetup: Boolean = false,
     onRequiredProfileSetupComplete: suspend () -> Unit = {}
@@ -239,7 +240,8 @@ fun ProfileSelectionScreen(
     val memberAccess = Membership.access
     var focusedProfileId by remember { mutableStateOf<Int?>(null) }
     var showCreateProfile by rememberSaveable(requiredPrimaryProfileSetup) {
-        mutableStateOf(requiredPrimaryProfileSetup || (openCreateProfile && viewModel.canAddProfile))
+        mutableStateOf(requiredPrimaryProfileSetup ||
+            ((openCreateProfile || onCreateOverlayDismiss != null) && viewModel.canAddProfile))
     }
     var longPressedProfile by remember { mutableStateOf<UserProfile?>(null) }
     var suppressOptionsDialogFirstKeyUp by remember { mutableStateOf(true) }
@@ -336,6 +338,7 @@ fun ProfileSelectionScreen(
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+        if (onCreateOverlayDismiss == null) {
         val backgroundProfile = pinOverlayState?.profile
             ?: focusedProfile
             ?: profiles.firstOrNull { it.id == activeProfileId }
@@ -561,6 +564,8 @@ fun ProfileSelectionScreen(
             }
         }
 
+        }
+
         // Create Profile Overlay
         AnimatedVisibility(
             visible = showCreateProfile,
@@ -575,6 +580,7 @@ fun ProfileSelectionScreen(
                     if (!isCreating && !isPinOperationInProgress && !completingRequiredProfileSetup) {
                         if (!requiredPrimaryProfileSetup) {
                             showCreateProfile = false
+                            onCreateOverlayDismiss?.invoke()
                         } else if (requiredPrimaryProfileCreated) {
                             completingRequiredProfileSetup = true
                             coroutineScope.launch {
@@ -2016,6 +2022,40 @@ private fun keyCodeToDigit(keyCode: Int): Char? {
         AndroidKeyEvent.KEYCODE_9,
         AndroidKeyEvent.KEYCODE_NUMPAD_9 -> '9'
         else -> null
+    }
+}
+
+@Composable
+internal fun SidebarProfileUnlock(
+    profile: UserProfile,
+    viewModel: ProfileSelectionViewModel,
+    onDismiss: () -> Unit,
+    onUnlocked: () -> Unit
+) {
+    val context = LocalContext.current
+    val verifying by viewModel.isPinOperationInProgress.collectAsState()
+    var error by remember(profile.id) { mutableStateOf<String?>(null) }
+    Box(Modifier.fillMaxSize().background(Color(0xF2121214))) {
+        ProfilePinOverlay(
+            state = ProfilePinOverlayState.Unlock(profile),
+            isWorking = verifying,
+            errorMessage = error,
+            onClearError = { error = null },
+            onDismiss = { if (!verifying) onDismiss() },
+            onSubmit = { pin ->
+                viewModel.verifyProfilePin(profile.id, pin) { result ->
+                    result.onSuccess { verification ->
+                        when {
+                            verification.unlocked -> onUnlocked()
+                            verification.retryAfterSeconds > 0 -> {
+                                error = context.getString(R.string.profile_pin_locked, verification.retryAfterSeconds)
+                            }
+                            else -> error = context.getString(R.string.profile_pin_invalid)
+                        }
+                    }.onFailure { error = context.getString(R.string.profile_pin_verify_error) }
+                }
+            }
+        )
     }
 }
 
