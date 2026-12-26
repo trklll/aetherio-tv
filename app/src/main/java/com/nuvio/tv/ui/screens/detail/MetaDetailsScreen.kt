@@ -2862,13 +2862,6 @@ private fun MetaDetailsContent(
                             .bringIntoViewResponder(heroNoScrollResponder)
                             .padding(top = if (isSpecials) layout.rowGap else 0.dp)
                     ) {
-                        if (isSpecials) {
-                            DetailRowTitle(
-                                stringResource(R.string.big_picture_detail_specials),
-                                modifier = Modifier.padding(bottom = layout.dp(28)),
-                                focused = focusedDetailRowKey == "episodes_0"
-                            )
-                        }
                         EpisodesRow(
                             bigPictureLayout = layout,
                             fallbackImage = meta.backdropUrl,
@@ -2963,7 +2956,8 @@ private fun MetaDetailsContent(
                             onCrossSeasonFocusSettled = {
                                 if (focusSeasonAfterSwitch == rowSeason) focusSeasonAfterSwitch = null
                             },
-                            windowResetKey = meta.id
+                            windowResetKey = meta.id,
+                            title = if (isSpecials) stringResource(R.string.big_picture_detail_specials) else null
                         )
                     }
             }

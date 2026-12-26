@@ -36,8 +36,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -110,7 +113,9 @@ fun GridContentCard(
     val requestWidthPx = remember(density, requestCardWidth) { with(density) { requestCardWidth.roundToPx() }.coerceAtLeast(1) }
     val requestHeightPx = remember(density, cardHeight) { with(density) { cardHeight.roundToPx() }.coerceAtLeast(1) }
     var isFocused by remember { mutableStateOf(false) }
+    var unscaledCardBounds by remember { mutableStateOf<Rect?>(null) }
     val shelfScale = if (shelfIndex != null) mediaCardFocusScale(isFocused, posterCardStyle.focusedScale) else null
+    val shelfFocusBoundsReporter = if (shelfIndex != null) LocalShelfCardFocusBoundsReporter.current else null
     PrefetchDetailArtwork(item.backdropUrl.detailArtworkUrl() ?: item.poster, isFocused)
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
@@ -155,8 +160,29 @@ fun GridContentCard(
                 )
                 .onFocusChanged { state ->
                     isFocused = state.isFocused
-                    if (state.isFocused) onFocused()
+                    if (state.isFocused) {
+                        onFocused()
+                        unscaledCardBounds?.let { bounds ->
+                            shelfFocusBoundsReporter?.invoke(bounds, posterCardStyle.focusedScale, 0f)
+                        }
+                    } else {
+                        shelfFocusBoundsReporter?.invoke(null, 1f, 0f)
+                    }
                 }
+                .then(
+                    if (shelfFocusBoundsReporter == null) Modifier
+                    else Modifier.onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        unscaledCardBounds = bounds
+                        if (isFocused) {
+                            shelfFocusBoundsReporter(
+                                bounds,
+                                posterCardStyle.focusedScale,
+                                0f
+                            )
+                        }
+                    }
+                )
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
                     if (native.action == AndroidKeyEvent.ACTION_DOWN && onLongPress != null) {

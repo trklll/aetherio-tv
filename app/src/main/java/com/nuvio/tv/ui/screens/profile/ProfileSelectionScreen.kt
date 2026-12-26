@@ -178,6 +178,24 @@ private sealed interface ProfileBackgroundArtwork {
 private val ProfileCardFocusEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private const val ProfilePinLength = 4
 
+internal data class ProfileAvatarNameFocusLayout(
+    val reservedSpace: Dp,
+    val translationY: Dp
+)
+
+internal fun profileAvatarNameFocusLayout(
+    avatarSize: Dp,
+    baseNameGap: Dp,
+    focusProgress: Float
+): ProfileAvatarNameFocusLayout {
+    val focusGap = avatarSize * 0.135f
+    val progress = focusProgress.coerceIn(0f, 1f)
+    return ProfileAvatarNameFocusLayout(
+        reservedSpace = baseNameGap + focusGap,
+        translationY = -focusGap * (1f - progress)
+    )
+}
+
 enum class ProfileSelectionMode {
     Selection,
     Management
@@ -1128,7 +1146,8 @@ private fun ProfileCard(
         )
 
         val baseNameGap = if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName
-        Spacer(modifier = Modifier.height(baseNameGap + avatarSize * (0.135f * focusProgress)))
+        val nameFocusLayout = profileAvatarNameFocusLayout(avatarSize, baseNameGap, focusProgress)
+        Spacer(modifier = Modifier.height(nameFocusLayout.reservedSpace))
 
         Text(
             text = profile.name,
@@ -1140,7 +1159,8 @@ private fun ProfileCard(
             fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.graphicsLayer { translationY = nameFocusLayout.translationY.toPx() }
         )
     }
 }
@@ -1215,7 +1235,8 @@ private fun AddProfileCard(
         }
 
         val baseNameGap = if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName
-        Spacer(modifier = Modifier.height(baseNameGap + avatarSize * (0.135f * focusProgress)))
+        val nameFocusLayout = profileAvatarNameFocusLayout(avatarSize, baseNameGap, focusProgress)
+        Spacer(modifier = Modifier.height(nameFocusLayout.reservedSpace))
 
         Text(
             text = stringResource(R.string.profile_add_new),
@@ -1224,7 +1245,8 @@ private fun AddProfileCard(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.graphicsLayer { translationY = nameFocusLayout.translationY.toPx() }
         )
     }
 }

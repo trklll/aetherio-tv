@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
 import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.LocalShelfCardFocusBoundsReporter
 import com.nuvio.tv.ui.components.mediaCardFocusScale
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -394,7 +395,8 @@ internal fun EpisodesRow(
     crossSeasonTarget: String? = null,
     onCrossSeasonFocusSettled: () -> Unit = {},
     windowResetKey: String? = null,
-    onRowFocusChanged: (Boolean) -> Unit = {}
+    onRowFocusChanged: (Boolean) -> Unit = {},
+    title: String? = null
 ) {
     val dedupedEpisodes = remember(episodes) { episodes.distinctBy { it.id } }
     var optionsEpisode by remember { mutableStateOf<Video?>(null) }
@@ -499,11 +501,11 @@ internal fun EpisodesRow(
     }
 
     TvMediaShelf(
-        title = null,
+        title = title,
         scale = layout.mediaScale,
         state = lazyListState,
         cardWidth = layout.episodeCardWidth,
-        topPadding = layout.dp(4),
+        topPadding = layout.dp(if (title.isNullOrBlank()) 4 else 32),
         bottomPadding = layout.dp(8),
         restoreFocus = false,
         enableHeldScroll = restoreEpisodeId == null,
@@ -738,6 +740,8 @@ internal fun EpisodeCard(
     val progressPercent = remember(watchProgress) { watchProgress?.progressPercentage ?: 0f }
     val showProgress = remember(watchProgress) { watchProgress?.isInProgress() == true }
     val isUnavailable = episode.available == false
+    var unscaledCardBounds by remember(episode.id) { mutableStateOf<Rect?>(null) }
+    val shelfFocusBoundsReporter = LocalShelfCardFocusBoundsReporter.current
     var isFocused by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
@@ -769,12 +773,27 @@ internal fun EpisodeCard(
             .width(cardWidth)
             .bigPictureRailFocusTarget(focusRequester)
             .then(if (isCurrentEpisode) Modifier.semantics { selected = true } else Modifier)
+            .then(
+                if (shelfFocusBoundsReporter == null) Modifier
+                else Modifier.onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInWindow()
+                    unscaledCardBounds = bounds
+                    if (isFocused) {
+                        shelfFocusBoundsReporter(bounds, layout.episodeCardFocusScale, 0f)
+                    }
+                }
+            )
             .onFocusChanged {
                 isFocused = it.isFocused
                 onFocusChanged(it.isFocused)
                 if (it.isFocused) {
+                    unscaledCardBounds?.let { bounds ->
+                        shelfFocusBoundsReporter?.invoke(bounds, layout.episodeCardFocusScale, 0f)
+                    }
                     onFocused?.invoke()
                     onFocusRestored?.invoke()
+                } else {
+                    shelfFocusBoundsReporter?.invoke(null, 1f, 0f)
                 }
             }
             .onPreviewKeyEvent { event ->

@@ -49,7 +49,9 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -276,6 +278,8 @@ private fun CastMemberItem(
     }
 
     var isFocused by remember { mutableStateOf(false) }
+    var unscaledCardBounds by remember(member.tmdbId, member.name) { mutableStateOf<Rect?>(null) }
+    val shelfFocusBoundsReporter = com.nuvio.tv.ui.components.LocalShelfCardFocusBoundsReporter.current
     var photoFailed by remember(photo) { mutableStateOf(false) }
     val focusScale by mediaCardFocusScale(isFocused, CAST_FOCUS_SCALE)
     val labelDrop = cardSize * ((CAST_FOCUS_SCALE - 1f) / 2f)
@@ -297,9 +301,26 @@ private fun CastMemberItem(
             modifier = modifier
                 .size(cardSize)
                 .align(Alignment.CenterHorizontally)
+                .then(
+                    if (shelfFocusBoundsReporter == null) Modifier
+                    else Modifier.onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        unscaledCardBounds = bounds
+                        if (isFocused) {
+                            shelfFocusBoundsReporter(bounds, CAST_FOCUS_SCALE, 0f)
+                        }
+                    }
+                )
                 .onFocusChanged { state ->
                     isFocused = state.isFocused
-                    if (state.isFocused) onFocused()
+                    if (state.isFocused) {
+                        onFocused()
+                        unscaledCardBounds?.let { bounds ->
+                            shelfFocusBoundsReporter?.invoke(bounds, CAST_FOCUS_SCALE, 0f)
+                        }
+                    } else {
+                        shelfFocusBoundsReporter?.invoke(null, 1f, 0f)
+                    }
                 }
                 .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
                 .clearAndSetSemantics {

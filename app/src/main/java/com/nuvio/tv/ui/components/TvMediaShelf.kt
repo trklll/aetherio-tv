@@ -67,7 +67,7 @@ internal fun mediaShelfBottomPadding(scale: Float, landscape: Boolean): Dp =
     TvMediaRows.dp(TvMediaRows.ROW_GAP * (if (landscape) 0.82f else 1f), scale)
 
 private val LocalShelfCardRequesters = staticCompositionLocalOf<MutableMap<Int, FocusRequester>?> { null }
-private val LocalShelfCardFocusBoundsReporter =
+internal val LocalShelfCardFocusBoundsReporter =
     staticCompositionLocalOf<((Rect?, Float, Float) -> Unit)?> { null }
 private val tvMediaFocusSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
 
@@ -82,9 +82,15 @@ internal fun mediaShelfPosterOverlapsHeading(
     posterBounds: Rect,
     focusedScale: Float,
     translationY: Float = 0f
-): Boolean {
-    if (focusedScale <= 1f || posterBounds.center.y <= headingBounds.center.y) return false
+): Boolean = mediaShelfPosterHeadingLift(headingBounds, posterBounds, focusedScale, translationY) > 0f
 
+internal fun mediaShelfPosterHeadingLift(
+    headingBounds: Rect,
+    posterBounds: Rect,
+    focusedScale: Float,
+    translationY: Float = 0f
+): Float {
+    if (focusedScale <= 1f) return 0f
     val centerX = posterBounds.center.x
     val centerY = posterBounds.center.y + translationY
     val expanded = Rect(
@@ -97,7 +103,8 @@ internal fun mediaShelfPosterOverlapsHeading(
         expanded.top < headingBounds.bottom && expanded.bottom > headingBounds.top
     val unscaledIntersects = posterBounds.left < headingBounds.right && posterBounds.right > headingBounds.left &&
         posterBounds.top < headingBounds.bottom && posterBounds.bottom > headingBounds.top
-    return expandedIntersects && !unscaledIntersects
+    if (!expandedIntersects || unscaledIntersects) return 0f
+    return (headingBounds.bottom - expanded.top).coerceAtLeast(0f)
 }
 
 @Composable
@@ -196,6 +203,13 @@ internal fun TvMediaShelf(
         }
         Column {
             if (!title.isNullOrBlank()) {
+                val headingLiftPx = focusedCardGeometry?.let { geometry ->
+                    headingBounds?.let { header ->
+                        mediaShelfPosterHeadingLift(
+                            header, geometry.bounds, geometry.focusedScale, geometry.translationY
+                        )
+                    }
+                } ?: 0f
                 TvMediaShelfHeading(
                     title = title,
                     scale = scale,
@@ -205,13 +219,8 @@ internal fun TvMediaShelf(
                     },
                     subtitle = subtitle,
                     headerAlpha = headerAlpha,
-                    shouldLift = focusedCardGeometry?.let { geometry ->
-                        headingBounds?.let { header ->
-                            mediaShelfPosterOverlapsHeading(
-                                header, geometry.bounds, geometry.focusedScale, geometry.translationY
-                            )
-                        }
-                    } == true
+                    shouldLift = headingLiftPx > 0f,
+                    focusLiftPx = headingLiftPx
                 )
             }
             CompositionLocalProvider(
@@ -240,14 +249,19 @@ internal fun TvMediaShelf(
 internal fun Modifier.mediaShelfHeadingMotion(
     scale: Float,
     focused: Boolean,
-    headerAlpha: () -> Float = { 1f }
+    headerAlpha: () -> Float = { 1f },
+    focusLiftPx: Float? = null
 ): Modifier {
-    // The heading rises with the focused artwork without altering scroll or focus bounds.
+    val density = LocalDensity.current
+    val defaultLiftPx = with(density) { TvMediaRows.dp(TvMediaRows.HEADING_FOCUS_LIFT, scale).toPx() }
+    // The heading rises only as far as the focused artwork actually overlaps it.
     val lift by animateFloatAsState(
-        if (focused) TvMediaRows.HEADING_FOCUS_LIFT else 0f, tvMediaFocusSpring, label = "Media shelf heading lift"
+        focusLiftPx ?: if (focused) defaultLiftPx else 0f,
+        tvMediaFocusSpring,
+        label = "Media shelf heading lift"
     )
     return graphicsLayer {
-        translationY = -TvMediaRows.dp(lift, scale).toPx()
+        translationY = -lift
         alpha = headerAlpha()
     }
 }
@@ -260,9 +274,10 @@ internal fun TvMediaShelfHeading(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     headerAlpha: () -> Float = { 1f },
-    shouldLift: Boolean = focused
+    shouldLift: Boolean = focused,
+    focusLiftPx: Float? = null
 ) {
-    Column(modifier.mediaShelfHeadingMotion(scale, shouldLift, headerAlpha)) {
+    Column(modifier.mediaShelfHeadingMotion(scale, shouldLift, headerAlpha, focusLiftPx)) {
         Text(
             title, color = contentRowTitleColor(focused),
             fontSize = TvMediaRows.sp(TvMediaRows.HEADING_SIZE, scale),

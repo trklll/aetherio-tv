@@ -133,6 +133,13 @@ class SearchViewModelConcurrencyTest {
 
         val watchedSeries = mockk<WatchedSeriesStateHolder>()
         every { watchedSeries.fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
+        val profileManager = mockk<com.nuvio.tv.core.profile.ProfileManager>(relaxed = true)
+        val activeProfile = com.nuvio.tv.domain.model.UserProfile(id = 1, name = "Test", avatarColorHex = "#000000")
+        every { profileManager.activeProfileId } returns MutableStateFlow(1)
+        every { profileManager.activeProfile } returns activeProfile
+        every { profileManager.profiles } returns MutableStateFlow(listOf(activeProfile))
+        val tmdbSettings = mockk<com.nuvio.tv.data.local.TmdbSettingsDataStore>(relaxed = true)
+        every { tmdbSettings.settings } returns MutableStateFlow(com.nuvio.tv.domain.model.TmdbSettings())
 
         return SearchViewModel(
             addonRepository = addonRepository,
@@ -143,6 +150,9 @@ class SearchViewModelConcurrencyTest {
             searchHistoryDataStore = history,
             watchProgressRepository = watchProgress,
             watchedSeriesStateHolder = watchedSeries,
+            profileManager = profileManager,
+            kidsContentGate = mockk(relaxed = true),
+            tmdbSettingsDataStore = tmdbSettings,
             posterOptions = mockk<PosterOptionsController>(relaxed = true),
             serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             context = mockk<Context>(relaxed = true)

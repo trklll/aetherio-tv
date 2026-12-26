@@ -195,6 +195,7 @@ class HomeEnrichmentRepositoryBoundaryTest {
             tmdbService = mockk(relaxed = true),
             tmdbMetadataService = mockk(relaxed = true),
             homeTmdbCatalogRepository = mockk(relaxed = true),
+            kidsContentGate = mockk(relaxed = true),
             mdbListRepository = mockk(relaxed = true),
             trailerService = mockk(relaxed = true),
             watchedSeriesStateHolder = mockk(relaxed = true),

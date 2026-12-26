@@ -743,8 +743,12 @@ class TmdbMetadataService(
             }
         }
 
+        val hasUsableLocalizedTrailer = localizedResults.any { video ->
+            video.site.equals("YouTube", ignoreCase = true) &&
+                YOUTUBE_VIDEO_ID_REGEX.matches(video.key?.trim().orEmpty())
+        }
         val mergedResults = if (
-            localizedResults.isNotEmpty() ||
+            hasUsableLocalizedTrailer ||
             preferredLanguage.equals(TMDB_TRAILER_FALLBACK_LANGUAGE, ignoreCase = true)
         ) {
             localizedResults
