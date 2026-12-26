@@ -63,24 +63,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
-            set -e
             mkdir -p screenshots
             adb install -r app/build/outputs/apk/full/debug/app-full-universal-debug.apk
-            package_name="com.aetherio.tv"
-            installed="$(adb shell pm list packages "${package_name}" | tr -d '\r' | grep -F "package:${package_name}" || true)"
-            echo "Installed Aetherio TV package: ${installed}"
-            if [ -z "${installed}" ]; then
-              echo "Aetherio TV is not installed in the emulator." >&2
-              exit 1
-            fi
-            adb shell monkey -p "${package_name}" 1
+            adb shell pm list packages | tr -d '\r' | grep -Fq 'package:com.aetherio.tv'
+            adb shell monkey -p com.aetherio.tv 1
             sleep 20
-            resumed="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -n1 || true)"
-            echo "Resumed activity: ${resumed}"
-            if ! printf '%s' "${resumed}" | grep -Fq "${package_name}"; then
-              echo "Aetherio TV did not become the resumed activity." >&2
-              exit 1
-            fi
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -Fq 'com.aetherio.tv'
             adb exec-out screencap -p > screenshots/01-start.png
             adb shell input keyevent 22
             sleep 1
@@ -99,9 +87,7 @@ jobs:
             adb shell input keyevent 21
             sleep 1
             adb exec-out screencap -p > screenshots/06-left.png
-            for screenshot in screenshots/*.png; do
-              test -s "${screenshot}"
-            done
+            for screenshot in screenshots/*.png; do test -s "${screenshot}" || exit 1; done
 
       - name: Upload screenshots
         if: always()
