@@ -147,18 +147,18 @@ internal class HomeShelfSession(val id: Int, val sourceRoute: String, val select
     private val backdropOrder = LinkedHashSet<Int>()
     val backdrops = mutableStateMapOf<Int, ShelfBackdrop>()
 
-    fun cacheBackdrop(index: Int, backdrop: ShelfBackdrop?) {
+    fun cacheBackdrop(index: Int, backdrop: ShelfBackdrop) {
         backdropOrder.remove(index)
-        if (backdrop == null) {
-            backdrops.remove(index)
-            return
-        }
         backdropOrder.add(index)
         backdrops[index] = backdrop
 
-        // Keep the current artwork and recently used neighbors decoded, with a TV-sized budget.
+        // The outgoing detail becomes one of the focused panel's neighbors. Keep all
+        // three visible backdrops alive while prefetch fills the rest of the cache.
         if (backdropOrder.size > 9) {
-            val oldest = backdropOrder.first { it != focusedIndex }
+            val count = selection.cards.size
+            val left = wrappedShelfIndex(focusedIndex, -1, count)
+            val right = wrappedShelfIndex(focusedIndex, 1, count)
+            val oldest = backdropOrder.first { it != focusedIndex && it != left && it != right }
             backdropOrder.remove(oldest)
             backdrops.remove(oldest)
         }
@@ -374,7 +374,6 @@ internal fun HomeShelfPage(
     index: Int,
     expanded: Boolean,
     visibleNeighborSide: Int,
-    entryBackdrop: ShelfBackdrop?,
     showLiveDetail: Boolean,
     outgoing: Boolean,
     exitProgress: State<Float>,
@@ -409,25 +408,17 @@ internal fun HomeShelfPage(
                 alpha = 1f - (1f - NEIGHBOR_ALPHA) * exitProgress.value
             }.drawBehind { drawRect(tint) }
         ) {
-            val underlay = if (!showLiveDetail) backdrop else entryBackdrop?.takeIf { it.url == backdrop?.url }
-            ShelfArtwork(underlay, Modifier.fillMaxSize())
+            // Keep the panel artwork separate from the live detail. When the destination
+            // is disposed, its neighbor preview still reads this same decoded artwork.
+            ShelfArtwork(backdrop, Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize()
+                    .graphicsLayer { if (outgoing) alpha = 1f - exitProgress.value }
                     .focusProperties { onEnter = { if (!expanded) cancelFocusChange() } }
                     .focusGroup()
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
             ) {
                 content()
-            }
-            if (outgoing && showLiveDetail) {
-                val neighborTint = shelfTint(selected, backdrop?.url)
-                Box(
-                    Modifier.fillMaxSize()
-                        .graphicsLayer { alpha = exitProgress.value }
-                        .drawBehind { drawRect(neighborTint) }
-                ) {
-                    ShelfArtwork(backdrop, Modifier.fillMaxSize())
-                }
             }
         }
 

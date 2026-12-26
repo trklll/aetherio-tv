@@ -413,7 +413,7 @@ internal fun MetaDetailsScreen(
     shelfEntryOutgoing: Boolean = false,
     preparedShelfBackdrop: ShelfBackdrop? = null,
     shelfEntryCovered: Boolean = false,
-    onShelfBackdropChanged: (ShelfBackdrop?) -> Unit = {},
+    onShelfBackdropChanged: (ShelfBackdrop) -> Unit = {},
     onShelfPageReady: () -> Unit = {},
     sourcePlatform: com.nuvio.tv.domain.model.StreamingPlatform? = null,
     playOnLoad: Boolean = false,
@@ -509,17 +509,12 @@ internal fun MetaDetailsScreen(
     val backdropPainter = remember(artworkContext, decodedImage) { decodedImage?.asPainter(artworkContext) }
     val artworkSettled = entryBackdropUrl == null || decodedImage != null || artworkState is AsyncImagePainter.State.Error
     val detailReady = backdropResolved && !uiState.isLoading && uiState.meta != null && artworkSettled
-    LaunchedEffect(
-        preparedShelfBackdrop, backdropResolved, uiState.error,
-        detailReady, decodedImage, entryBackdropUrl, shelfEntryOutgoing
-    ) {
-        if (fromHomeShelf && !shelfEntryOutgoing) {
-            if (detailReady) {
-                onShelfBackdropChanged(entryBackdropUrl?.let { url -> decodedImage?.let { ShelfBackdrop(url, it) } })
-                onShelfPageReady()
-            } else if (uiState.error != null || (backdropResolved && preparedShelfBackdrop?.url != entryBackdropUrl)) {
-                onShelfBackdropChanged(null)
+    LaunchedEffect(detailReady, decodedImage, entryBackdropUrl, shelfEntryOutgoing) {
+        if (fromHomeShelf && detailReady && !shelfEntryOutgoing) {
+            if (entryBackdropUrl != null && decodedImage != null) {
+                onShelfBackdropChanged(ShelfBackdrop(entryBackdropUrl, decodedImage))
             }
+            onShelfPageReady()
         }
     }
     val posterCardCornerRadiusDp by viewModel.posterCardCornerRadiusDp.collectAsStateWithLifecycle()

@@ -157,7 +157,9 @@ private fun PlaybackNavHost(
                 } catch (_: Exception) {
                     null
                 }
-                if (backdrop != null && prefetch.profileId.value == profileId && active.focusedIndex != neighbor) {
+                if (backdrop != null && prefetch.profileId.value == profileId &&
+                    active.focusedIndex != neighbor && active.backdrops[neighbor] == null
+                ) {
                     active.cacheBackdrop(neighbor, backdrop)
                 }
             }
@@ -646,7 +648,6 @@ private fun PlaybackNavGraph(
                     session = shelf,
                     index = shelfIndex,
                     expanded = expanded,
-                    entryBackdrop = entryBackdrop,
                     showLiveDetail = mounted,
                     outgoing = outgoing,
                     exitProgress = exitProgress,
