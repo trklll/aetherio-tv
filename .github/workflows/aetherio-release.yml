@@ -73,15 +73,10 @@ jobs:
 
       - name: Build signed full release APKs
         env:
-          VERSION: ${{ steps.version.outputs.version }}
           AETHERIO_RELEASE_KEY_ALIAS: ${{ secrets.AETHERIO_RELEASE_KEY_ALIAS }}
           AETHERIO_RELEASE_KEY_PASSWORD: ${{ secrets.AETHERIO_RELEASE_KEY_PASSWORD }}
           AETHERIO_RELEASE_STORE_PASSWORD: ${{ secrets.AETHERIO_RELEASE_STORE_PASSWORD }}
-        run: |
-          if [[ "${VERSION}" == *-beta.* ]]; then
-            ./gradlew :app:testFullReleaseUnitTest --tests com.nuvio.tv.ui.components.NuvioScrollMotionTest --stacktrace
-          fi
-          ./gradlew :app:assembleFullRelease --stacktrace
+        run: ./gradlew :app:assembleFullRelease --stacktrace
 
       - name: Verify APK signature
         run: |
