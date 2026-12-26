@@ -89,8 +89,8 @@ class ProfileSelectionViewModel @Inject constructor(
     private val _isCopyingSettings = MutableStateFlow(false)
     val isCopyingSettings: StateFlow<Boolean> = _isCopyingSettings.asStateFlow()
 
-    val profilePinEnabled: StateFlow<Map<Int, Boolean>> = profileLockStateDataStore.pinEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val profilePinEnabled: StateFlow<Map<Int, Boolean>?> = profileLockStateDataStore.pinEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _isPinOperationInProgress = MutableStateFlow(false)
     val isPinOperationInProgress: StateFlow<Boolean> = _isPinOperationInProgress.asStateFlow()
@@ -305,10 +305,6 @@ class ProfileSelectionViewModel @Inject constructor(
                 delay(2000L * attempt)
             }
         }
-    }
-
-    fun isProfilePinEnabled(profileId: Int): Boolean {
-        return profilePinEnabled.value[profileId] == true
     }
 
     fun setProfilePin(

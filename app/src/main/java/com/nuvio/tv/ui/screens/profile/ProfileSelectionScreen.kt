@@ -222,7 +222,8 @@ fun ProfileSelectionScreen(
     val hasProfileBackgroundAccess by viewModel.hasProfileBackgroundAccess.collectAsState()
     val isCreating by viewModel.isCreating.collectAsState()
     val isSaving by viewModel.isSaving.collectAsState()
-    val profilePinEnabled by viewModel.profilePinEnabled.collectAsState()
+    val loadedProfileLocks by viewModel.profilePinEnabled.collectAsState()
+    val profilePinEnabled = loadedProfileLocks.orEmpty()
     val isPinOperationInProgress by viewModel.isPinOperationInProgress.collectAsState()
     val avatarImageUrlsById = remember(avatarCatalog, profiles) {
         buildMap {
@@ -245,8 +246,8 @@ fun ProfileSelectionScreen(
     var initialOptionsPending by rememberSaveable(initialOptionsProfileId) {
         mutableStateOf(initialOptionsProfileId != null)
     }
-    LaunchedEffect(initialOptionsPending, profiles) {
-        if (screenMode == ProfileSelectionMode.Management && initialOptionsPending) {
+    LaunchedEffect(initialOptionsPending, profiles, loadedProfileLocks != null) {
+        if (screenMode == ProfileSelectionMode.Management && initialOptionsPending && loadedProfileLocks != null) {
             val initialProfile = profiles.firstOrNull { it.id == initialOptionsProfileId }
             if (initialProfile != null) {
                 initialOptionsPending = false
@@ -420,7 +421,8 @@ fun ProfileSelectionScreen(
                     profilePinEnabled = profilePinEnabled,
                     avatarImageUrlsById = avatarImageUrlsById,
                     onProfileFocused = onProfileFocusedChange,
-                    onProfileSelected = { profile ->
+                    onProfileSelected = select@{ profile ->
+                        if (loadedProfileLocks == null) return@select
                         if (isManagementMode) {
                             suppressOptionsDialogFirstKeyUp = false
                             longPressedProfile = profile
@@ -433,7 +435,8 @@ fun ProfileSelectionScreen(
                             }
                         }
                     },
-                    onProfileLongPress = { profile ->
+                    onProfileLongPress = openOptions@{ profile ->
+                        if (loadedProfileLocks == null) return@openOptions
                         suppressOptionsDialogFirstKeyUp = true
                         longPressedProfile = profile
                     },
@@ -2260,9 +2263,11 @@ private fun ProfilePinKeypad(
 ) {
     val firstKeyRequester = focusRequester ?: remember { FocusRequester() }
     val context = LocalContext.current
-    LaunchedEffect(firstKeyRequester) {
-        repeat(2) { withFrameNanos { } }
-        runCatching { firstKeyRequester.requestFocus() }
+    LaunchedEffect(firstKeyRequester, enabled) {
+        if (enabled) {
+            repeat(2) { withFrameNanos { } }
+            runCatching { firstKeyRequester.requestFocus() }
+        }
     }
 
     Row(
