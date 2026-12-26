@@ -144,8 +144,6 @@ fun CastDetailScreen(
     }
 }
 
-private data class CastCreditShelf(val key: String, val title: Int, val credits: List<MetaPreview>)
-
 @OptIn(ExperimentalFoundationApi::class, ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CastDetailContent(
@@ -156,15 +154,24 @@ private fun CastDetailContent(
     isItemWatched: (MetaPreview) -> Boolean
 ) {
     val shelves = remember(person.tvCredits, person.movieCredits) {
-        listOf(
-            CastCreditShelf("series", R.string.type_series, person.tvCredits.forCastShelf()),
-            CastCreditShelf("movies", R.string.type_movies, person.movieCredits.forCastShelf())
-        ).filter { it.credits.isNotEmpty() }
+        buildCastCreditShelves(
+            movieCredits = person.movieCredits,
+            tvCredits = person.tvCredits,
+            movieTitle = R.string.type_movies,
+            seriesTitle = R.string.type_series,
+            upcomingTitle = R.string.cast_detail_upcoming,
+            upcomingEmptyMessage = R.string.cast_detail_upcoming_empty
+        )
     }
     val pageState = rememberLazyListState()
     val seriesState = rememberLazyListState()
     val movieState = rememberLazyListState()
-    fun rowState(shelf: CastCreditShelf) = if (shelf.key == "series") seriesState else movieState
+    val upcomingState = rememberLazyListState()
+    fun rowState(shelf: CastCreditShelf) = when (shelf.key) {
+        "series" -> seriesState
+        "movies" -> movieState
+        else -> upcomingState
+    }
     val restoreFocus = remember { FocusRequester() }
     val portraitFocus = remember { FocusRequester() }
     val biographyFocus = remember { FocusRequester() }
@@ -193,6 +200,11 @@ private fun CastDetailContent(
         if (shelves.isEmpty()) return@LaunchedEffect
         val shelfIndex = shelves.indexOfFirst { it.key == selectedShelf }.coerceAtLeast(0)
         val shelf = shelves[shelfIndex]
+        if (shelf.credits.isEmpty()) {
+            openedCredit = false
+            portraitFocus.requestFocusAfterFrames()
+            return@LaunchedEffect
+        }
         val creditIndex = shelf.credits.indexOfFirst { it.castCreditKey == selectedCredit }.coerceAtLeast(0)
         val restoredRow = rowState(shelf)
         focusTarget = shelf.key to shelf.credits[creditIndex].castCreditKey
@@ -255,37 +267,48 @@ private fun CastDetailContent(
                                 if (shelf == shelves.first() && headerHeight + shelfHeight <= viewport) headerHeight else 0
                             }
                         ) {
-                            itemsIndexed(shelf.credits, key = { _, credit -> credit.castCreditKey }) { index, credit ->
-                                BigPictureCard(
-                                    width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
-                                    height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
-                                    scale = scale,
-                                    modifier = Modifier.mediaShelfFocus(index).then(if (focusTarget == (shelf.key to credit.castCreditKey)) {
-                                        Modifier.focusRequester(restoreFocus)
-                                    } else {
-                                        Modifier
-                                    }),
-                                    onClick = {
-                                        openedCredit = true
-                                        onItemClick(credit)
-                                    },
-                                    onContextMenu = { anchor -> onItemLongPress(credit, anchor) },
-                                    onFocused = {
-                                        selectedShelf = shelf.key
-                                        selectedCredit = credit.castCreditKey
-                                    }
-                                ) {
-                                    BigPictureMediaArtwork(
-                                        artwork = credit.poster,
-                                        title = credit.name,
-                                        scale = scale,
-                                        media = credit,
-                                        watchedLabel = if (isItemWatched(credit)) {
-                                            stringResource(R.string.big_picture_watched)
-                                        } else {
-                                            null
-                                        }
+                            if (shelf.credits.isEmpty()) {
+                                item("empty-${shelf.key}") {
+                                    Text(
+                                        stringResource(shelf.emptyMessage ?: R.string.cast_detail_upcoming_empty),
+                                        color = Color.White.copy(alpha = 0.62f),
+                                        fontSize = (18 * scale).sp,
+                                        modifier = Modifier.padding(top = (6 * scale).dp)
                                     )
+                                }
+                            } else {
+                                itemsIndexed(shelf.credits, key = { _, credit -> credit.castCreditKey }) { index, credit ->
+                                    BigPictureCard(
+                                        width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                                        height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
+                                        scale = scale,
+                                        modifier = Modifier.mediaShelfFocus(index).then(if (focusTarget == (shelf.key to credit.castCreditKey)) {
+                                            Modifier.focusRequester(restoreFocus)
+                                        } else {
+                                            Modifier
+                                        }),
+                                        onClick = {
+                                            openedCredit = true
+                                            onItemClick(credit)
+                                        },
+                                        onContextMenu = { anchor -> onItemLongPress(credit, anchor) },
+                                        onFocused = {
+                                            selectedShelf = shelf.key
+                                            selectedCredit = credit.castCreditKey
+                                        }
+                                    ) {
+                                        BigPictureMediaArtwork(
+                                            artwork = credit.poster,
+                                            title = credit.name,
+                                            scale = scale,
+                                            media = credit,
+                                            watchedLabel = if (isItemWatched(credit)) {
+                                                stringResource(R.string.big_picture_watched)
+                                            } else {
+                                                null
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -336,9 +359,6 @@ private fun Modifier.frameActorSection(
         onHeight(it.height)
     }.bringIntoViewResponder(responder)
 }
-
-private fun List<MetaPreview>.forCastShelf(): List<MetaPreview> =
-    distinctBy { it.castCreditKey }.sortedByDescending { it.releaseInfo?.trim()?.take(4)?.toIntOrNull() ?: 0 }
 
 private val MetaPreview.castCreditKey: String
     get() = "$apiType:$id"

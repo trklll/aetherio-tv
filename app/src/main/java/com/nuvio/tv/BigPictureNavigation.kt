@@ -49,6 +49,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,6 +76,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -622,7 +625,7 @@ private fun BigPictureRail(
         if (!expanded && !hidePill && reveal < 0.08f) {
             Icon(
                 painterResource(R.drawable.bp_rail_back), null,
-                Modifier.offset(x = (if (iconOnly) -18 else -14).dp * scale, y = 9.dp * scale)
+                Modifier.offset(x = (if (iconOnly) -18 else -14).dp * scale, y = 12.5.dp * scale)
                     .size(13.dp * scale, 30.dp * scale),
                 tint = Color.White.copy(alpha = 0.96f)
             )
@@ -664,17 +667,35 @@ private fun BigPictureRail(
             if (expanded || reveal > 0f) {
                 val positionIndex = indicatorIndex.coerceAtLeast(0)
                 val scroll = rememberScrollState()
+                val rowBounds = remember(items) { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+                var listViewportBounds by remember(items) { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                 val platformFocused = hasPlatformItems && positionIndex >= firstPlatform
-                val highlightTop = if (platformFocused) {
+                val estimatedHighlightTop = if (platformFocused) {
                     (itemHeight + gap) * firstPlatform + platformSectionHeight +
                         (platformItemHeight + platformGap) * (positionIndex - firstPlatform)
                 } else {
                     (itemHeight + gap) * positionIndex
                 }
+                val highlightedRoute = items.getOrNull(positionIndex)?.route
+                val measuredRowBounds = highlightedRoute?.let(rowBounds::get)
+                val highlightTop = if (measuredRowBounds != null && listViewportBounds != null) {
+                    with(density) {
+                        (measuredRowBounds.top - listViewportBounds!!.top).toDp() + scroll.value.toDp()
+                    }
+                } else {
+                    estimatedHighlightTop
+                }
+                val highlightHeight = measuredRowBounds?.let { with(density) { it.height.toDp() } }
+                    ?: if (platformFocused) platformItemHeight else itemHeight
                 val focusTop by animateDpAsState(
                     targetValue = highlightTop,
                     animationSpec = tween(160, easing = RailEase),
                     label = "Focus position"
+                )
+                val focusHeight by animateDpAsState(
+                    targetValue = highlightHeight,
+                    animationSpec = tween(160, easing = RailEase),
+                    label = "Focus size"
                 )
                 Column(
                     Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(railWidth, expandedHeight)
@@ -710,11 +731,15 @@ private fun BigPictureRail(
                         onClick = onSelectProfile
                     )
                     Spacer(Modifier.height(gap))
-                    Box(Modifier.fillMaxWidth().verticalScroll(scroll)) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .onGloballyPositioned { listViewportBounds = it.boundsInWindow() }
+                            .verticalScroll(scroll)
+                    ) {
                         if (indicatorIndex >= 0) {
                             Box(
                                 Modifier.offset { IntOffset(0, focusTop.roundToPx()) }.fillMaxWidth()
-                                    .height(if (platformFocused) platformItemHeight else itemHeight)
+                                    .height(focusHeight)
                                     .background(RailWhite, CircleShape)
                             )
                         }
@@ -741,6 +766,7 @@ private fun BigPictureRail(
                                                 Modifier.background(Color.White.copy(alpha = 0.10f), CircleShape)
                                             } else Modifier)
                                             .focusRequester(itemFocus.getValue(item.route))
+                                            .onGloballyPositioned { rowBounds[item.route] = it.boundsInWindow() }
                                             .focusProperties { canFocus = menuInteractive }
                                             .onFocusChanged { if (it.isFocused) focusedIndex = index }
                                             .selectable(

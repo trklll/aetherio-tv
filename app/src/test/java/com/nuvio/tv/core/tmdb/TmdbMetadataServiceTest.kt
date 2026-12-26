@@ -1024,6 +1024,43 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `fetchPersonDetail preserves full credit dates and vote counts`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getPersonDetails(501, any(), "en") } returns Response.success(
+            TmdbPersonResponse(id = 501, name = "Test Actor", knownForDepartment = "Acting")
+        )
+        coEvery { api.getPersonCombinedCredits(501, any(), "en") } returns Response.success(
+            TmdbPersonCreditsResponse(
+                cast = listOf(
+                    TmdbPersonCreditCast(
+                        id = 51,
+                        title = "Future Film",
+                        mediaType = "movie",
+                        posterPath = "/future-film.jpg",
+                        releaseDate = "2027-01-14",
+                        voteCount = 83
+                    ),
+                    TmdbPersonCreditCast(
+                        id = 52,
+                        name = "Future Series",
+                        mediaType = "tv",
+                        posterPath = "/future-series.jpg",
+                        firstAirDate = "2027-03-02",
+                        voteCount = 29
+                    )
+                )
+            )
+        )
+
+        val detail = TmdbMetadataService(api).fetchPersonDetail(501, language = "en")
+
+        assertEquals("2027-01-14", detail?.movieCredits?.single()?.released)
+        assertEquals(83, detail?.movieCredits?.single()?.voteCount)
+        assertEquals("2027-03-02", detail?.tvCredits?.single()?.released)
+        assertEquals(29, detail?.tvCredits?.single()?.voteCount)
+    }
+
+    @Test
     fun `fetchMovieCollection falls back CJK titles to English`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery { api.getCollectionDetails(10, any(), "tr-TR") } returns Response.success(

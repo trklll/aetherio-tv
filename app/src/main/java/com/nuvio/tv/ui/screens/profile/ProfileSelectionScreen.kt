@@ -1127,7 +1127,8 @@ private fun ProfileCard(
                 .shadow(10.dp * focusProgress, CircleShape)
         )
 
-        Spacer(modifier = Modifier.height(if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName))
+        val baseNameGap = if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName
+        Spacer(modifier = Modifier.height(baseNameGap + avatarSize * (0.135f * focusProgress)))
 
         Text(
             text = profile.name,
@@ -1213,7 +1214,8 @@ private fun AddProfileCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName))
+        val baseNameGap = if (compact) ProfileSelectionSpacing.CompactAvatarToName else ProfileSelectionSpacing.AvatarToName
+        Spacer(modifier = Modifier.height(baseNameGap + avatarSize * (0.135f * focusProgress)))
 
         Text(
             text = stringResource(R.string.profile_add_new),

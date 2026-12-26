@@ -1703,7 +1703,9 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = castCreditGenres(credit.genreIds)
+                    genres = castCreditGenres(credit.genreIds),
+                    released = credit.releaseDate,
+                    voteCount = credit.voteCount
                 )
             }
     }
@@ -1737,7 +1739,9 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = castCreditGenres(credit.genreIds)
+                    genres = castCreditGenres(credit.genreIds),
+                    released = credit.releaseDate,
+                    voteCount = credit.voteCount
                 )
             }
     }
@@ -1771,7 +1775,9 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = castCreditGenres(credit.genreIds)
+                    genres = castCreditGenres(credit.genreIds),
+                    released = credit.firstAirDate,
+                    voteCount = credit.voteCount
                 )
             }
     }
@@ -1805,7 +1811,9 @@ class TmdbMetadataService(
                     description = credit.overview?.takeIf { it.isNotBlank() },
                     releaseInfo = year,
                     imdbRating = credit.voteAverage?.toFloat(),
-                    genres = castCreditGenres(credit.genreIds)
+                    genres = castCreditGenres(credit.genreIds),
+                    released = credit.firstAirDate,
+                    voteCount = credit.voteCount
                 )
             }
     }

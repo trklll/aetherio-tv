@@ -67,7 +67,38 @@ internal fun mediaShelfBottomPadding(scale: Float, landscape: Boolean): Dp =
     TvMediaRows.dp(TvMediaRows.ROW_GAP * (if (landscape) 0.82f else 1f), scale)
 
 private val LocalShelfCardRequesters = staticCompositionLocalOf<MutableMap<Int, FocusRequester>?> { null }
+private val LocalShelfCardFocusBoundsReporter =
+    staticCompositionLocalOf<((Rect?, Float, Float) -> Unit)?> { null }
 private val tvMediaFocusSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+
+private data class ShelfCardFocusGeometry(
+    val bounds: Rect,
+    val focusedScale: Float,
+    val translationY: Float
+)
+
+internal fun mediaShelfPosterOverlapsHeading(
+    headingBounds: Rect,
+    posterBounds: Rect,
+    focusedScale: Float,
+    translationY: Float = 0f
+): Boolean {
+    if (focusedScale <= 1f || posterBounds.center.y <= headingBounds.center.y) return false
+
+    val centerX = posterBounds.center.x
+    val centerY = posterBounds.center.y + translationY
+    val expanded = Rect(
+        left = centerX - posterBounds.width * focusedScale / 2f,
+        top = centerY - posterBounds.height * focusedScale / 2f,
+        right = centerX + posterBounds.width * focusedScale / 2f,
+        bottom = centerY + posterBounds.height * focusedScale / 2f
+    )
+    val expandedIntersects = expanded.left < headingBounds.right && expanded.right > headingBounds.left &&
+        expanded.top < headingBounds.bottom && expanded.bottom > headingBounds.top
+    val unscaledIntersects = posterBounds.left < headingBounds.right && posterBounds.right > headingBounds.left &&
+        posterBounds.top < headingBounds.bottom && posterBounds.bottom > headingBounds.top
+    return expandedIntersects && !unscaledIntersects
+}
 
 @Composable
 internal fun mediaCardFocusScale(focused: Boolean, focusedScale: Float) =
@@ -111,6 +142,13 @@ internal fun TvMediaShelf(
 ) {
     var focused by remember { mutableStateOf(false) }
     var heldScrolling by remember { mutableStateOf(false) }
+    var headingBounds by remember { mutableStateOf<Rect?>(null) }
+    var focusedCardGeometry by remember { mutableStateOf<ShelfCardFocusGeometry?>(null) }
+    val reportFocusedCardBounds = remember {
+        { bounds: Rect?, focusedScale: Float, translationY: Float ->
+            focusedCardGeometry = bounds?.let { ShelfCardFocusGeometry(it, focusedScale, translationY) }
+        }
+    }
     val requesters = remember(state) { mutableMapOf<Int, FocusRequester>() }
     val gap = TvMediaRows.dp(if (preserveLandscapeGeometry) landscapeGap else TvMediaRows.CARD_GAP, scale)
     val density = LocalDensity.current
@@ -118,7 +156,10 @@ internal fun TvMediaShelf(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .onFocusChanged { focused = it.hasFocus }
+            .onFocusChanged {
+                focused = it.hasFocus
+                if (!it.hasFocus) focusedCardGeometry = null
+            }
             .then(if (restoreFocus) Modifier.focusRestorer() else Modifier)
             .focusGroup()
     ) {
@@ -156,14 +197,28 @@ internal fun TvMediaShelf(
         Column {
             if (!title.isNullOrBlank()) {
                 TvMediaShelfHeading(
-                    title, scale, focused || heldScrolling,
-                    Modifier.padding(horizontal = startInset), subtitle, headerAlpha
+                    title = title,
+                    scale = scale,
+                    focused = focused || heldScrolling,
+                    modifier = Modifier.padding(horizontal = startInset).onGloballyPositioned {
+                        headingBounds = it.boundsInWindow()
+                    },
+                    subtitle = subtitle,
+                    headerAlpha = headerAlpha,
+                    shouldLift = focusedCardGeometry?.let { geometry ->
+                        headingBounds?.let { header ->
+                            mediaShelfPosterOverlapsHeading(
+                                header, geometry.bounds, geometry.focusedScale, geometry.translationY
+                            )
+                        }
+                    } == true
                 )
             }
             CompositionLocalProvider(
                 LocalBringIntoViewSpec provides rowSpec,
                 LocalKeepShelfFocusInsidePadding provides false,
-                LocalShelfCardRequesters provides requesters
+                LocalShelfCardRequesters provides requesters,
+                LocalShelfCardFocusBoundsReporter provides reportFocusedCardBounds
             ) {
                 NuvioLazyRow(
                     modifier = rowModifier.fillMaxWidth(),
@@ -204,9 +259,10 @@ internal fun TvMediaShelfHeading(
     focused: Boolean,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    headerAlpha: () -> Float = { 1f }
+    headerAlpha: () -> Float = { 1f },
+    shouldLift: Boolean = focused
 ) {
-    Column(modifier.mediaShelfHeadingMotion(scale, focused, headerAlpha)) {
+    Column(modifier.mediaShelfHeadingMotion(scale, shouldLift, headerAlpha)) {
         Text(
             title, color = contentRowTitleColor(focused),
             fontSize = TvMediaRows.sp(TvMediaRows.HEADING_SIZE, scale),
@@ -240,6 +296,7 @@ internal fun BigPictureCard(
     content: @Composable () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focusBoundsReporter = LocalShelfCardFocusBoundsReporter.current
     if (prefetchArtwork != null) {
         PrefetchDetailArtwork(prefetchArtwork, focused)
     }
@@ -256,10 +313,20 @@ internal fun BigPictureCard(
     val focusScale by mediaCardFocusScale(highlighted, focusedScale)
     val shape = RoundedCornerShape(cornerRadius)
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    var unscaledCardBounds by remember { mutableStateOf<Rect?>(null) }
+    val density = LocalDensity.current
+    val focusedTranslationY = if (accent != null) with(density) { -(3 * scale).dp.toPx() } else 0f
     val interaction = Modifier
         .onFocusChanged {
             focused = it.isFocused
-            if (it.isFocused) onFocused()
+            if (it.isFocused) {
+                onFocused()
+                unscaledCardBounds?.let { bounds ->
+                    focusBoundsReporter?.invoke(bounds, focusedScale, focusedTranslationY)
+                }
+            } else {
+                focusBoundsReporter?.invoke(null, 1f, 0f)
+            }
         }
         .combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -274,6 +341,15 @@ internal fun BigPictureCard(
                 .size(width, height)
                 // Scroll layout slots; only the artwork should grow when focus moves.
                 .then(interaction)
+                .then(
+                    if (focusBoundsReporter == null) Modifier
+                    else Modifier.onGloballyPositioned {
+                        unscaledCardBounds = it.boundsInWindow()
+                        if (focused) {
+                            focusBoundsReporter(unscaledCardBounds, focusedScale, focusedTranslationY)
+                        }
+                    }
+                )
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
