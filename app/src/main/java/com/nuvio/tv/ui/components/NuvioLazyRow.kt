@@ -61,6 +61,7 @@ internal fun NuvioLazyRow(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     heldFocus: ((Int) -> Boolean)? = null,
+    onHeldScrollChanged: (Boolean) -> Unit = {},
     content: LazyListScope.() -> Unit
 ) {
     val parentSpec = LocalBringIntoViewSpec.current
@@ -96,6 +97,7 @@ internal fun NuvioLazyRow(
             state = state,
             horizontal = true,
             viewportSize = { state.layoutInfo.viewportSize.width },
+            onActive = onHeldScrollChanged,
             onLand = { state.landHorizontalShelf(it, heldFocus) }
         )
         LazyRow(

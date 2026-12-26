@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.ui.components.BigPictureCard
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaShelfFocus
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -30,8 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -1064,6 +1065,7 @@ private fun Suggestions(
 @Composable
 private fun SearchPosters(
     titles: List<MetaPreview>,
+    title: String? = null,
     scale: Float,
     focusFor: (Int, String) -> Modifier,
     restoreId: String?,
@@ -1080,20 +1082,26 @@ private fun SearchPosters(
             restoreFocus.requestFocusSafely()
         }
     }
-    SearchEdgeRail(
+    val cardWidth = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale)
+    TvMediaShelf(
+        title = title,
         scale = scale,
         state = list,
+        cardWidth = cardWidth
     ) {
         itemsIndexed(titles, key = { _, item -> item.searchKey() }) { index, item ->
-            SearchButton(
-                focusFor(index, item.searchKey()).size(
-                    TvMediaRows.POSTER_WIDTH.dp * scale, TvMediaRows.POSTER_HEIGHT.dp * scale
-                )
+            var focused by remember { mutableStateOf(false) }
+            BigPictureCard(
+                width = cardWidth,
+                height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
+                scale = scale,
+                modifier = Modifier.mediaShelfFocus(index)
+                    .then(focusFor(index, item.searchKey()))
+                    .onFocusChanged { focused = it.isFocused }
                     .semantics { contentDescription = item.name },
-                scale, 22, 0f, 0f, TvMediaRows.POSTER_FOCUS_SCALE,
-                onFocus = { onFocus(index, item) }, onClick = { onOpen(item) },
-                surface = Color(0xFF1C1C1E), mediaDepth = true
-            ) { focused ->
+                onFocused = { onFocus(index, item) },
+                onClick = { onOpen(item) }
+            ) {
                 val image = item.searchArtwork()
                 if (image != null) {
                     AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -1124,25 +1132,6 @@ private fun SearchPosters(
 }
 
 @Composable
-private fun SearchEdgeRail(
-    scale: Float,
-    state: LazyListState = rememberLazyListState(),
-    content: LazyListScope.() -> Unit
-) {
-    CompositionLocalProvider(LocalKeepShelfFocusInsidePadding provides true) {
-        NuvioLazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            state = state,
-            contentPadding = PaddingValues(
-                start = 80.dp * scale, end = 80.dp * scale, top = 22.dp * scale, bottom = 28.dp * scale
-            ),
-            horizontalArrangement = Arrangement.spacedBy(TvMediaRows.CARD_GAP.dp * scale),
-            content = content
-        )
-    }
-}
-
-@Composable
 private fun SearchRelatedRail(
     parent: MetaPreview,
     scale: Float,
@@ -1167,34 +1156,35 @@ private fun SearchRelatedRail(
         }
     }
     if (loaded?.isEmpty() == true) return
-    Column {
-        SearchText(
-            stringResource(R.string.bp_search_more_like, parent.name), 30, scale,
-            Modifier.padding(start = 80.dp * scale, top = 28.dp * scale),
-            color = Color.White.copy(alpha = 0.6f), weight = FontWeight.SemiBold
-        )
-        if (loaded == null) {
-            SearchEdgeRail(scale) {
-                items(6) {
-                    Box(
-                        Modifier.size(TvMediaRows.POSTER_WIDTH.dp * scale, TvMediaRows.POSTER_HEIGHT.dp * scale)
-                            .border(1.dp * scale, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp * scale))
+    val title = stringResource(R.string.bp_search_more_like, parent.name)
+    if (loaded == null) {
+        TvMediaShelf(title, scale, enableHeldScroll = false) {
+            items(6) {
+                Box(
+                    Modifier.size(
+                        TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                        TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale)
+                    ).border(
+                        1.dp * scale,
+                        Color.White.copy(alpha = 0.12f),
+                        RoundedCornerShape(TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale))
                     )
-                }
+                )
             }
-        } else {
-            SearchPosters(
-                titles = loaded,
-                scale = scale,
-                focusFor = { index, id ->
-                    resultModifier(index, id, restoreId, entry, restoreFocus, onReturn = onReturn)
-                },
-                restoreId = restoreId,
-                restoreFocus = restoreFocus,
-                onFocus = { _, title -> onFocus(title) },
-                onOpen = onOpen
-            )
         }
+    } else {
+        SearchPosters(
+            titles = loaded,
+            title = title,
+            scale = scale,
+            focusFor = { index, id ->
+                resultModifier(index, id, restoreId, entry, restoreFocus, onReturn = onReturn)
+            },
+            restoreId = restoreId,
+            restoreFocus = restoreFocus,
+            onFocus = { _, title -> onFocus(title) },
+            onOpen = onOpen
+        )
     }
 }
 
@@ -1217,17 +1207,19 @@ private fun SearchPeopleRail(
             restoreFocus.requestFocusSafely()
         }
     }
-    SearchEdgeRail(scale, state = list) {
+    val cardWidth = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale)
+    TvMediaShelf(title = null, scale = scale, state = list, cardWidth = cardWidth) {
         itemsIndexed(people, key = { _, person -> person.id }) { index, person ->
-            SearchButton(
-                focusFor(index, "person:${person.id}")
-                    .size(TvMediaRows.POSTER_WIDTH.dp * scale, TvMediaRows.POSTER_HEIGHT.dp * scale),
-                scale, 22, 0f, 0.12f, TvMediaRows.POSTER_FOCUS_SCALE,
-                surface = Color(0xFF404242), mediaDepth = true,
-                onFocus = { onFocus(person) }, onClick = { onOpen(person) }
+            BigPictureCard(
+                width = cardWidth,
+                height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
+                scale = scale,
+                modifier = Modifier.mediaShelfFocus(index).then(focusFor(index, "person:${person.id}")),
+                onFocused = { onFocus(person) },
+                onClick = { onOpen(person) }
             ) {
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = 22.dp * scale),
+                    Modifier.fillMaxSize().background(Color(0xFF404242)).padding(horizontal = 22.dp * scale),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(Modifier.height(48.dp * scale))

@@ -7,10 +7,8 @@ package com.nuvio.tv.ui.screens.detail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,8 +55,6 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.nuvio.tv.domain.model.MetaCompany
-import com.nuvio.tv.ui.components.NuvioLazyRow
-import com.nuvio.tv.ui.components.contentRowTitleColor
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -109,7 +105,6 @@ fun CompanyLogosSection(
     }
 
     var holdRestoreScrollSuppress by remember { mutableStateOf(false) }
-    var rowHasFocus by remember { mutableStateOf(false) }
     val suppressRestoreScroll =
         holdRestoreScrollSuppress || (restoreCompanyId != null && restoreFocusToken > 0)
     var restorePending by remember(restoreCompanyId, restoreFocusToken) {
@@ -129,79 +124,67 @@ fun CompanyLogosSection(
         holdRestoreScrollSuppress = false
     }
 
-    Column(
-        modifier = modifier
-            .padding(vertical = layout.dp(12))
+    TvMediaShelf(
+        title = title,
+        scale = layout.mediaScale,
+        state = listState,
+        cardWidth = layout.dp(168),
+        startInset = layout.dp(7),
+        bottomPadding = layout.dp(8),
+        restoreFocus = false,
+        enableHeldScroll = !restorePending,
+        headerAlpha = headerAlpha,
+        modifier = modifier.padding(vertical = layout.dp(12)),
+        rowModifier = Modifier
+            .then(if (allowHorizontalExit) Modifier else Modifier.detailRowNavigation())
+            .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
+            .focusRestorer { if (restorePending) restoreFocusRequester else lastFocusedRequester }
+            .focusGroup()
     ) {
-        Text(
-            title, color = contentRowTitleColor(rowHasFocus),
-            style = detailTextStyle(19, 21, androidx.compose.ui.text.font.FontWeight.Bold),
-            modifier = Modifier.padding(bottom = layout.dp(13)).graphicsLayer { alpha = headerAlpha() }
-        )
-
-        NuvioLazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (allowHorizontalExit) Modifier else Modifier.detailRowNavigation())
-                .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
-                .onFocusChanged { state ->
-                    rowHasFocus = state.hasFocus
-                    onRowFocusChanged(state.hasFocus)
+        itemsIndexed(
+            items = companies,
+            key = { index, company -> companyLazyKey(title, index, company) }
+        ) { index, company ->
+            val companyId = company.tmdbId
+            val isRestoreTarget =
+                restoreFocusToken > 0 && companyId != null && companyId == restoreCompanyId
+            val isFirstItem = index == 0
+            val focusRequester = when {
+                isRestoreTarget -> restoreFocusRequester
+                isFirstItem -> firstItemFocusRequester
+                companyId != null -> remember(companyId) {
+                    itemFocusRequesters.getOrPut(companyId) { FocusRequester() }
                 }
-                .focusRestorer {
-                    when {
-                        restorePending -> restoreFocusRequester
-                        else -> lastFocusedRequester
-                    }
+                else -> null
+            }
+            Box(
+                modifier = if (isRestoreTarget && suppressRestoreScroll) {
+                    Modifier.bringIntoViewResponder(restoreNoScrollResponder)
+                        .onPlaced {
+                            if (placedFocused) return@onPlaced
+                            placedFocused = true
+                            focusRequester?.let { runCatching { it.requestFocus() } }
+                        }
+                } else {
+                    Modifier
                 }
-                .focusGroup(),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = layout.dp(7), vertical = layout.dp(7)),
-            horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
-        ) {
-            itemsIndexed(
-                items = companies,
-                key = { index, company -> companyLazyKey(title, index, company) }
-            ) { index, company ->
-                val companyId = company.tmdbId
-                val isRestoreTarget =
-                    restoreFocusToken > 0 && companyId != null && companyId == restoreCompanyId
-                val isFirstItem = index == 0
-                val focusRequester = when {
-                    isRestoreTarget -> restoreFocusRequester
-                    isFirstItem -> firstItemFocusRequester
-                    companyId != null -> remember(companyId) {
-                        itemFocusRequesters.getOrPut(companyId) { FocusRequester() }
-                    }
-                    else -> null
-                }
-                Box(
-                    modifier = if (isRestoreTarget && suppressRestoreScroll) {
-                        Modifier.bringIntoViewResponder(restoreNoScrollResponder)
-                            .onPlaced {
-                                if (placedFocused) return@onPlaced
-                                placedFocused = true
-                                focusRequester?.let { runCatching { it.requestFocus() } }
-                            }
-                    } else {
-                        Modifier
-                    }
-                ) {
-                    CompanyLogoCard(
-                        company = company,
-                        focusRequester = focusRequester,
-                        upFocusRequester = upFocusRequester,
-                        downFocusRequester = downFocusRequester,
-                        onFocused = {
-                            companyId?.let(onLastFocusedCompanyIdChange)
-                            if (isRestoreTarget) {
-                                restorePending = false
-                                onRestoreFocusHandled()
-                            }
-                        },
-                        onClick = { onCompanyClick(company) }
-                    )
-                }
+            ) {
+                CompanyLogoCard(
+                    company = company,
+                    modifier = Modifier.mediaShelfFocus(index),
+                    focusRequester = focusRequester,
+                    upFocusRequester = upFocusRequester,
+                    downFocusRequester = downFocusRequester,
+                    onFocused = {
+                        companyId?.let(onLastFocusedCompanyIdChange)
+                        if (isRestoreTarget) {
+                            restorePending = false
+                            onRestoreFocusHandled()
+                        }
+                    },
+                    onClick = { onCompanyClick(company) }
+                )
             }
         }
     }
@@ -216,6 +199,7 @@ private fun companyLazyKey(title: String, index: Int, company: MetaCompany): Str
 @Composable
 private fun CompanyLogoCard(
     company: MetaCompany,
+    modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
@@ -237,13 +221,16 @@ private fun CompanyLogoCard(
     }
     var logoLoadFailed by remember(company.logo) { mutableStateOf(false) }
 
+    var focused by remember { mutableStateOf(false) }
+    val focusScale by mediaCardFocusScale(focused, 1.03f)
+
     Card(
         onClick = {
             if (company.tmdbId != null) {
                 onClick()
             }
         },
-        modifier = Modifier
+        modifier = modifier
             .width(layout.dp(168))
             .bigPictureRailFocusTarget(focusRequester)
             .focusProperties { if (downFocusRequester != null) down = downFocusRequester }
@@ -259,15 +246,17 @@ private fun CompanyLogoCard(
                 }
             }
             .onFocusChanged { state ->
+                focused = state.isFocused
                 if (state.isFocused) onFocused()
-            },
+            }
+            .graphicsLayer { scaleX = focusScale; scaleY = focusScale },
         shape = CardDefaults.shape(shape = RoundedCornerShape(layout.dp(14))),
         colors = CardDefaults.colors(
             containerColor = Color(0xFF29292D),
             focusedContainerColor = Color(0xFF55555C)
         ),
         border = CardDefaults.border(focusedBorder = Border.None),
-        scale = CardDefaults.scale(focusedScale = 1.03f)
+        scale = CardDefaults.scale(focusedScale = 1f)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(layout.dp(10)),

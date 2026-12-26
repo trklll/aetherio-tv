@@ -79,6 +79,7 @@ fun GridContentCard(
     showReleaseInfo: Boolean = false,
     onLongPress: (() -> Unit)? = null,
     useExplicitCardSize: Boolean = false,
+    shelfIndex: Int? = null,
     onFocused: () -> Unit = {}
 ) {
     val cardShape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
@@ -109,6 +110,7 @@ fun GridContentCard(
     val requestWidthPx = remember(density, requestCardWidth) { with(density) { requestCardWidth.roundToPx() }.coerceAtLeast(1) }
     val requestHeightPx = remember(density, cardHeight) { with(density) { cardHeight.roundToPx() }.coerceAtLeast(1) }
     var isFocused by remember { mutableStateOf(false) }
+    val shelfScale = if (shelfIndex != null) mediaCardFocusScale(isFocused, posterCardStyle.focusedScale) else null
     PrefetchDetailArtwork(item.backdropUrl.detailArtworkUrl() ?: item.poster, isFocused)
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
@@ -116,6 +118,7 @@ fun GridContentCard(
     Column(
         modifier = modifier
             .width(landscapeCardWidth)
+            .then(if (shelfIndex != null) Modifier.zIndex(if (isFocused) 1f else 0f) else Modifier)
             .recompositionHighlighter()
     ) {
         Card(
@@ -135,6 +138,7 @@ fun GridContentCard(
                     if (focusRequester != null) Modifier.focusRequester(focusRequester)
                     else Modifier
                 )
+                .then(if (shelfIndex != null) Modifier.mediaShelfFocus(shelfIndex) else Modifier)
                 .then(
                     if (upFocusRequester != null || downFocusRequester != null) {
                         Modifier.focusProperties {
@@ -181,7 +185,11 @@ fun GridContentCard(
                         return@onPreviewKeyEvent true
                     }
                     false
-                },
+                }
+                .then(if (shelfScale != null) Modifier.graphicsLayer {
+                    scaleX = shelfScale.value
+                    scaleY = shelfScale.value
+                } else Modifier),
             shape = CardDefaults.shape(shape = cardShape),
             colors = CardDefaults.colors(
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -197,7 +205,7 @@ fun GridContentCard(
                     )
                 }
             ),
-            scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale)
+            scale = CardDefaults.scale(focusedScale = if (shelfScale != null) 1f else posterCardStyle.focusedScale)
         ) {
             Box(
                 modifier = Modifier

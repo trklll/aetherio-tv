@@ -1,12 +1,13 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaShelfFocus
+import com.nuvio.tv.ui.components.mediaCardFocusScale
 import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.util.contentTextDirection
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
@@ -15,10 +16,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import com.nuvio.tv.R
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,7 +52,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyListState
@@ -73,7 +74,9 @@ import com.nuvio.tv.domain.model.MetaCastMember
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun CastSection(
+internal fun CastSection(
+    title: String,
+    headerAlpha: () -> Float,
     cast: List<MetaCastMember>,
     listState: LazyListState,
     isCharacterCast: Boolean,
@@ -184,10 +187,17 @@ fun CastSection(
         Modifier
     }
 
-    NuvioLazyRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .detailRowNavigation()
+    TvMediaShelf(
+        title = title,
+        scale = layout.mediaScale,
+        state = listState,
+        cardWidth = cardSize,
+        bottomPadding = layout.dp(8),
+        restoreFocus = false,
+        enableHeldScroll = !restorePending,
+        headerAlpha = headerAlpha,
+        modifier = modifier,
+        rowModifier = Modifier.detailRowNavigation()
             .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
             .onFocusChanged { onRowFocusChanged(it.hasFocus) }
             .focusRestorer {
@@ -197,10 +207,7 @@ fun CastSection(
                     else -> lastFocusedRequester
                 }
             }
-            .focusGroup(),
-        state = listState,
-        contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.mediaDp(8f)),
-        horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
+            .focusGroup()
     ) {
         itemsIndexed(
             items = cast,
@@ -217,7 +224,7 @@ fun CastSection(
             Box(modifier = restoreItemModifier) {
                 CastMemberItem(
                     member = member,
-                    modifier = Modifier
+                    modifier = Modifier.mediaShelfFocus(index)
                         .bigPictureRailFocusTarget(focusRequester)
                         .then(itemFocusPropertiesModifier),
                     cardSize = cardSize,
@@ -270,11 +277,8 @@ private fun CastMemberItem(
 
     var isFocused by remember { mutableStateOf(false) }
     var photoFailed by remember(photo) { mutableStateOf(false) }
+    val focusScale by mediaCardFocusScale(isFocused, CAST_FOCUS_SCALE)
     val labelDrop = cardSize * ((CAST_FOCUS_SCALE - 1f) / 2f)
-    val labelOffset by animateDpAsState(
-        if (isFocused) labelDrop else 0.dp,
-        label = "Cast label focus position"
-    )
 
     Column(
         modifier = Modifier.width(cardSize).zIndex(if (isFocused) 1f else 0f),
@@ -297,6 +301,7 @@ private fun CastMemberItem(
                     isFocused = state.isFocused
                     if (state.isFocused) onFocused()
                 }
+                .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
                 .clearAndSetSemantics {
                     contentDescription = cardDescription
                     role = Role.Button
@@ -309,7 +314,7 @@ private fun CastMemberItem(
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
             border = CardDefaults.border(focusedBorder = Border.None),
-            scale = CardDefaults.scale(focusedScale = CAST_FOCUS_SCALE)
+            scale = CardDefaults.scale(focusedScale = 1f)
         ) {
             Box(
                 modifier = Modifier
@@ -352,7 +357,7 @@ private fun CastMemberItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = labelDrop)
-                .offset { IntOffset(x = 0, y = labelOffset.roundToPx()) }
+                .offset { IntOffset(x = 0, y = (cardSize.toPx() * (focusScale - 1f) / 2f).roundToInt()) }
         ) {
             Text(
                 text = member.name,

@@ -1,11 +1,9 @@
 package com.nuvio.tv.ui.screens.detail
 
-import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.TvMediaRows
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,7 +27,6 @@ import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.ContentType
@@ -38,7 +35,6 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.MetaTrailer
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.ui.components.GridContentCard
-import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.PosterCardStyle
 
 private data class TrailerListItem(
@@ -48,10 +44,11 @@ private data class TrailerListItem(
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun TrailerSection(
+internal fun TrailerSection(
+    title: String,
+    headerAlpha: () -> Float,
     trailers: List<MetaTrailer>,
     listState: LazyListState,
-    posterCardCornerRadius: Dp = NuvioTheme.spacing.md,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     sectionFocusRequester: FocusRequester? = null,
@@ -153,87 +150,79 @@ fun TrailerSection(
     }
 
     val layout = currentBigPictureDetailLayout()
-    val cardStyle = remember(posterCardCornerRadius, layout) {
+    val cardStyle = remember(layout) {
         PosterCardStyle(
             width = layout.mediaDp(410f),
             height = layout.mediaDp(280f),
-            cornerRadius = posterCardCornerRadius,
+            cornerRadius = TvMediaRows.cardRadius(layout.mediaScale, wide = true),
             focusedBorderWidth = 0.dp,
             focusedScale = layout.episodeCardFocusScale
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
+    TvMediaShelf(
+        title = title,
+        scale = layout.mediaScale,
+        state = listState,
+        cardWidth = cardStyle.width,
+        bottomPadding = layout.dp(8),
+        restoreFocus = false,
+        enableHeldScroll = !restorePending,
+        headerAlpha = headerAlpha,
+        rowModifier = Modifier.detailRowNavigation()
+            .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
+            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
+            .focusRestorer { if (restorePending) restoreFocusRequester else lastFocusedRequester }
+            .focusGroup()
     ) {
-        NuvioLazyRow(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .detailRowNavigation()
-                .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
-                .onFocusChanged { onRowFocusChanged(it.hasFocus) }
-                .focusRestorer {
-                    when {
-                        restorePending -> restoreFocusRequester
-                        else -> lastFocusedRequester
-                    }
+        itemsIndexed(
+            items = trailerItems,
+            key = { index, item -> previewRowLazyKey(index, item.preview.id, item.preview.name) }
+        ) { index, item ->
+            val isRestoreTarget = item.preview.id == restoreTrailerId
+            val isFirstItem = index == 0
+            val focusRequester = when {
+                isRestoreTarget && restoreFocusToken > 0 -> restoreFocusRequester
+                isFirstItem -> firstItemFocusRequester
+                else -> remember(item.preview.id) {
+                    itemFocusRequesters.getOrPut(item.preview.id) { FocusRequester() }
                 }
-                .focusGroup(),
-            contentPadding = PaddingValues(horizontal = layout.shelfGutter, vertical = layout.dp(4)),
-            horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
-        ) {
-            itemsIndexed(
-                items = trailerItems,
-                key = { index, item -> previewRowLazyKey(index, item.preview.id, item.preview.name) }
-            ) { index, item ->
-                val isRestoreTarget = item.preview.id == restoreTrailerId
-                val isFirstItem = index == 0
-                val focusRequester = when {
-                    isRestoreTarget && restoreFocusToken > 0 -> restoreFocusRequester
-                    isFirstItem -> firstItemFocusRequester
-                    else -> remember(item.preview.id) {
-                        itemFocusRequesters.getOrPut(item.preview.id) { FocusRequester() }
-                    }
-                }
+            }
 
-                Column(
-                    modifier = restoreItemModifier.then(
-                        if (isRestoreTarget && suppressRestoreScroll) {
-                            Modifier.onPlaced {
-                                if (placedFocused) return@onPlaced
-                                placedFocused = true
-                                runCatching { focusRequester.requestFocus() }
-                            }
-                        } else {
-                            Modifier
+            Column(
+                modifier = restoreItemModifier.then(
+                    if (isRestoreTarget && suppressRestoreScroll) {
+                        Modifier.onPlaced {
+                            if (placedFocused) return@onPlaced
+                            placedFocused = true
+                            runCatching { focusRequester.requestFocus() }
                         }
-                    )
-                ) {
-                    GridContentCard(
-                        item = item.preview,
-                        onClick = { onTrailerClick(item.trailer) },
-                        posterCardStyle = cardStyle,
-                        showLabel = false,
-                        imageCrossfade = true,
-                        modifier = Modifier.bigPictureRailFocusTarget(focusRequester),
-                        upFocusRequester = upFocusRequester,
-                        downFocusRequester = downFocusRequester,
-                        depthSurface = CardDepthSurface.TRAILERS,
-                        useExplicitCardSize = true,
-                        onFocused = {
-                            onLastFocusedTrailerIdChange(item.preview.id)
-                            onTrailerFocused(item.trailer)
-                            if (isRestoreTarget && restoreFocusToken > 0) {
-                                restorePending = false
-                                onRestoreFocusHandled()
-                            }
+                    } else {
+                        Modifier
+                    }
+                )
+            ) {
+                GridContentCard(
+                    item = item.preview,
+                    onClick = { onTrailerClick(item.trailer) },
+                    posterCardStyle = cardStyle,
+                    showLabel = false,
+                    imageCrossfade = true,
+                    modifier = Modifier.bigPictureRailFocusTarget(focusRequester),
+                    upFocusRequester = upFocusRequester,
+                    downFocusRequester = downFocusRequester,
+                    depthSurface = CardDepthSurface.TRAILERS,
+                    useExplicitCardSize = true,
+                    shelfIndex = index,
+                    onFocused = {
+                        onLastFocusedTrailerIdChange(item.preview.id)
+                        onTrailerFocused(item.trailer)
+                        if (isRestoreTarget && restoreFocusToken > 0) {
+                            restorePending = false
+                            onRestoreFocusHandled()
                         }
-                    )
-
-
-                }
+                    }
+                )
             }
         }
     }

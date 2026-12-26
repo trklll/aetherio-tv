@@ -3003,16 +3003,11 @@ private fun MetaDetailsContent(
                     ) {
                         when (shelf) {
                             DetailShelf.TRAILERS -> {
-                                DetailRowTitle(
-                                    stringResource(R.string.big_picture_detail_trailers),
-                                    modifier = Modifier.padding(bottom = layout.dp(12))
-                                        .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key
-                                )
                                 TrailerSection(
+                                    title = stringResource(R.string.big_picture_detail_trailers),
+                                    headerAlpha = { contentHeaderAlpha },
                                     trailers = meta.trailers,
                                     listState = trailerListState,
-                                    posterCardCornerRadius = layout.dp(14),
                                     upFocusRequester = previousFocus,
                                     downFocusRequester = nextFocus,
                                     sectionFocusRequester = trailerSectionFocusRequester,
@@ -3030,13 +3025,9 @@ private fun MetaDetailsContent(
                                 )
                             }
                             DetailShelf.CAST -> {
-                                DetailRowTitle(
-                                    stringResource(R.string.big_picture_detail_cast),
-                                    modifier = Modifier.padding(bottom = layout.dp(12))
-                                        .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key
-                                )
                                 CastSection(
+                                    title = stringResource(R.string.big_picture_detail_cast),
+                                    headerAlpha = { contentHeaderAlpha },
                                     cast = castMembersToShow,
                                     listState = castRowListState,
                                     isCharacterCast = animeCast != null,
@@ -3070,21 +3061,15 @@ private fun MetaDetailsContent(
                                 )
                             }
                             DetailShelf.RELATED -> {
-                                DetailRowTitle(
-                                    stringResource(R.string.detail_tab_more_like_this),
-                                    modifier = Modifier.padding(bottom = layout.dp(12))
-                                        .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key
-                                )
-                                MoreLikeThisSection(
+                                DetailTitleShelf(
+                                    title = stringResource(R.string.detail_tab_more_like_this),
+                                    headerAlpha = { contentHeaderAlpha },
                                     items = moreLikeThis,
                                     listState = moreLikeThisListState,
-                                    posterCardCornerRadius = layout.dp(14),
                                     upFocusRequester = previousFocus,
                                     downFocusRequester = nextFocus,
                                     sectionFocusRequester = moreLikeSectionFocusRequester,
                                     restoreItemId = if (!childOverlayVisible && pendingRestoreType == RestoreTarget.MORE_LIKE_THIS) pendingRestoreMoreLikeItemId else null,
-                                    restoreFocusToken = if (pendingRestoreType == RestoreTarget.MORE_LIKE_THIS) restoreFocusToken else 0,
                                     blockDefaultRestore = pendingRestoreType != null && pendingRestoreType != RestoreTarget.MORE_LIKE_THIS,
                                     lastFocusedItemId = lastFocusedMoreLikeItemId,
                                     onLastFocusedItemIdChange = { lastFocusedMoreLikeItemId = it },
@@ -3112,21 +3097,16 @@ private fun MetaDetailsContent(
                                 )
                             }
                             DetailShelf.COLLECTION -> {
-                                DetailRowTitle(
-                                    collectionName ?: stringResource(R.string.tmdb_collections_title),
-                                    modifier = Modifier.padding(bottom = layout.dp(12))
-                                        .graphicsLayer { alpha = contentHeaderAlpha },
-                                    focused = focusedDetailRowKey == shelf.key
-                                )
-                                CollectionSection(
+                                DetailTitleShelf(
+                                    title = collectionName ?: stringResource(R.string.tmdb_collections_title),
+                                    headerAlpha = { contentHeaderAlpha },
+                                    landscape = true,
                                     items = collection,
                                     listState = collectionListState,
-                                    posterCardCornerRadius = layout.dp(14),
                                     upFocusRequester = previousFocus,
                                     downFocusRequester = nextFocus,
                                     sectionFocusRequester = collectionSectionFocusRequester,
                                     restoreItemId = if (!childOverlayVisible && pendingRestoreType == RestoreTarget.COLLECTION) pendingRestoreCollectionItemId else null,
-                                    restoreFocusToken = if (pendingRestoreType == RestoreTarget.COLLECTION) restoreFocusToken else 0,
                                     blockDefaultRestore = pendingRestoreType != null && pendingRestoreType != RestoreTarget.COLLECTION,
                                     lastFocusedItemId = lastFocusedCollectionItemId,
                                     onLastFocusedItemIdChange = { lastFocusedCollectionItemId = it },
@@ -3144,7 +3124,7 @@ private fun MetaDetailsContent(
                                         onNavigateToDetail(item.id, item.apiType, null)
                                     },
                                     windowResetKey = meta.id,
-                                    onItemLongPress = { item -> onPosterLongPress(item, null) }
+                                    onItemLongPress = onPosterLongPress
                                 )
                             }
                             DetailShelf.COMMENTS -> {

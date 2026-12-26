@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.cast
 
+import com.nuvio.tv.ui.components.mediaShelfFocus
 import com.nuvio.tv.ui.components.DetailEntryArtwork
 import androidx.activity.compose.BackHandler
 import android.os.Build
@@ -25,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -80,11 +81,11 @@ import com.nuvio.tv.ui.screens.detail.detailScrollDistanceToFit
 import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
+import com.nuvio.tv.ui.components.BIG_PICTURE_GUTTER
 import com.nuvio.tv.ui.components.TvMediaRows
-import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.components.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
-import com.nuvio.tv.ui.screens.home.BigPictureShelf
+import com.nuvio.tv.ui.components.TvMediaShelf
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioQualityPolicy
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
@@ -243,26 +244,27 @@ private fun CastDetailContent(
                 }
                 shelves.forEach { shelf ->
                     item(shelf.key) {
-                        BigPictureShelf(
+                        TvMediaShelf(
                             title = stringResource(shelf.title),
                             scale = scale,
                             state = rowState(shelf),
+                            cardWidth = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
                             horizontalBringIntoViewSpec = horizontalSpec,
                             modifier = Modifier.frameActorSection { shelfHeight ->
                                 val viewport = pageState.layoutInfo.run { viewportEndOffset - viewportStartOffset }
                                 if (shelf == shelves.first() && headerHeight + shelfHeight <= viewport) headerHeight else 0
                             }
                         ) {
-                            items(shelf.credits, key = { it.castCreditKey }) { credit ->
+                            itemsIndexed(shelf.credits, key = { _, credit -> credit.castCreditKey }) { index, credit ->
                                 BigPictureCard(
                                     width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
                                     height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                                     scale = scale,
-                                    modifier = if (focusTarget == (shelf.key to credit.castCreditKey)) {
+                                    modifier = Modifier.mediaShelfFocus(index).then(if (focusTarget == (shelf.key to credit.castCreditKey)) {
                                         Modifier.focusRequester(restoreFocus)
                                     } else {
                                         Modifier
-                                    },
+                                    }),
                                     onClick = {
                                         openedCredit = true
                                         onItemClick(credit)

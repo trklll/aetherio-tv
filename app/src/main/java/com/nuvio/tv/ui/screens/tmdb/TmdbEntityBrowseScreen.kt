@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.tmdb
 
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaShelfFocus
 import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +48,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +55,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +70,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import com.nuvio.tv.ui.util.BlurTransformation
-import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
 import com.nuvio.tv.ui.components.verticalFocusScrollAnimation
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tmdb.TmdbEntityBrowseData
@@ -83,13 +81,11 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.ErrorState
 import com.nuvio.tv.ui.components.LoadingIndicator
-import com.nuvio.tv.ui.components.NuvioLazyRow
-import com.nuvio.tv.ui.components.contentRowTitleColor
 import com.nuvio.tv.ui.screens.detail.drawDetailVignette
 import com.nuvio.tv.ui.screens.detail.detailVignetteBrush
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.components.TvMediaRows
-import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.components.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -284,8 +280,7 @@ private fun TmdbEntityBrowseContent(
                         contentPadding = PaddingValues(
                             top = NuvioTheme.spacing.sm,
                             bottom = railsTailPadding
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(TvMediaRows.dp(18f, scale))
+                        )
                     ) {
                         itemsIndexed(
                             items = data.rails,
@@ -486,82 +481,56 @@ private fun EntityRailRow(
             }
     }
 
-    var focused by remember { mutableStateOf(false) }
-    val gutter = TvMediaRows.dp(TvMediaRows.GUTTER, scale)
-    Column(
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }
+    val cardWidth = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale)
+    TvMediaShelf(
+        title = railTitle(rail),
+        scale = scale,
+        state = rowListState,
+        cardWidth = cardWidth,
+        restoreFocus = false,
+        enableHeldScroll = !restorePending,
+        rowModifier = Modifier.focusRestorer {
+            if (restorePending) restoreFocusRequester
+            else itemFocusRequesters[rememberedFocusedIndex] ?: firstItemFocusRequester
+        }.focusGroup()
     ) {
-        Text(
-            text = railTitle(rail),
-            color = contentRowTitleColor(focused),
-            fontSize = TvMediaRows.sp(32f, scale),
-            lineHeight = TvMediaRows.sp(38f, scale),
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(horizontal = gutter).semantics { heading() }
-        )
-        CompositionLocalProvider(LocalKeepShelfFocusInsidePadding provides true) {
-            NuvioLazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRestorer {
-                        if (restorePending) {
-                            restoreFocusRequester
-                        } else {
-                            itemFocusRequesters[rememberedFocusedIndex]
-                                ?: itemFocusRequesters[0]
-                                ?: firstItemFocusRequester
-                        }
-                    }
-                    .focusGroup(),
-                state = rowListState,
-                contentPadding = PaddingValues(
-                    start = gutter,
-                    end = gutter,
-                    top = TvMediaRows.dp(19f, scale),
-                    bottom = TvMediaRows.dp(15f, scale)
-                ),
-                horizontalArrangement = Arrangement.spacedBy(TvMediaRows.dp(TvMediaRows.CARD_GAP, scale))
-            ) {
-                itemsIndexed(
-                    items = rail.items,
-                    key = { _, item -> item.id }
-                ) { itemIndex, item ->
-                    val isRestoreTarget = item.id == restoreItemId
-                    val requester = when {
-                        isRestoreTarget -> restoreFocusRequester
-                        itemIndex == 0 -> firstItemFocusRequester
-                        else -> itemFocusRequesters.getOrPut(itemIndex) { FocusRequester() }
-                    }
-                    val watched = if (rail.mediaType == TmdbEntityMediaType.TV) {
-                        item.id in watchedSeriesIds
-                    } else {
-                        item.id in watchedMovieIds
-                    }
-                    BigPictureCard(
-                        width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
-                        height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
-                        scale = scale,
-                        focusedScale = 1.04f,
-                        modifier = Modifier.focusRequester(requester),
-                        onClick = { onItemClick(item) },
-                        onContextMenu = { anchor -> onItemLongPress(item, anchor) },
-                        onFocused = {
-                            onFocusedItemIndexChanged(itemIndex)
-                            if (isRestoreTarget && restoreFocusToken > 0) {
-                                restorePending = false
-                                onRestoreFocusHandled()
-                            }
-                        }
-                    ) {
-                        BigPictureMediaArtwork(
-                            artwork = item.poster ?: item.background,
-                            title = item.name,
-                            media = item,
-                            scale = scale,
-                            watchedLabel = if (watched) stringResource(R.string.big_picture_watched) else null
-                        )
+        itemsIndexed(
+            items = rail.items,
+            key = { _, item -> item.id }
+        ) { itemIndex, item ->
+            val isRestoreTarget = item.id == restoreItemId
+            val requester = when {
+                isRestoreTarget -> restoreFocusRequester
+                itemIndex == 0 -> firstItemFocusRequester
+                else -> itemFocusRequesters.getOrPut(itemIndex) { FocusRequester() }
+            }
+            val watched = if (rail.mediaType == TmdbEntityMediaType.TV) {
+                item.id in watchedSeriesIds
+            } else {
+                item.id in watchedMovieIds
+            }
+            BigPictureCard(
+                width = cardWidth,
+                height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
+                scale = scale,
+                modifier = Modifier.mediaShelfFocus(itemIndex).focusRequester(requester),
+                onClick = { onItemClick(item) },
+                onContextMenu = { anchor -> onItemLongPress(item, anchor) },
+                onFocused = {
+                    onFocusedItemIndexChanged(itemIndex)
+                    if (isRestoreTarget && restoreFocusToken > 0) {
+                        restorePending = false
+                        onRestoreFocusHandled()
                     }
                 }
+            ) {
+                BigPictureMediaArtwork(
+                    artwork = item.poster ?: item.background,
+                    title = item.name,
+                    media = item,
+                    scale = scale,
+                    watchedLabel = if (watched) stringResource(R.string.big_picture_watched) else null
+                )
             }
         }
     }

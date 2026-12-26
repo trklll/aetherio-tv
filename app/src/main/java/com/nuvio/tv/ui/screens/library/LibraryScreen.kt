@@ -5,7 +5,7 @@ package com.nuvio.tv.ui.screens.library
 import com.nuvio.tv.ui.components.DetailEntryArtwork
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
 import com.nuvio.tv.ui.components.TvMediaRows
-import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.components.BigPictureCard
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
 
 import android.view.KeyEvent as AndroidKeyEvent

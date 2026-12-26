@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaCardFocusScale
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlinx.coroutines.delay
@@ -496,24 +498,24 @@ internal fun EpisodesRow(
         anchorPlaced = true
     }
 
-    NuvioLazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .detailRowNavigation()
-            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
-            .focusGroup(),
+    TvMediaShelf(
+        title = null,
+        scale = layout.mediaScale,
         state = lazyListState,
-        heldFocus = if (restoreEpisodeId != null) null else { index ->
+        cardWidth = layout.episodeCardWidth,
+        topPadding = layout.dp(4),
+        bottomPadding = layout.dp(8),
+        restoreFocus = false,
+        enableHeldScroll = restoreEpisodeId == null,
+        heldFocus = { index ->
             val episodeId = dedupedEpisodes.getOrNull(index)?.id
             val requester = if (descriptionFocused) episodeId?.let(descriptionFocusRequesters::get)
                 else episodeId?.let(episodeFocusRequesters::get)
             runCatching { requester?.requestFocus() == true }.getOrDefault(false)
         },
-        contentPadding = PaddingValues(
-            horizontal = layout.shelfGutter,
-            vertical = layout.dp(4)
-        ),
-        horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap)
+        rowModifier = Modifier.detailRowNavigation()
+            .onFocusChanged { onRowFocusChanged(it.hasFocus) }
+            .focusGroup()
     ) {
         itemsIndexed(
             items = dedupedEpisodes,
@@ -754,9 +756,7 @@ internal fun EpisodeCard(
             .build()
     }
 
-    val scale = androidx.compose.animation.core.animateFloatAsState(
-        if (isFocused) layout.episodeCardFocusScale else 1f, label = "detailEpisodeFocus"
-    )
+    val scale = mediaCardFocusScale(isFocused, layout.episodeCardFocusScale)
     LightweightCard(
         onClick = {
             if (longPressTriggered) {

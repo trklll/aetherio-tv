@@ -1,5 +1,10 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.components.TvMediaShelf
+import com.nuvio.tv.ui.components.mediaShelfFocus
+import com.nuvio.tv.ui.components.mediaShelfHeadingMotion
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.onFocusChanged
 import android.view.KeyEvent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.background
@@ -7,7 +12,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,8 +51,6 @@ import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.LoadingIndicator
-import com.nuvio.tv.ui.components.LocalKeepShelfFocusInsidePadding
-import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.revealAdjacentShelfItem
 import com.nuvio.tv.ui.screens.detail.BigPictureDetailLayout
 import com.nuvio.tv.ui.screens.detail.EpisodeCard
@@ -90,6 +92,7 @@ internal fun EpisodeRowOverlay(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val ids = remember(episodes) { episodes.map { it.shelfKey() } }
     val requesters = remember(ids) { ids.associateWith { FocusRequester() } }
+    var episodeRowFocused by remember { mutableStateOf(false) }
     var lastFocusedKey by remember(selectedSeason) { mutableStateOf<String?>(null) }
     var horizontalScroll by remember { mutableStateOf<Job?>(null) }
     var entryFocusAssigned by remember { mutableStateOf(false) }
@@ -134,8 +137,7 @@ internal fun EpisodeRowOverlay(
     }
 
     CompositionLocalProvider(
-        LocalBigPictureDetailLayout provides layout,
-        LocalKeepShelfFocusInsidePadding provides true
+        LocalBigPictureDetailLayout provides layout
     ) {
         Column(
             modifier.fillMaxWidth().background(
@@ -145,6 +147,7 @@ internal fun EpisodeRowOverlay(
         ) {
             Row(
                 modifier = Modifier.padding(start = inset - 16.dp * scale, end = inset)
+                    .mediaShelfHeadingMotion(layout.mediaScale, episodeRowFocused)
                     .focusRequester(headerRequester)
                     .onPreviewKeyEvent { event ->
                         val key = event.nativeKeyEvent
@@ -187,11 +190,18 @@ internal fun EpisodeRowOverlay(
                     )
                 }
             } else {
-                NuvioLazyRow(
+                TvMediaShelf(
+                    title = null,
+                    scale = layout.mediaScale,
                     state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(layout.shelfItemGap),
-                    contentPadding = PaddingValues(start = inset, end = inset, top = layout.dp(18)),
-                    modifier = Modifier.fillMaxWidth().height(rowHeight),
+                    cardWidth = layout.episodeCardWidth,
+                    startInset = inset,
+                    topPadding = layout.dp(18),
+                    bottomPadding = 0.dp,
+                    restoreFocus = false,
+                    rowModifier = Modifier.height(rowHeight)
+                        .onFocusChanged { episodeRowFocused = it.hasFocus }
+                        .focusGroup(),
                 ) {
                     itemsIndexed(episodes, key = { _, episode -> episode.shelfKey() }) { index, episode ->
                         val current = episode.season == uiState.currentSeason && episode.episode == uiState.currentEpisode
@@ -212,7 +222,7 @@ internal fun EpisodeRowOverlay(
                                 blurUnwatched = uiState.blurUnwatchedEpisodes,
                                 layout = layout,
                                 fallbackImage = uiState.backdrop,
-                                modifier = Modifier.onPreviewKeyEvent { event ->
+                                modifier = Modifier.mediaShelfFocus(index).onPreviewKeyEvent { event ->
                                     val key = event.nativeKeyEvent
                                     if (key.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                                     when (key.keyCode) {

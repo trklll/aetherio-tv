@@ -45,7 +45,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import com.nuvio.tv.ui.components.contentRowTitleColor
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -76,7 +75,8 @@ internal data class BigPictureDetailLayout(val scale: Float) {
     fun sp(cssPx: Number) = (cssPx.toFloat() * scale).sp
 
     val gutter get() = dp(32)
-    fun mediaDp(pixels: Float) = TvMediaRows.dp(pixels, scale * (1600f / 1920f))
+    val mediaScale get() = scale * (1600f / 1920f)
+    fun mediaDp(pixels: Float) = TvMediaRows.dp(pixels, mediaScale)
 
     val shelfGutter get() = mediaDp(TvMediaRows.GUTTER)
     val shelfItemGap get() = mediaDp(TvMediaRows.CARD_GAP)
@@ -413,11 +413,7 @@ private fun DetailCreditText(label: String, value: String) {
 @Composable
 internal fun DetailRowTitle(title: String, modifier: Modifier = Modifier, focused: Boolean = false) {
     val layout = currentBigPictureDetailLayout()
-    Text(
-        title, modifier = modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter),
-        style = detailTextStyle(20, 22, FontWeight.Bold),
-        color = contentRowTitleColor(focused)
-    )
+    TvMediaShelfHeading(title, layout.mediaScale, focused, modifier.fillMaxWidth().padding(horizontal = layout.shelfGutter))
 }
 
 internal fun detailVignetteBrush(size: Size): Brush = Brush.radialGradient(

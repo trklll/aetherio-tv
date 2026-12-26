@@ -244,7 +244,6 @@ internal fun BigPictureHomeContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().contextMenuScrim(optionsAnchor.takeIf { optionsKey != null })) {
-        val viewportWidth = maxWidth
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
         val heroHeight = (maxHeight * 0.05f + (95 * scale).dp) +
             minOf(maxHeight * 0.744f, (768 * scale).dp)
@@ -266,14 +265,14 @@ internal fun BigPictureHomeContent(
         }
         val bottomPadding = catalogRows.lastOrNull()?.let { last ->
             val card = shelfCardSizes.getValue(last.key)
-            val shelfBottom = bigPictureShelfBottomPadding(scale, landscape = card.width > card.height)
+            val shelfBottom = mediaShelfBottomPadding(scale, landscape = card.width > card.height)
             (maxHeight / 2 - shelfBottom - card.height / 2).coerceAtLeast(0.dp)
         } ?: (maxHeight / 2)
         fun shelfAnchor(item: LazyListItemInfo): Int {
             val key = item.key as? String ?: return 0
             val card = if (key == PLATFORMS_KEY) platformCardSize else shelfCardSizes[key]
             if (card == null) return 0
-            val bottom = bigPictureShelfBottomPadding(scale, landscape = card.width > card.height)
+            val bottom = mediaShelfBottomPadding(scale, landscape = card.width > card.height)
             return with(density) {
                 // Center the card itself; the heading and the spacing below it are asymmetric.
                 viewportCenter - item.size + bottom.roundToPx() + card.height.roundToPx() / 2
@@ -497,7 +496,6 @@ internal fun BigPictureHomeContent(
                         val horizontal = cardSize.width > cardSize.height
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
                         val rowState = rememberLazyListState()
-                        val cardFocus = remember(row.key) { mutableMapOf<String, FocusRequester>() }
                         val allKey = "${row.key}_all"
                         val cardCoordinates = remember(row.key) { mutableMapOf<String, LayoutCoordinates>() }
                         fun cardFrame(key: String): Rect? =
@@ -528,23 +526,19 @@ internal fun BigPictureHomeContent(
                         }
                         val (width, height) = cardSize
                         val shelfTitle = remember(row.title) { normalizeBigPictureShelfTitle(row.title) }
-                        BigPictureShelf(
+                        TvMediaShelf(
                             shelfTitle, scale, state = rowState, preserveLandscapeGeometry = horizontal,
-                            landscapeGap = if (chronological) 33.6f else 21.6f,
+                            landscapeGap = if (chronological) TvMediaRows.CHRONOLOGICAL_CARD_GAP else TvMediaRows.WIDE_CARD_GAP,
                             horizontalBringIntoViewSpec = horizontalBringIntoView,
-                            homeGrid = HomeShelfGrid(viewportWidth, cardSize),
-                            heldFocus = { index ->
-                                val key = cards.getOrNull(index)?.key ?: allKey
-                                runCatching { cardFocus[key]?.requestFocus() == true }.getOrDefault(false)
-                            }
+                            cardWidth = width,
+                            restoreFocus = false
                         ) {
                             itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
                                 val payload = card.payload
                                 val meta = card.metaPreview
                                 val watching = (payload as? ModernPayload.ContinueWatching)?.item
                                 val subtitle = card.subtitle.takeIf { chronological && !continueWatchingRow }
-                                val heldRequester = remember(card.key) { cardFocus.getOrPut(card.key) { FocusRequester() } }
-                                val focus = Modifier.focusRequester(heldRequester)
+                                val focus = Modifier.mediaShelfFocus(index)
                                     .then(if (restoreKey == card.key) Modifier.focusRequester(restoreFocus) else Modifier)
                                 val artwork = if (watching != null) {
                                     continueWatchingImageModel(
@@ -562,10 +556,7 @@ internal fun BigPictureHomeContent(
                                     card.heroPreview.backdrop ?: artwork
                                 } else null
                                 DisposableEffect(cardCoordinates, card.key) {
-                                    onDispose {
-                                        cardCoordinates.remove(card.key)
-                                        cardFocus.remove(card.key, heldRequester)
-                                    }
+                                    onDispose { cardCoordinates.remove(card.key) }
                                 }
                                 Box {
                                     BigPictureCard(
@@ -576,13 +567,8 @@ internal fun BigPictureHomeContent(
                                                 shelfNavigation.updateReturnFrame(row.key, card.key, coordinates.boundsInWindow())
                                             }
                                         },
-                                        cornerRadius = when {
-                                            chronological -> (21.6f * scale).dp
-                                            horizontal -> (14.4f * scale).dp
-                                            else -> TvMediaRows.dp(TvMediaRows.CARD_RADIUS, scale)
-                                        },
-                                        focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
-                                        stableFocusBounds = true,
+                                        cornerRadius = if (chronological) TvMediaRows.dp(TvMediaRows.FEATURED_CARD_RADIUS, scale)
+                                        else TvMediaRows.cardRadius(scale, wide = horizontal),
                                         keepFocusAppearance = optionsKey == card.key,
                                         prefetchArtwork = prefetchArtwork,
                                         onFocusSettled = if (!chronological && payload is ModernPayload.Catalog && meta != null) {
@@ -736,12 +722,9 @@ internal fun BigPictureHomeContent(
                             }
                             if (row.hasMore && catalogId != null && addonId != null && type != null) {
                                 item(allKey) {
-                                    val heldRequester = remember { cardFocus.getOrPut(allKey) { FocusRequester() } }
                                     BigPictureCard(
                                         width, height, scale,
-                                        focusedScale = if (horizontal) 1.045f else TvMediaRows.POSTER_FOCUS_SCALE,
-                                        stableFocusBounds = true,
-                                        modifier = Modifier.focusRequester(heldRequester)
+                                        modifier = Modifier.mediaShelfFocus(cards.size)
                                             .then(if (restoreKey == allKey) Modifier.focusRequester(restoreFocus) else Modifier),
                                         onClick = { onNavigateToCatalogSeeAll(catalogId, addonId, type) },
                                         onFocused = { recordFocus(row.key, allKey) }
@@ -757,17 +740,13 @@ internal fun BigPictureHomeContent(
                 personalRows.forEach { addShelf(it) }
                 if (!uiState.kidsProfileEnabled) {
                     item(PLATFORMS_KEY) {
-                        val platformFocus = remember { StreamingPlatform.entries.map { FocusRequester() } }
-                        BigPictureShelf(
+                        TvMediaShelf(
                             stringResource(R.string.big_picture_explore_platforms),
                             scale,
-                            headingAlwaysBright = true,
                             preserveLandscapeGeometry = true,
                             horizontalBringIntoViewSpec = horizontalBringIntoView,
-                            homeGrid = HomeShelfGrid(viewportWidth, platformCardSize),
-                            heldFocus = { index ->
-                                runCatching { platformFocus.getOrNull(index)?.requestFocus() == true }.getOrDefault(false)
-                            }
+                            cardWidth = platformCardSize.width,
+                            restoreFocus = false
                         ) {
                             items(StreamingPlatform.entries, key = { it.id }) { platform ->
                                 val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
@@ -775,15 +754,13 @@ internal fun BigPictureHomeContent(
                                     platformCardSize.width,
                                     platformCardSize.height,
                                     scale,
-                                    modifier = Modifier.focusRequester(platformFocus[platform.ordinal]).then(when {
+                                    modifier = Modifier.mediaShelfFocus(platform.ordinal).then(when {
                                         restoreKey == key -> Modifier.focusRequester(restoreFocus)
                                         platform == StreamingPlatform.NETFLIX && hero == null -> Modifier.focusRequester(defaultFocus)
                                         else -> Modifier
                                     }),
                                     accent = Color(platform.accent),
-                                    cornerRadius = (21.6f * scale).dp,
-                                    focusedScale = 1.045f,
-                                    stableFocusBounds = true,
+                                    cornerRadius = TvMediaRows.dp(TvMediaRows.FEATURED_CARD_RADIUS, scale),
                                     onClick = { onOpenPlatform(platform) },
                                     onFocused = { recordFocus(PLATFORMS_KEY, key) }
                                 ) {

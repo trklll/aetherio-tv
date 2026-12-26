@@ -78,12 +78,12 @@ import com.nuvio.tv.ui.navigation.LocalHomeShelfNavigation
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.components.NuvioLazyRow
 import com.nuvio.tv.ui.components.TvMediaRows
-import com.nuvio.tv.ui.screens.home.BIG_PICTURE_GUTTER
-import com.nuvio.tv.ui.screens.home.BigPictureCard
+import com.nuvio.tv.ui.components.BIG_PICTURE_GUTTER
+import com.nuvio.tv.ui.components.BigPictureCard
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.screens.home.BigPictureMediaArtwork
-import com.nuvio.tv.ui.screens.home.BigPictureShelf
+import com.nuvio.tv.ui.components.TvMediaShelf
 
 @Composable
 internal fun StreamingPlatformScreen(
@@ -158,8 +158,7 @@ internal fun StreamingPlatformScreen(
                                 scale = scale,
                                 onOpenTitle = onOpenTitle,
                                 onTitleOptions = onTitleOptions,
-                                focusModifier = { index, movie -> focusModifier(if (index == 0) "genres" else movie.id) },
-                                headingAlwaysBright = true
+                                focusModifier = { index, movie -> focusModifier(if (index == 0) "genres" else movie.id) }
                             )
                         }
                     }
@@ -345,7 +344,6 @@ private fun PlatformTitleShelf(
     onOpenTitle: (MetaPreview) -> Unit,
     onTitleOptions: (MetaPreview, Rect?) -> Unit,
     focusModifier: (Int, MetaPreview) -> Modifier,
-    headingAlwaysBright: Boolean = false,
     ranked: Boolean = false,
     onFocused: (Int) -> Unit = {}
 ) {
@@ -364,19 +362,21 @@ private fun PlatformTitleShelf(
         }
     }
 
-    BigPictureShelf(title, scale, state = state, headingAlwaysBright = headingAlwaysBright) {
+    val cardWidth = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale)
+    TvMediaShelf(title, scale, state = state, cardWidth = cardWidth) {
         itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
             PrefetchDetailArtwork(item.backdropUrl ?: item.poster, focusedId == item.id)
             BigPictureCard(
-                width = TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale),
+                width = cardWidth,
                 height = TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale),
                 scale = scale,
-                modifier = (if (returned?.cardKey == item.id) Modifier.focusRequester(returnFocus)
-                    else focusModifier(index, item)).onGloballyPositioned {
-                    val frame = it.boundsInWindow()
-                    cardFrames[item.id] = frame
-                    navigation?.updateReturnFrame(rowKey, item.id, frame)
-                },
+                modifier = Modifier.mediaShelfFocus(index)
+                    .then(if (returned?.cardKey == item.id) Modifier.focusRequester(returnFocus) else focusModifier(index, item))
+                    .onGloballyPositioned {
+                        val frame = it.boundsInWindow()
+                        cardFrames[item.id] = frame
+                        navigation?.updateReturnFrame(rowKey, item.id, frame)
+                    },
                 onClick = {
                     if (navigation == null) {
                         onOpenTitle(item)
@@ -415,19 +415,20 @@ private fun BigPictureSagaShelf(
     onOpen: (Int) -> Unit
 ) {
     var sagaContext by remember { mutableStateOf<SagaContext?>(null) }
-    BigPictureShelf(
+    val cardWidth = (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp
+    TvMediaShelf(
         stringResource(R.string.platform_sagas),
         scale,
-        headingAlwaysBright = true,
+        preserveLandscapeGeometry = true,
+        cardWidth = cardWidth,
         subtitle = stringResource(R.string.platform_sagas_description)
     ) {
-        items(sagas, key = { it.id }) { saga ->
+        itemsIndexed(sagas, key = { _, saga -> saga.id }) { index, saga ->
             BigPictureCard(
-                (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
+                cardWidth,
                 (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
                 scale,
-                focusedScale = 1.045f,
-                modifier = focusModifier("saga:${saga.id}"),
+                modifier = Modifier.mediaShelfFocus(index).then(focusModifier("saga:${saga.id}")),
                 onClick = { onOpen(saga.id) },
                 onContextMenu = { anchor -> sagaContext = SagaContext(saga.id, anchor) }
             ) {
