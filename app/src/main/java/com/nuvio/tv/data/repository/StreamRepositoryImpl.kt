@@ -75,10 +75,13 @@ class StreamRepositoryImpl @Inject constructor(
     private val localDebridAvailabilityService: LocalDebridAvailabilityService,
     private val serverStreams: ServerStreams,
     private val providerHubDirectory: ProviderHubAddonDirectory,
+    private val providerHubScriptCache: ProviderHubScriptCache,
     private val metaRepository: MetaRepository
 ) : StreamRepository {
     private val streamSearchSessions = StreamSearchSessionCache()
-    private val providerHubScripts = ProviderHubScripts(providerHubApi, context, tmdbService, pluginManager)
+    private val providerHubScripts = ProviderHubScripts(
+        providerHubApi, context, tmdbService, pluginManager, providerHubScriptCache
+    )
     private val localPluginSearchPaused = MutableStateFlow(false)
 
     override fun setLocalPluginSearchPaused(paused: Boolean) {

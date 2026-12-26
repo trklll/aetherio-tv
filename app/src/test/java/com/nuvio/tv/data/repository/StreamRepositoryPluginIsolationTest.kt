@@ -29,6 +29,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -371,6 +373,12 @@ class StreamRepositoryPluginIsolationTest {
                 debridSettingsDataStore = debridSettingsDataStore,
                 tmdbService = tmdbService,
                 providerHubDirectory = ProviderHubAddonDirectory(providerHubApi, mockk<Context>(relaxed = true)),
+                providerHubScriptCache = ProviderHubScriptCache(
+                    File(
+                        System.getProperty("java.io.tmpdir"),
+                        "aetherio-stream-test-${UUID.randomUUID()}"
+                    )
+                ),
                 metaRepository = mockk(relaxed = true),
                 debridStreamPresentation = presentation,
                 localDebridAvailabilityService = availability,
