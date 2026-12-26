@@ -1,5 +1,8 @@
 package com.nuvio.tv.core.tmdb
 
+import com.nuvio.tv.core.poster.SharedSpatialPosters
+import com.nuvio.tv.core.poster.withCustomPosterUrl
+import com.nuvio.tv.data.remote.api.TmdbDiscoverResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +62,25 @@ class HomeTmdbCatalogRepositoryTest {
         assertTrue(rows.all { it.params.withGenres == "16" && it.params.withOriginalLanguage == "ja" })
         assertEquals("mal.airing_anime", rows.first().id)
         assertEquals("jikan.best_anime_2010s", rows.last().id)
+    }
+
+    @Test
+    fun `anime posters use the TMDB movie or series namespace without changing navigation type`() {
+        val rows = HomeTmdbCatalogRepository.ANIME_RAILS
+        val seriesRow = rows.first()
+        val movieRow = rows.single { it.id == "jikan.top_movies" }
+        val pattern = SharedSpatialPosters.DEFAULT_POSTER_PATTERN
+        val series = checkNotNull(TmdbDiscoverResult(13916, name = "Death Note", posterPath = "/original.jpg")
+            .toTmdbPreview(seriesRow.itemType))
+        val movie = checkNotNull(TmdbDiscoverResult(129, title = "Spirited Away").toTmdbPreview(movieRow.itemType))
+
+        val seriesPoster = series.withCustomPosterUrl(pattern, seriesRow.tmdbPosterType)
+        val moviePoster = movie.withCustomPosterUrl(pattern, movieRow.tmdbPosterType)
+
+        assertTrue(seriesPoster.poster.orEmpty().contains("/api/poster/series/13916?"))
+        assertTrue(moviePoster.poster.orEmpty().contains("/api/poster/movie/129?"))
+        assertEquals("anime", seriesPoster.apiType)
+        assertEquals(series.poster, seriesPoster.rawPosterUrl)
     }
 
     @Test

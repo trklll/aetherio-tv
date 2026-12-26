@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.poster
 
 import java.util.concurrent.ConcurrentHashMap
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Resolves custom poster URL patterns by replacing placeholders with actual content IDs.
@@ -75,17 +76,22 @@ object CustomPosterUrlResolver {
         shape: String = "poster"
     ): String? {
         if (pattern.isBlank()) return null
-        if (SharedSpatialPosters.ownsPattern(pattern) &&
+        val sharedSpatialPosters = SharedSpatialPosters.ownsPattern(pattern)
+        if (sharedSpatialPosters &&
             (!SharedSpatialPosters.canUseContentId(ids.id) || (type != "movie" && type != "series" && type != "tv"))
         ) return null
         val prepared = preparedFor(pattern)
         if (prepared.tokens.isEmpty()) return null
 
-        return if (prepared.rpdb) {
+        val url = if (prepared.rpdb) {
             resolveRpdbWithFallback(prepared.decoded, prepared.tokens, ids, type, shape)
         } else {
             fill(prepared.decoded, prepared.tokens, ids, type, shape)
         }
+        if (!sharedSpatialPosters || url == null) return url
+
+        // Aetherio renders its own ranking where needed, independently of the artwork.
+        return url.toHttpUrlOrNull()?.newBuilder()?.setQueryParameter("ranking", "0")?.build()?.toString()
     }
 
     /**

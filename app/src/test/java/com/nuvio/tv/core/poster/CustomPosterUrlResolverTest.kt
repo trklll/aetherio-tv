@@ -17,8 +17,19 @@ class CustomPosterUrlResolverTest {
         val tmdb = CustomPosterUrlResolver.extractIds("tmdb:1396")
         assertNull(CustomPosterUrlResolver.resolve(pattern, tmdb, "anime"))
         assertEquals(
-            "${SharedSpatialPosters.BASE_URL}/api/poster/series/1396?lang=es&region=MX&by=0&br=0",
+            "${SharedSpatialPosters.BASE_URL}/api/poster/series/1396?lang=es&region=MX&by=0&br=0&ranking=0",
             CustomPosterUrlResolver.resolve(pattern, tmdb, "series")
+        )
+    }
+
+    @Test
+    fun sharedSpatialPostersDisablesRankingEvenInCustomPatterns() {
+        val endpoint = "${SharedSpatialPosters.BASE_URL}/api/poster"
+        val ids = CustomPosterUrlResolver.extractIds("tmdb:13916")
+
+        assertEquals(
+            "$endpoint/series/13916?lang=es&ranking=0",
+            CustomPosterUrlResolver.resolve("$endpoint/{type}/{tmdb_id}?ranking=1&lang=es&ranking=2", ids, "series")
         )
     }
 

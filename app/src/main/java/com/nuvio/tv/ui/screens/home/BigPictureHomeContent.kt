@@ -603,7 +603,7 @@ internal fun BigPictureHomeContent(
                                                 continueWatchingImageModel(
                                                     it, useEpisodeThumbnails = false, allowPosterFallback = false
                                                 )
-                                            }
+                                            } ?: meta?.rawPosterUrl?.takeIf { artwork == card.imageUrl }
                                         )
                                     }
                                     fun closeMenu() {

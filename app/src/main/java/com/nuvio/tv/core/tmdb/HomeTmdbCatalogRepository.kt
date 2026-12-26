@@ -6,7 +6,7 @@ import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.poster.CustomPosterScreen
 import com.nuvio.tv.core.poster.SharedSpatialPosters
 import com.nuvio.tv.core.poster.patternForScreen
-import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.core.poster.withCustomPosterUrl
 import com.nuvio.tv.core.profile.KidsContentRatingPolicy
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.remote.api.TmdbApi
@@ -82,7 +82,10 @@ internal data class HomeTmdbRailDefinition(
     val excludeChinese: Boolean = false,
     val excludeJapaneseAnime: Boolean = false,
     val itemType: String = type
-)
+) {
+    // TMDB's movie and TV IDs live in separate namespaces; "anime" is a UI category.
+    val tmdbPosterType: String get() = if (itemType == "movie") "movie" else "series"
+}
 
 @Singleton
 class HomeTmdbCatalogRepository @Inject constructor(
@@ -155,10 +158,11 @@ class HomeTmdbCatalogRepository @Inject constructor(
             val safeCandidates = if (!kidsOnly) candidates else {
                 kidsContentGate.filterPreviews(candidates)
             }
-            val artworkPattern = posterPattern.takeUnless {
-                definition.type == "anime" && SharedSpatialPosters.ownsPattern(it)
-            }.orEmpty()
-            val items = safeCandidates.take(HOME_ROW_LIMIT).withCustomPosterUrls(artworkPattern)
+            val sharedPosters = SharedSpatialPosters.ownsPattern(posterPattern)
+            val items = safeCandidates.take(HOME_ROW_LIMIT).map { item ->
+                val posterType = if (sharedPosters) definition.tmdbPosterType else item.apiType
+                item.withCustomPosterUrl(posterPattern, posterType)
+            }
             if (items.isNotEmpty() || kidsOnly) {
                 return CatalogRow(
                     addonId = STARTER_ADDON_ID,
@@ -199,18 +203,18 @@ class HomeTmdbCatalogRepository @Inject constructor(
         val apiKey = BuildConfig.TMDB_API_KEY
         val page = 1
         return when (definition.endpoint) {
-            HomeTmdbEndpoint.POPULAR -> if (definition.itemType == "movie") {
+            HomeTmdbEndpoint.POPULAR -> if (definition.tmdbPosterType == "movie") {
                 tmdbApi.getPopularMovies(apiKey, language, page)
             } else {
                 tmdbApi.getPopularTv(apiKey, language, page)
             }
             HomeTmdbEndpoint.TRENDING -> tmdbApi.getTrendingDay(
-                mediaType = if (definition.itemType == "movie") "movie" else "tv",
+                mediaType = if (definition.tmdbPosterType == "movie") "movie" else "tv",
                 apiKey = apiKey,
                 language = language,
                 page = page
             )
-            HomeTmdbEndpoint.DISCOVER -> if (definition.itemType == "movie") {
+            HomeTmdbEndpoint.DISCOVER -> if (definition.tmdbPosterType == "movie") {
                 tmdbApi.discoverMovies(
                     apiKey = apiKey,
                     language = language,

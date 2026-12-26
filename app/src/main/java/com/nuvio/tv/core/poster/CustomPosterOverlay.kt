@@ -19,12 +19,12 @@ import com.nuvio.tv.ui.screens.home.contentType
  * When the pattern contains `{shape}`, the landscape poster is also resolved.
  */
 fun MetaPreview.withCustomPosterUrl(
-    pattern: String
+    pattern: String,
+    posterType: String = apiType
 ): MetaPreview {
     if (pattern.isBlank()) return this
 
     val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
-    val type = this.type.toApiString(rawType)
     if (SharedSpatialPosters.ownsPattern(pattern) &&
         SharedSpatialPosters.isAnimeSource(sourceAddonBaseUrl)
     ) return this
@@ -36,7 +36,7 @@ fun MetaPreview.withCustomPosterUrl(
     val resolvedPoster = CustomPosterUrlResolver.resolve(
         pattern = pattern,
         ids = ids,
-        type = type,
+        type = posterType,
         shape = if (supportsShape) posterShape.toShapeParam() else "poster"
     )
 
@@ -44,7 +44,7 @@ fun MetaPreview.withCustomPosterUrl(
         CustomPosterUrlResolver.resolve(
             pattern = pattern,
             ids = ids,
-            type = type,
+            type = posterType,
             shape = "landscape"
         )
     } else null
