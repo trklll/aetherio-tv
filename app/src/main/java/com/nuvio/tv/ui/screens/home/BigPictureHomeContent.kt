@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -90,13 +91,14 @@ import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.WatchedMarker
-import com.nuvio.tv.ui.components.animateContentRowTo
+import com.nuvio.tv.ui.components.ShelfFocusScrollSpec
+import com.nuvio.tv.ui.components.followShelfFocus
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
 import com.nuvio.tv.ui.components.formatRemainingTime
-import com.nuvio.tv.ui.components.shelfFocusScrollAnimation
+import com.nuvio.tv.ui.components.trackShelfRepeat
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.navigation.HomeShelfCard
 import com.nuvio.tv.ui.navigation.HomeShelfSelection
@@ -386,19 +388,23 @@ internal fun BigPictureHomeContent(
             restoreKey = target?.key ?: PLATFORMS_KEY
             removedWatchingCard = null
         }
-        LaunchedEffect(rowToAlign, rowOrder) {
+        val verticalScroll = remember { ShelfFocusScrollSpec() }
+        val distanceToFocusedRow by rememberUpdatedState {
             val index = rowOrder.indexOf(rowToAlign)
-            if (index >= 0) {
-                if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-                    // Rapid key repeats can move focus beyond the current layout window.
-                    list.scrollToItem(index)
-                }
-                val row = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                list.animateContentRowTo(
-                    index,
-                    topOffsetPx = row?.let(::shelfAnchor) ?: 0,
-                    animationSpec = shelfFocusScrollAnimation
-                )
+            val info = list.layoutInfo
+            val visible = info.visibleItemsInfo
+            val row = visible.firstOrNull { it.index == index }
+            when {
+                index < 0 || visible.isEmpty() -> null
+                row != null -> (row.offset - shelfAnchor(row)).toFloat()
+                // Bring the focused item into the layout window without jumping the viewport.
+                index < visible.first().index -> -viewportCenter.toFloat()
+                else -> viewportCenter.toFloat()
+            }
+        }
+        LaunchedEffect(rowToAlign != null, list, verticalScroll) {
+            if (rowToAlign != null) {
+                list.followShelfFocus(verticalScroll) { distanceToFocusedRow() }
                 rowToAlign = null
             }
         }
@@ -408,6 +414,7 @@ internal fun BigPictureHomeContent(
         CompositionLocalProvider(LocalBringIntoViewSpec provides KeepHomeHeroAtTop) {
             LazyColumn(
                 Modifier.fillMaxSize()
+                    .trackShelfRepeat(verticalScroll, horizontal = false)
                     .then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier),
                 state = list,
                 contentPadding = PaddingValues(bottom = bottomPadding)

@@ -21,14 +21,18 @@ class NuvioScrollMotionTest {
     @Test
     fun `only repeating a horizontal key speeds up the focus scroll`() {
         var now = 1000L
-        val spec = ShelfHorizontalScrollSpec { now }
+        val spec = ShelfFocusScrollSpec { now }
         val frame = 80_000_000L
         spec.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT, isRepeat = false, eventTime = now)
         val tap = spec.getValueFromNanos(frame, 300f, 0f, 0f)
 
         spec.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT, isRepeat = true, eventTime = now)
+        assertEquals(tap, spec.getValueFromNanos(frame, 300f, 0f, 0f), 0.01f)
+        now += 120L
+        val accelerating = spec.getValueFromNanos(frame, 300f, 0f, 0f)
+        now += 120L
         val held = spec.getValueFromNanos(frame, 300f, 0f, 0f)
-        assertTrue(held < tap)
+        assertTrue(held < accelerating && accelerating < tap)
         spec.onKeyUp(KeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals(held, spec.getValueFromNanos(frame, 300f, 0f, 0f), 0.01f)
         spec.onKeyUp(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -41,7 +45,7 @@ class NuvioScrollMotionTest {
 
     @Test
     fun `release preserves incoming speed and does not cross the focus slot`() {
-        val spec = ShelfHorizontalScrollSpec { 1000L }
+        val spec = ShelfFocusScrollSpec { 1000L }
         spec.onKeyDown(KeyEvent.KEYCODE_DPAD_LEFT, isRepeat = true, eventTime = 1000L)
         spec.onKeyUp(KeyEvent.KEYCODE_DPAD_LEFT)
 

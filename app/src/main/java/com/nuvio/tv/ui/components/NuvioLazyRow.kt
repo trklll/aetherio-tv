@@ -1,6 +1,5 @@
 package com.nuvio.tv.ui.components
 
-import android.view.KeyEvent
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -19,7 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
@@ -71,7 +69,7 @@ internal fun NuvioLazyRow(
         contentPadding.calculateLeftPadding(direction).toPx() to
             contentPadding.calculateRightPadding(direction).toPx()
     }
-    val horizontalScroll = remember { ShelfHorizontalScrollSpec() }
+    val horizontalScroll = remember { ShelfFocusScrollSpec() }
     val rowSpec = remember(parentSpec, keepInsets, leftInset, rightInset, horizontalScroll) {
         object : BringIntoViewSpec by parentSpec {
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -93,16 +91,7 @@ internal fun NuvioLazyRow(
 
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
         LazyRow(
-            modifier = modifier.onPreviewKeyEvent { event ->
-                val key = event.nativeKeyEvent
-                if (key.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    when (key.action) {
-                        KeyEvent.ACTION_DOWN -> horizontalScroll.onKeyDown(key.keyCode, key.repeatCount > 0, key.eventTime)
-                        KeyEvent.ACTION_UP -> horizontalScroll.onKeyUp(key.keyCode)
-                    }
-                }
-                false
-            },
+            modifier = modifier.trackShelfRepeat(horizontalScroll, horizontal = true),
             state = state,
             contentPadding = contentPadding,
             horizontalArrangement = horizontalArrangement,

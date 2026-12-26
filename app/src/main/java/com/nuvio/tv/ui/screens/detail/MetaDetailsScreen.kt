@@ -2599,6 +2599,7 @@ private fun MetaDetailsContent(
                 .dpadVerticalFastScroll(
                     scrollableState = listState,
                     throttleHorizontalRepeats = false,
+                    accelerationMs = 240,
                     onFastScrollingChanged = { active ->
                         if (active) {
                             detailRowMoveJob?.cancel()
