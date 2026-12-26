@@ -16,9 +16,19 @@ class MediaShelfHeadingGeometryTest {
     }
 
     @Test
+    fun `header lift clears the expanded poster by the exact overlap`() {
+        assertEquals(
+            7.5f,
+            mediaShelfPosterHeadingLift(heading, posterDirectlyBelow, focusedScale = 1.1f),
+            0.01f
+        )
+    }
+
+    @Test
     fun `header does not lift for a poster that is horizontally separate`() {
         val posterBesideHeading = Rect(left = 300f, top = 150f, right = 560f, bottom = 540f)
 
         assertFalse(mediaShelfPosterOverlapsHeading(heading, posterBesideHeading, focusedScale = 1.1f))
+        assertEquals(0f, mediaShelfPosterHeadingLift(heading, posterBesideHeading, focusedScale = 1.1f), 0f)
     }
 }

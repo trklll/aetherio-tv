@@ -33,6 +33,7 @@ import com.nuvio.tv.data.remote.api.TmdbSeasonSummary
 import com.nuvio.tv.data.remote.api.TmdbTvContentRatingsResponse
 import com.nuvio.tv.data.remote.api.TmdbTvContentRatingItem
 import com.nuvio.tv.data.remote.api.TmdbVideosResponse
+import com.nuvio.tv.data.remote.api.TmdbVideoResult
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.PosterShape
 import io.mockk.coEvery
@@ -243,6 +244,47 @@ class TmdbMetadataServiceTest {
         assertNotNull(enrichment)
         assertEquals(55, enrichment?.productionCompanies?.firstOrNull()?.tmdbId)
         assertEquals(77, enrichment?.networks?.firstOrNull()?.tmdbId)
+    }
+
+    @Test
+    fun `fetchEnrichment falls back to English trailer when localized videos are not playable on YouTube`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getTvDetails(30, any(), any()) } returns Response.success(
+            TmdbDetailsResponse(id = 30, name = "Anime series", originalLanguage = "ja")
+        )
+        coEvery { api.getTvAggregateCredits(30, any(), any()) } returns Response.success(TmdbAggregateCreditsResponse())
+        coEvery { api.getTvImages(30, any(), any()) } returns Response.success(TmdbImagesResponse())
+        coEvery { api.getTvContentRatings(30, any()) } returns Response.success(TmdbTvContentRatingsResponse())
+        coEvery { api.getTvVideos(30, any(), "es-MX") } returns Response.success(
+            TmdbVideosResponse(
+                id = 30,
+                results = listOf(TmdbVideoResult(key = "vimeo-key", site = "Vimeo", type = "Trailer"))
+            )
+        )
+        coEvery { api.getTvVideos(30, any(), "en-US") } returns Response.success(
+            TmdbVideosResponse(
+                id = 30,
+                results = listOf(
+                    TmdbVideoResult(
+                        key = "animes00001",
+                        site = "YouTube",
+                        type = "Trailer",
+                        official = true,
+                        iso6391 = "en"
+                    )
+                )
+            )
+        )
+
+        val enrichment = TmdbMetadataService(api).fetchEnrichment(
+            tmdbId = "30",
+            contentType = ContentType.SERIES,
+            language = "es-MX"
+        )
+
+        assertEquals(listOf("animes00001"), enrichment?.trailers?.map { it.ytId })
+        coVerify(exactly = 1) { api.getTvVideos(30, any(), "es-MX") }
+        coVerify(exactly = 1) { api.getTvVideos(30, any(), "en-US") }
     }
 
     @Test

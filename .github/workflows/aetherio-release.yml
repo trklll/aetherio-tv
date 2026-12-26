@@ -63,6 +63,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Run full-debug unit tests
+        run: ./gradlew :app:testFullDebugUnitTest --stacktrace
+
       - name: Decode signing keystore
         env:
           AETHERIO_RELEASE_KEYSTORE_BASE64: ${{ secrets.AETHERIO_RELEASE_KEYSTORE_BASE64 }}
