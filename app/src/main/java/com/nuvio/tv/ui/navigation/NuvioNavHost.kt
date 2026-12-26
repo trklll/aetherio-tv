@@ -14,10 +14,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.nuvio.tv.R
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -474,6 +476,7 @@ private fun PlaybackNavGraph(
             LaunchedEffect(lifecycleState, expanded) {
                 if (expanded || lifecycleState == Lifecycle.State.RESUMED) mounted = true
             }
+            val outgoing = shelf != null && shelf.focusedIndex != shelfIndex
 
             fun backFromShelf(active: HomeShelfSession) {
                 if (navController.currentBackStackEntry != backStackEntry) return
@@ -488,6 +491,7 @@ private fun PlaybackNavGraph(
                         heroBackdropUrl = heroBackdropUrl,
                         fromHomeShelf = shelf != null,
                         shelfBrowsing = shelf != null && !expanded,
+                        shelfEntryOutgoing = outgoing,
                         preparedShelfBackdrop = preparedBackdrop,
                         shelfEntryCovered = homeShelfNavigation.handoff?.let {
                             it.opening && it.session === shelf
@@ -613,11 +617,14 @@ private fun PlaybackNavGraph(
             if (shelf == null) {
                 detail(null)
             } else {
-                val outgoing = navController.currentBackStackEntryAsState().value?.let {
-                    it.shelfSessionId == shelf.id && it.id != backStackEntry.id
-                } == true
-                val showDetail = mounted && !outgoing
-                val entryBackdrop = remember(showDetail) { shelf.backdrops[shelfIndex].takeIf { showDetail } }
+                // Finish the dissolve on the same frame as the slide that replaces this page with a neighbor.
+                val exitProgress = transition.animateFloat(
+                    transitionSpec = { tween(stepMillis, easing = shelfMotionEasing) },
+                    label = "Shelf detail to neighbor"
+                ) { state ->
+                    if (outgoing && state == EnterExitState.PostExit) 1f else 0f
+                }
+                val entryBackdrop = remember(mounted) { shelf.backdrops[shelfIndex].takeIf { mounted } }
                 var pendingStep by remember { mutableIntStateOf(0) }
                 LaunchedEffect(pendingStep, lifecycleState, expanded) {
                     if (pendingStep != 0 && !expanded && lifecycleState == Lifecycle.State.RESUMED &&
@@ -634,21 +641,23 @@ private fun PlaybackNavGraph(
                         }
                     }
                 }
-                androidx.activity.compose.BackHandler(enabled = !showDetail && !outgoing) { backFromShelf(shelf) }
+                androidx.activity.compose.BackHandler(enabled = !mounted && !outgoing) { backFromShelf(shelf) }
                 HomeShelfPage(
                     session = shelf,
                     index = shelfIndex,
                     expanded = expanded,
                     entryBackdrop = entryBackdrop,
-                    showLiveDetail = showDetail,
+                    showLiveDetail = mounted,
+                    outgoing = outgoing,
+                    exitProgress = exitProgress,
                     visibleNeighborSide = when {
                         outgoing -> -shelf.stepDirection
-                        lifecycleState != Lifecycle.State.RESUMED -> shelf.stepDirection
+                        transition.currentState != EnterExitState.Visible -> shelf.stepDirection
                         else -> 0
                     },
                     onExpand = { expanded = true },
                     onStep = { step -> pendingStep = step },
-                    content = { if (showDetail) detail(entryBackdrop) }
+                    content = { if (mounted) detail(entryBackdrop) }
                 )
             }
         }

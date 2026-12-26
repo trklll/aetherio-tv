@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,6 +69,7 @@ import kotlin.math.roundToInt
 private const val PAGE_GUTTER = 0.0625f
 private const val PAGE_TOP = 0.035f
 private const val PAGE_GAP = 0.02f
+private const val NEIGHBOR_ALPHA = 0.65f
 internal const val SHELF_PAGE_STRIDE = 1f - 2f * PAGE_GUTTER + PAGE_GAP
 internal const val SHELF_STEP_MS = 460
 internal val shelfMotionEasing = CubicBezierEasing(0.16f, 0.67f, 0.26f, 1f)
@@ -297,7 +299,7 @@ private fun ShelfNeighbors(
                 val offset = width * side * (SHELF_PAGE_STRIDE + (1f - reveal + expansion()) * PAGE_GUTTER)
                 panelFrame(width, height).translate(offset, 0f)
             }.graphicsLayer {
-                alpha = 0.65f * progress() * (1f - expansion())
+                alpha = NEIGHBOR_ALPHA * progress() * (1f - expansion())
             }.clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(tint) }
         ) {
             ShelfArtwork(backdrop, Modifier.fillMaxSize())
@@ -372,6 +374,8 @@ internal fun HomeShelfPage(
     visibleNeighborSide: Int,
     entryBackdrop: ShelfBackdrop?,
     showLiveDetail: Boolean,
+    outgoing: Boolean,
+    exitProgress: State<Float>,
     onExpand: () -> Unit,
     onStep: (Int) -> Unit,
     content: @Composable () -> Unit
@@ -400,6 +404,7 @@ internal fun HomeShelfPage(
             .graphicsLayer {
                 clip = expansion.value < 1f
                 shape = RoundedCornerShape(14.dp * (1f - expansion.value))
+                alpha = 1f - (1f - NEIGHBOR_ALPHA) * exitProgress.value
             }.drawBehind { drawRect(tint) }
         ) {
             val underlay = if (!showLiveDetail) backdrop else entryBackdrop?.takeIf { it.url == backdrop?.url }
@@ -407,9 +412,19 @@ internal fun HomeShelfPage(
             Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})) {
                 content()
             }
+            if (outgoing && showLiveDetail) {
+                val neighborTint = shelfTint(selected, backdrop?.url)
+                Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer { alpha = exitProgress.value }
+                        .drawBehind { drawRect(neighborTint) }
+                ) {
+                    ShelfArtwork(backdrop, Modifier.fillMaxSize())
+                }
+            }
         }
 
-        if (!expanded) {
+        if (!expanded && !outgoing) {
             Box(
                 Modifier.fillMaxSize().bigPictureRailFocusTarget(focus)
                     .onPreviewKeyEvent { event ->

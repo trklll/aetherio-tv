@@ -410,6 +410,7 @@ internal fun MetaDetailsScreen(
     heroBackdropUrl: String? = null,
     fromHomeShelf: Boolean = false,
     shelfBrowsing: Boolean = false,
+    shelfEntryOutgoing: Boolean = false,
     preparedShelfBackdrop: ShelfBackdrop? = null,
     shelfEntryCovered: Boolean = false,
     onShelfBackdropChanged: (ShelfBackdrop?) -> Unit = {},
@@ -508,8 +509,11 @@ internal fun MetaDetailsScreen(
     val backdropPainter = remember(artworkContext, decodedImage) { decodedImage?.asPainter(artworkContext) }
     val artworkSettled = entryBackdropUrl == null || decodedImage != null || artworkState is AsyncImagePainter.State.Error
     val detailReady = backdropResolved && !uiState.isLoading && uiState.meta != null && artworkSettled
-    LaunchedEffect(preparedShelfBackdrop, backdropResolved, uiState.error, detailReady, decodedImage, entryBackdropUrl) {
-        if (fromHomeShelf) {
+    LaunchedEffect(
+        preparedShelfBackdrop, backdropResolved, uiState.error,
+        detailReady, decodedImage, entryBackdropUrl, shelfEntryOutgoing
+    ) {
+        if (fromHomeShelf && !shelfEntryOutgoing) {
             if (detailReady) {
                 onShelfBackdropChanged(entryBackdropUrl?.let { url -> decodedImage?.let { ShelfBackdrop(url, it) } })
                 onShelfPageReady()
@@ -576,7 +580,7 @@ internal fun MetaDetailsScreen(
     }
     // A warm carousel panel already displays the same decoded image underneath.
     val revealBackdropAlpha = if (prepared != null) null else detailEntryBackdropAlpha
-    val readyForContent = detailReady && colorHoldFinished && !shelfEntryCovered &&
+    val readyForContent = detailReady && colorHoldFinished && !shelfEntryCovered && !shelfEntryOutgoing &&
         playOnLoadReturnContentRevealed && (backdropPainter == null || backdropShown || prepared != null)
     LaunchedEffect(entryBackdropUrl, readyForContent) {
         if (readyForContent && !entryHoldFinished) {
@@ -603,7 +607,7 @@ internal fun MetaDetailsScreen(
     }
 
     val childOverlayVisible = LocalDetailChildOverlayVisible.current
-    BackHandler(enabled = !childOverlayVisible) {
+    BackHandler(enabled = !childOverlayVisible && !shelfEntryOutgoing) {
         if (selectedComment != null) {
             commentOverlayDirection = 0
             viewModel.onEvent(MetaDetailsEvent.OnDismissCommentOverlay)
