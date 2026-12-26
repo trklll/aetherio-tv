@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.items
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -92,6 +94,7 @@ import com.nuvio.tv.ui.components.canStream
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
 import com.nuvio.tv.ui.components.formatRemainingTime
+import com.nuvio.tv.ui.components.shelfFocusScrollAnimation
 import com.nuvio.tv.ui.components.posteroptions.CatalogPosterContextMenu
 import com.nuvio.tv.ui.navigation.HomeShelfCard
 import com.nuvio.tv.ui.navigation.HomeShelfSelection
@@ -104,12 +107,10 @@ import com.nuvio.tv.ui.screens.platform.cardArt
 import com.nuvio.tv.ui.theme.InterFamily
 import com.nuvio.tv.ui.theme.NuvioQualityPolicy
 import com.nuvio.tv.ui.theme.responsiveBigPictureScale
-import com.nuvio.tv.ui.util.dpadVerticalFastScroll
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 
 private const val HERO_KEY = "big_picture_hero"
 private const val PLATFORMS_KEY = "big_picture_platforms"
@@ -207,8 +208,6 @@ internal fun BigPictureHomeContent(
     var sidebarWasExpanded by remember { mutableStateOf(railOpen) }
     var deferredRestoreRow by remember { mutableStateOf<String?>(null) }
     var rowToAlign by remember { mutableStateOf<String?>(null) }
-    var heldScroll by remember { mutableStateOf(false) }
-    val lastFocusedByRow = remember { mutableMapOf<String, String>() }
     val rowOrder = remember(personalRows, catalogRows, uiState.kidsProfileEnabled) {
         // The hero slot still exists as a spacer while there is no featured title.
         listOf(HERO_KEY) + personalRows.map { it.key } +
@@ -220,8 +219,6 @@ internal fun BigPictureHomeContent(
     }
 
     fun recordFocus(row: String, key: String) {
-        if (heldScroll) return
-        lastFocusedByRow[row] = key
         if (row != focusedRow && focusedRow != null && restoreKey == null && removedWatchingCard == null) {
             rowToAlign = row
         }
@@ -237,6 +234,7 @@ internal fun BigPictureHomeContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().contextMenuScrim(optionsAnchor.takeIf { optionsKey != null })) {
+        val viewportWidth = maxWidth
         val scale = responsiveBigPictureScale(maxWidth, 1920.dp, minimum = 0.35f)
         val heroHeight = (maxHeight * 0.05f + (95 * scale).dp) +
             minOf(maxHeight * 0.744f, (768 * scale).dp)
@@ -245,7 +243,32 @@ internal fun BigPictureHomeContent(
             derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
         }
         val pastHero by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
-        val shelfAnchor = with(density) { (maxHeight * 0.05f + (88 * scale).dp).roundToPx() }
+        val viewportCenter = with(density) { maxHeight.roundToPx() / 2 }
+        val platformCardSize = homeShelfCardSize(scale, landscape = true, compact = true)
+        val shelfCardSizes = remember(rows, scale, uiState.modernLandscapePostersEnabled) {
+            rows.associate { row ->
+                val chronological = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY || row.key == MODERN_UPCOMING_ROW_KEY
+                val landscape = chronological || (
+                    uiState.modernLandscapePostersEnabled && !row.title.trimStart().startsWith("Top 10", ignoreCase = true)
+                )
+                row.key to homeShelfCardSize(scale, landscape, compact = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY)
+            }
+        }
+        val bottomPadding = catalogRows.lastOrNull()?.let { last ->
+            val card = shelfCardSizes.getValue(last.key)
+            val shelfBottom = bigPictureShelfBottomPadding(scale, landscape = card.width > card.height)
+            (maxHeight / 2 - shelfBottom - card.height / 2).coerceAtLeast(0.dp)
+        } ?: (maxHeight / 2)
+        fun shelfAnchor(item: LazyListItemInfo): Int {
+            val key = item.key as? String ?: return 0
+            val card = if (key == PLATFORMS_KEY) platformCardSize else shelfCardSizes[key]
+            if (card == null) return 0
+            val bottom = bigPictureShelfBottomPadding(scale, landscape = card.width > card.height)
+            return with(density) {
+                // Center the card itself; the heading and the spacing below it are asymmetric.
+                viewportCenter - item.size + bottom.roundToPx() + card.height.roundToPx() / 2
+            }
+        }
         val scroll by remember(list, scale, density) {
             derivedStateOf {
                 if (list.firstVisibleItemIndex > 0) 336f
@@ -255,7 +278,7 @@ internal fun BigPictureHomeContent(
         LaunchedEffect(pastHero) { reportPastHero(pastHero) }
         val trailersEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
             uiState.focusedPosterBackdropTrailerEnabled && !scrolled && !railOpen &&
-            !ambientShowing && !heldScroll
+            !ambientShowing
         val trailerUrl = if (trailersEnabled && hero != null) viewModel.trailerPreviewUrls[hero.id] else null
         var trailerFinished by remember(hero?.id, rotation) { mutableStateOf(false) }
         var trailerStarted by remember(hero?.id, rotation, trailersEnabled) { mutableStateOf(false) }
@@ -333,6 +356,7 @@ internal fun BigPictureHomeContent(
                 focusedKey = target.cardKey
                 deferredRestoreRow = target.rowKey
                 restoreKey = target.cardKey
+                rowToAlign = target.rowKey
             }
             shelfNavigation?.consumeReturn(target)
         }
@@ -358,58 +382,31 @@ internal fun BigPictureHomeContent(
             restoreKey = target?.key ?: PLATFORMS_KEY
             removedWatchingCard = null
         }
-        LaunchedEffect(rowToAlign, rowOrder, heldScroll) {
-            if (heldScroll) return@LaunchedEffect
+        LaunchedEffect(rowToAlign, rowOrder) {
             val index = rowOrder.indexOf(rowToAlign)
             if (index >= 0) {
-                list.animateContentRowTo(index, topOffsetPx = if (index == 0) 0 else shelfAnchor)
+                if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                    // Rapid key repeats can move focus beyond the current layout window.
+                    list.scrollToItem(index)
+                }
+                val row = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                list.animateContentRowTo(
+                    index,
+                    topOffsetPx = row?.let(::shelfAnchor) ?: 0,
+                    animationSpec = shelfFocusScrollAnimation
+                )
                 rowToAlign = null
             }
         }
 
-        // The spatial navigator positions vertical shelves explicitly. Compose's
-        // default TV pivot otherwise scrolls the Home on initial CTA focus.
+        // Each D-pad repeat moves focus one row and the focused row retargets the scroll.
+        // Disable Compose's different default pivot, including on the hero CTA.
         CompositionLocalProvider(LocalBringIntoViewSpec provides KeepHomeHeroAtTop) {
             LazyColumn(
                 Modifier.fillMaxSize()
-                    .then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier)
-                    .dpadVerticalFastScroll(
-                        scrollableState = list,
-                        throttleHorizontalRepeats = false,
-                        verticalVelocityDpPerSec = 1950f,
-                        maxFrameDtSec = 0.032f,
-                        accelerationMs = 180,
-                        onFastScrollingChanged = { active ->
-                            heldScroll = active
-                            if (active) rowToAlign = null
-                        },
-                        resolveVerticalLanding = {
-                            val landing = list.layoutInfo.visibleItemsInfo
-                                .sortedBy { abs(it.offset - if (it.key == HERO_KEY) 0 else shelfAnchor) }
-                                .firstNotNullOfOrNull { item ->
-                                    val row = item.key as? String ?: return@firstNotNullOfOrNull null
-                                    val key = when (row) {
-                                        HERO_KEY -> HERO_KEY.takeIf { hero != null }
-                                        PLATFORMS_KEY -> lastFocusedByRow[row] ?: PLATFORMS_KEY
-                                        else -> {
-                                            val cards = rows.firstOrNull { it.key == row }?.items?.list.orEmpty()
-                                            val last = lastFocusedByRow[row]
-                                            cards.firstOrNull { it.key == last }?.key ?: cards.firstOrNull()?.key
-                                        }
-                                    }
-                                    key?.let { row to it }
-                                }
-                            if (landing != null) {
-                                val (row, key) = landing
-                                deferredRestoreRow = row.takeUnless { it == HERO_KEY || it == PLATFORMS_KEY }
-                                restoreKey = key
-                                rowToAlign = row
-                            }
-                            landing?.second
-                        }
-                    ),
+                    .then(if (menuHaze != null) Modifier.hazeSource(menuHaze) else Modifier),
                 state = list,
-                contentPadding = PaddingValues(bottom = maxHeight * 0.2f)
+                contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
                 if (hero != null) {
                     item(HERO_KEY) {
@@ -445,7 +442,8 @@ internal fun BigPictureHomeContent(
                         val continueWatchingRow = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY
                         val chronological = continueWatchingRow || row.key == MODERN_UPCOMING_ROW_KEY
                         val ranked = !chronological && row.title.trimStart().startsWith("Top 10", ignoreCase = true)
-                        val horizontal = chronological || (uiState.modernLandscapePostersEnabled && !ranked)
+                        val cardSize = shelfCardSizes.getValue(row.key)
+                        val horizontal = cardSize.width > cardSize.height
                         val cards = if (ranked) row.items.list.take(10) else row.items.list
                         val rowState = rememberLazyListState()
                         val cardFrames = remember(row.key) { mutableMapOf<String, Rect>() }
@@ -471,19 +469,13 @@ internal fun BigPictureHomeContent(
                                 viewModel.requestLazyCatalogLoad(catalogRowLegacyKey(addonId, type, catalogId))
                             }
                         }
-                        val (cardWidth, cardHeight) = when {
-                            continueWatchingRow ->
-                                TvMediaRows.COMPACT_LANDSCAPE_WIDTH to TvMediaRows.COMPACT_LANDSCAPE_HEIGHT
-                            horizontal -> 510f to 297.6f
-                            else -> TvMediaRows.POSTER_WIDTH to TvMediaRows.POSTER_HEIGHT
-                        }
-                        val width = if (horizontal) (cardWidth * scale).dp else TvMediaRows.dp(cardWidth, scale)
-                        val height = if (horizontal) (cardHeight * scale).dp else TvMediaRows.dp(cardHeight, scale)
+                        val (width, height) = cardSize
                         val shelfTitle = remember(row.title) { normalizeBigPictureShelfTitle(row.title) }
                         BigPictureShelf(
                             shelfTitle, scale, state = rowState, preserveLandscapeGeometry = horizontal,
                             landscapeGap = if (chronological) 33.6f else 21.6f,
-                            horizontalBringIntoViewSpec = horizontalBringIntoView
+                            horizontalBringIntoViewSpec = horizontalBringIntoView,
+                            homeGrid = HomeShelfGrid(viewportWidth, cardSize)
                         ) {
                             itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
                                 val payload = card.payload
@@ -575,10 +567,10 @@ internal fun BigPictureHomeContent(
                                         },
                                         onFocused = {
                                             recordFocus(row.key, card.key)
-                                            if (!heldScroll && !chronological && payload is ModernPayload.Catalog) {
+                                            if (!chronological && payload is ModernPayload.Catalog) {
                                                 meta?.let(viewModel::onItemFocus)
                                             }
-                                            if (!heldScroll && index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
+                                            if (index >= row.items.list.lastIndex - 2 && row.hasMore && !row.isLoading &&
                                                 catalogId != null && addonId != null && type != null
                                             ) {
                                                 viewModel.onEvent(HomeEvent.OnLoadMoreCatalog(catalogId, addonId, type))
@@ -700,13 +692,14 @@ internal fun BigPictureHomeContent(
                             scale,
                             headingAlwaysBright = true,
                             preserveLandscapeGeometry = true,
-                            horizontalBringIntoViewSpec = horizontalBringIntoView
+                            horizontalBringIntoViewSpec = horizontalBringIntoView,
+                            homeGrid = HomeShelfGrid(viewportWidth, platformCardSize)
                         ) {
                             items(StreamingPlatform.entries, key = { it.id }) { platform ->
                                 val key = if (platform == StreamingPlatform.NETFLIX) PLATFORMS_KEY else platform.id
                                 BigPictureCard(
-                                    (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
-                                    (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp,
+                                    platformCardSize.width,
+                                    platformCardSize.height,
                                     scale,
                                     modifier = when {
                                         restoreKey == key -> Modifier.focusRequester(restoreFocus)
@@ -746,6 +739,15 @@ internal fun BigPictureHomeContent(
         }
     }
 
+}
+
+private fun homeShelfCardSize(scale: Float, landscape: Boolean, compact: Boolean): DpSize = when {
+    compact -> DpSize(
+        (TvMediaRows.COMPACT_LANDSCAPE_WIDTH * scale).dp,
+        (TvMediaRows.COMPACT_LANDSCAPE_HEIGHT * scale).dp
+    )
+    landscape -> DpSize((510f * scale).dp, (297.6f * scale).dp)
+    else -> DpSize(TvMediaRows.dp(TvMediaRows.POSTER_WIDTH, scale), TvMediaRows.dp(TvMediaRows.POSTER_HEIGHT, scale))
 }
 
 @Composable

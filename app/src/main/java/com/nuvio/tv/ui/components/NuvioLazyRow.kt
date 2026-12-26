@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 
 internal val LocalKeepShelfFocusInsidePadding = staticCompositionLocalOf { false }
 
-private val horizontalFocusScrollAnimation = spring<Float>(
+internal val shelfFocusScrollAnimation = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = 16f
 )
@@ -50,7 +50,7 @@ internal suspend fun LazyListState.revealAdjacentShelfItem(currentIndex: Int, ta
         offset + size > viewportEnd -> offset + size - viewportEnd
         else -> 0
     }
-    if (distance != 0) animateScrollBy(distance.toFloat(), horizontalFocusScrollAnimation)
+    if (distance != 0) animateScrollBy(distance.toFloat(), shelfFocusScrollAnimation)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -74,7 +74,7 @@ internal fun NuvioLazyRow(
             // Keep the row's existing focus target. A spring preserves velocity
             // when held D-pad repeats shift that target before scrolling settles.
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-            override val scrollAnimationSpec: AnimationSpec<Float> = horizontalFocusScrollAnimation
+            override val scrollAnimationSpec: AnimationSpec<Float> = shelfFocusScrollAnimation
 
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 if (!keepInsets || size > containerSize - leftInset - rightInset) {

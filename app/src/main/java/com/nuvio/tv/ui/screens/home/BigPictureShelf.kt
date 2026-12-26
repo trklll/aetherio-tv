@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -45,6 +47,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -54,6 +58,12 @@ import com.nuvio.tv.ui.components.TvMediaRows
 import com.nuvio.tv.ui.components.contentRowTitleColor
 
 internal const val BIG_PICTURE_GUTTER = 38.4f
+
+internal fun bigPictureShelfBottomPadding(scale: Float, landscape: Boolean): Dp =
+    if (landscape) (51f * scale).dp else TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
+
+/** A fixed-width Home shelf advances by whole card slots, including at its trailing edge. */
+internal data class HomeShelfGrid(val viewportWidth: Dp, val cardSize: DpSize)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -66,6 +76,7 @@ internal fun BigPictureShelf(
     headingAlwaysBright: Boolean = false,
     subtitle: String? = null,
     horizontalBringIntoViewSpec: BringIntoViewSpec = LocalBringIntoViewSpec.current,
+    homeGrid: HomeShelfGrid? = null,
     modifier: Modifier = Modifier,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
@@ -76,11 +87,46 @@ internal fun BigPictureShelf(
     )
     val inset = if (preserveLandscapeGeometry) (BIG_PICTURE_GUTTER * scale).dp
         else TvMediaRows.dp(TvMediaRows.GUTTER, scale)
+    val gap = if (preserveLandscapeGeometry) (landscapeGap * scale).dp
+        else TvMediaRows.dp(TvMediaRows.CARD_GAP, scale)
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val endInset = remember(homeGrid, density, inset, gap) {
+        if (homeGrid == null) inset else with(density) {
+            val viewport = homeGrid.viewportWidth.roundToPx()
+            val cardWidth = homeGrid.cardSize.width.roundToPx()
+            val start = inset.roundToPx()
+            val step = (cardWidth + gap.roundToPx()).coerceAtLeast(1)
+            val lastSlot = start + ((viewport - 2 * start - cardWidth).coerceAtLeast(0) / step) * step
+            (viewport - lastSlot - cardWidth).coerceAtLeast(start).toDp()
+        }
+    }
+    val rowSpec = remember(homeGrid, density, inset, endInset, rtl, horizontalBringIntoViewSpec) {
+        if (homeGrid == null) horizontalBringIntoViewSpec else with(density) {
+            val start = inset.roundToPx()
+            val end = endInset.roundToPx()
+            val cardWidth = homeGrid.cardSize.width.roundToPx()
+            val left = if (rtl) end else start
+            val right = if (rtl) start else end
+            object : BringIntoViewSpec by horizontalBringIntoViewSpec {
+                override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                    val firstCenter = left + cardWidth / 2f
+                    val lastCenter = containerSize - right - cardWidth / 2f
+                    if (lastCenter < firstCenter) {
+                        return horizontalBringIntoViewSpec.calculateScrollDistance(offset, size, containerSize)
+                    }
+                    // Focus zoom changes the bounds' width, but leaves their center in its slot.
+                    val center = offset + size / 2f
+                    return center - center.coerceIn(firstCenter, lastCenter)
+                }
+            }
+        }
+    }
     Column(
         modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.hasFocus }
-            .focusRestorer()
+            .then(if (homeGrid == null) Modifier.focusRestorer() else Modifier)
             .focusGroup()
     ) {
         Text(
@@ -100,18 +146,16 @@ internal fun BigPictureShelf(
                 modifier = Modifier.padding(horizontal = inset)
             )
         }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
             NuvioLazyRow(
                 state = state,
                 contentPadding = PaddingValues(
                     start = inset,
-                    end = inset,
+                    end = endInset,
                     top = if (preserveLandscapeGeometry) (31f * scale).dp else TvMediaRows.dp(TvMediaRows.HEADING_GAP, scale),
-                    bottom = if (preserveLandscapeGeometry) (51f * scale).dp else TvMediaRows.dp(TvMediaRows.ROW_GAP, scale)
+                    bottom = bigPictureShelfBottomPadding(scale, preserveLandscapeGeometry)
                 ),
-                horizontalArrangement = Arrangement.spacedBy(
-                    if (preserveLandscapeGeometry) (landscapeGap * scale).dp else TvMediaRows.dp(TvMediaRows.CARD_GAP, scale)
-                ),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 content = content
             )
         }

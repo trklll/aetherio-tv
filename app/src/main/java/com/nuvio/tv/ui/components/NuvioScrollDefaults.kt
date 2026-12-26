@@ -41,12 +41,13 @@ object NuvioScrollDefaults {
 internal suspend fun LazyListState.animateContentRowTo(
     index: Int,
     topOffsetPx: Int = 0,
-    offscreenOffsetPx: Int? = null
+    offscreenOffsetPx: Int? = null,
+    animationSpec: AnimationSpec<Float> = verticalFocusScrollAnimation
 ) {
     val offset = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset ?: offscreenOffsetPx
     if (offset == null) {
         animateScrollToItem(index, scrollOffset = -topOffsetPx)
     } else {
-        animateScrollBy((offset - topOffsetPx).toFloat(), verticalFocusScrollAnimation)
+        animateScrollBy((offset - topOffsetPx).toFloat(), animationSpec)
     }
 }
