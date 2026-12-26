@@ -6,6 +6,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
@@ -388,8 +390,8 @@ internal fun HomeShelfPage(
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
     val focus = remember { FocusRequester() }
     val openRail = LocalBigPictureOpenRail.current
-    LaunchedEffect(expanded) {
-        if (!expanded) focus.requestFocusAfterFrames(frames = 1)
+    LaunchedEffect(expanded, outgoing) {
+        if (!expanded && !outgoing) focus.requestFocusAfterFrames(frames = 1)
     }
     LaunchedEffect(expanded, expansion) {
         withShelfMotion {
@@ -409,7 +411,12 @@ internal fun HomeShelfPage(
         ) {
             val underlay = if (!showLiveDetail) backdrop else entryBackdrop?.takeIf { it.url == backdrop?.url }
             ShelfArtwork(underlay, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})) {
+            Box(
+                Modifier.fillMaxSize()
+                    .focusProperties { onEnter = { if (!expanded) cancelFocusChange() } }
+                    .focusGroup()
+                    .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
+            ) {
                 content()
             }
             if (outgoing && showLiveDetail) {
@@ -424,13 +431,14 @@ internal fun HomeShelfPage(
             }
         }
 
-        if (!expanded && !outgoing) {
+        // Keep the outgoing focus target attached until the incoming page takes focus.
+        if (!expanded) {
             Box(
                 Modifier.fillMaxSize().bigPictureRailFocusTarget(focus)
                     .onPreviewKeyEvent { event ->
                         when (event.key) {
                             Key.DirectionLeft, Key.DirectionRight -> {
-                                if (event.type == KeyEventType.KeyDown) {
+                                if (!outgoing && event.type == KeyEventType.KeyDown) {
                                     val step = if (event.key == Key.DirectionLeft) -1 else 1
                                     if (event.nativeKeyEvent.repeatCount == 0) {
                                         if (cards.size == 1 && step < 0) openRail() else onStep(step)
@@ -439,14 +447,14 @@ internal fun HomeShelfPage(
                                 true
                             }
                             Key.DirectionUp, Key.DirectionDown -> {
-                                if (event.type == KeyEventType.KeyUp) onExpand()
+                                if (!outgoing && event.type == KeyEventType.KeyUp) onExpand()
                                 true
                             }
                             else -> false
                         }
                     }
                     .semantics { contentDescription = selected.title }
-                    .clickable(role = Role.Button, onClick = onExpand)
+                    .clickable(role = Role.Button) { if (!outgoing) onExpand() }
             )
         }
     }
