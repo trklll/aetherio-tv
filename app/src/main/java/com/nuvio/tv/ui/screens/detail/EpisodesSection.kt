@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -404,7 +404,9 @@ internal fun EpisodesRow(
     }
     val layout = bigPictureLayout
     val density = LocalDensity.current
-    val rowPrefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 2) }
+    // Episode descriptions need text layout as they enter the shelf. Keep a small
+    // window ready in both directions so a key repeat can focus an existing item.
+    val rowCacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.25f) }
     val initialEpisodeIndex = remember(dedupedEpisodes, restoreEpisodeId, scrollToEpisodeId, anchorEpisodeId) {
         val initialEpisodeId = restoreEpisodeId ?: scrollToEpisodeId ?: anchorEpisodeId
         val targetIndex = dedupedEpisodes.indexOfFirst { it.id == initialEpisodeId }
@@ -416,7 +418,7 @@ internal fun EpisodesRow(
     }
     val lazyListState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialEpisodeIndex,
-        prefetchStrategy = rowPrefetchStrategy
+        cacheWindow = rowCacheWindow
     )
     LaunchedEffect(crossSeasonTarget, dedupedEpisodes) {
         val target = crossSeasonTarget ?: return@LaunchedEffect
@@ -533,6 +535,7 @@ internal fun EpisodesRow(
                         watchProgress = progress,
                         isMarkedWatched = isMarkedWatched,
                         blurUnwatched = blurUnwatchedEpisodes,
+                        crossfadeThumbnail = false,
                         layout = layout,
                         fallbackImage = fallbackImage,
                         modifier = Modifier.onGloballyPositioned { thumbnailCoordinates = it },
@@ -708,6 +711,7 @@ internal fun EpisodeCard(
     onFocused: (() -> Unit)? = null,
     onFocusRestored: (() -> Unit)? = null,
     isCurrentEpisode: Boolean = false,
+    crossfadeThumbnail: Boolean = true,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -728,10 +732,10 @@ internal fun EpisodeCard(
     val thumbnailWidthPx = with(density) { cardWidth.roundToPx() }
     val thumbnailHeightPx = with(density) { cardHeight.roundToPx() }
     val artwork = episode.thumbnail?.takeIf(String::isNotBlank) ?: fallbackImage
-    val thumbnailRequest = remember(context, artwork, thumbnailWidthPx, thumbnailHeightPx, shouldBlur) {
+    val thumbnailRequest = remember(context, artwork, thumbnailWidthPx, thumbnailHeightPx, shouldBlur, crossfadeThumbnail) {
         ImageRequest.Builder(context)
             .data(artwork)
-            .crossfade(true)
+            .crossfade(crossfadeThumbnail)
             .size(width = thumbnailWidthPx, height = thumbnailHeightPx)
             .apply { if (shouldBlur) transformations(com.nuvio.tv.ui.util.BlurTransformation()) }
             .build()

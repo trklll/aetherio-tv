@@ -83,6 +83,7 @@ fun LightweightCard(
     val pressed by interactionSource.collectIsPressedAsState()
     val targetZIndex = if (focused) FOCUSED_Z_INDEX else NON_FOCUSED_Z_INDEX
     val animatedZIndex = if (visualScale == null) animateFloatAsState(targetZIndex, label = "zIndex") else null
+    val clipWithScale = visualScale != null && focusedBorder == Border.None && focusedGlow == Glow.None
     val border = if (focused || pressed) focusedBorder else Border.None
     val glow = if (focused && !pressed) focusedGlow else Glow.None
     val glowColor = if (glow.elevationColor == MaterialTheme.colorScheme.surface) {
@@ -133,9 +134,13 @@ fun LightweightCard(
                     scaleX = scale
                     scaleY = scale
                     transformOrigin = scaleOrigin
+                    if (clipWithScale) {
+                        this.shape = shape
+                        clip = true
+                    }
                 }
                 .then(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    if (focusedGlow != Glow.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         CardGlowElement(shape, glowBlurRadiusPx, glowColor)
                     } else {
                         Modifier
@@ -149,14 +154,20 @@ fun LightweightCard(
                 }
                 .then(if (border != Border.None) CardBorderElement(shape, border) else Modifier)
                 .background(containerColor, shape)
-                .graphicsLayer {
-                    this.shape = shape
-                    clip = true
-                },
+                .then(
+                    if (clipWithScale) Modifier else Modifier.graphicsLayer {
+                        this.shape = shape
+                        clip = true
+                    }
+                ),
             propagateMinConstraints = true
         ) {
-            Box(modifier = Modifier.graphicsLayer { alpha = 1f }) {
+            if (clipWithScale) {
                 Column(content = content)
+            } else {
+                Box(modifier = Modifier.graphicsLayer { alpha = 1f }) {
+                    Column(content = content)
+                }
             }
         }
     }
